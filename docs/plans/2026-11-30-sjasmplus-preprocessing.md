@@ -115,14 +115,51 @@ The runner reads, substitutes and runs as SjASMPlus does, in this order.
    Asm198x's walk makes one for each of SjASMPlus's three passes, carrying
    labels between them.
 
+## What 4a measured
+
+The reader is a port of `ReadBufLine`, `OpenFile`, `IncludeFile`,
+`GetInputFile` and `GetDelimitedStringEx`, checked against SjASMPlus 1.24.0:
+
+| Source | SjASMPlus 1.24.0 |
+|---|---|
+| a chain of 20 includes below the root, then 21 | the 21st is refused: *Over 20 files nested* |
+| `"a.asm"` with `a.asm` beside the root and in `-Ip1 -Ip2` | the one beside the root |
+| `<a.asm>`, and `"only.asm"` in both paths | `p2`'s: the paths are searched from the last to the first, and `< >` skips the includer's directory |
+| `<a.asm>` with `--inc`, which empties the paths | still the one beside the root: the includer's directory is the fallback |
+| `sub/inc.asm` holding `include "a.asm"` | `sub/a.asm`: names are relative to the including file |
+| `a.asm`, `'a.asm'`, `"a"..".asm"`, `"sub/"..<a.asm>` | all accepted; `..` joins parts |
+| `"a"".asm"` | `a`, then *Unexpected: ".asm"* |
+| `""`, `"sub/"`, nothing | *[INCLUDE] empty filename* |
+| `"sub\a.asm"` | `sub/a.asm`, with a warning |
+| ` include "a.asm" : db 2 : db 3` | `01 02 03`: the line carries on after the file |
+| an included ` db 1 /* open`, then ` db 2 */ db 3` | `01 03`: a block comment left open stays open |
+| ` include "a.asm" /* open` | *Internal error 'block comment'* |
+| `\` alone, then `lbl: nop : dw lbl` | `00 00 00`: lines join before the label is read |
+
+Comparing the reader's splits with the parser's statement colons, over
+random text, found two parser bugs, fixed in 4a: a label after a line
+continuation, and a `\` that hid a stop in an unprotected string, as in
+`db"a\:b"`.
+
+Every other difference is a source SjASMPlus refuses. They come from
+SjASMPlus reading a line twice, once in the reader and once in the parser,
+which the lexer cannot copy with one pass. For example, ` db"a ":nop` is
+refused because the reader takes the second `"` as opening a string that
+hides the colon. A stray `*/`, a colon straight after `>`, `lbl+:` and
+`1.x:` are the others. Lexing each segment on its own, as 4c does, settles
+them: where the reader splits inside what the lexer took as one token, the
+segment ends there; and 4c reports any statement colon left inside a
+segment, since the reader would have split there.
+
 ## Pull requests
 
 - **4a. Reader**: segments, colons, comments, continuation and runtime
-  includes.
+  includes. **Done 2026-11-30.**
 - **4b. Substitution**: defines, arrays, the counters, and macro arguments
   as text.
 - **4c. Runner and conditionals**: the segment loop, the `IF` family,
-  `END`, and problems counted only on segments that run.
+  `END`, and problems counted only on segments that run. A statement colon
+  inside a segment is reported, as above.
 - **4d. Macros**: definition, calls, argument forms (`<...>`, quotes,
   named) and dynamic scope.
 - **4e. Repeats**: `DUP`, `REPT` and `WHILE`, with the index label and the

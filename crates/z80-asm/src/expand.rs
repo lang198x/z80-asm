@@ -9,6 +9,11 @@
 mod expander;
 mod head;
 mod include;
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "crate-private until step 4 makes it public")
+)]
+mod sjasmplus;
 mod substitute;
 
 pub use expander::{ActiveLine, Block, Call, Expander, Host, Limits, Location};
