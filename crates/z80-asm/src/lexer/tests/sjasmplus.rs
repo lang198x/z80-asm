@@ -397,6 +397,90 @@ fn the_operator_set_is_sjasmpluss() {
     assert_eq!(tokens("**"), ["STAR *", "STAR *"]);
 }
 
+#[test]
+fn a_backslash_before_a_line_ending_joins_the_lines() {
+    // `db 1,\` then `2` assembled `01 02`, with `\n` or `\r\n`.
+    assert_eq!(tokens("1,\\\n 2"), ["NUMBER 1", "COMMA ,", "NUMBER 2"]);
+    assert_eq!(tokens("1,\\\r\n 2"), ["NUMBER 1", "COMMA ,", "NUMBER 2"]);
+    assert!(problems("1,\\\n 2").is_empty());
+    // `db 1 \ 2` was refused: only right before the line ending.
+    assert_eq!(tokens("1 \\ 2")[1], "ERROR \\");
+}
+
+#[test]
+fn a_line_continuation_works_in_block_comments_but_not_line_comments() {
+    // `db 1 /* a \` then `b */ , 2` assembled `01 02`.
+    assert_eq!(
+        tokens("1 /* a \\\n b */ , 2"),
+        ["NUMBER 1", "COMMENT /* a \\\n b */", "COMMA ,", "NUMBER 2"]
+    );
+    // `db 1 ; c \` then `db 2` assembled both lines.
+    assert_eq!(
+        tokens("1 ; c \\\n2"),
+        ["NUMBER 1", "COMMENT ; c \\", "NEWLINE \n", "NUMBER 2"]
+    );
+    // `db "a\` then `", 1` was refused: a string ends with its line.
+    assert_eq!(
+        problems("\"a\\\n\"")[0],
+        "0..3 this string has no closing \""
+    );
+}
+
+#[test]
+fn a_line_continuation_inside_a_word_is_unsupported() {
+    // ` d\` then `b 1` assembled `db 1`; the tree cannot join a word.
+    let lexed = lex("d\\\nb 1", SJ);
+    assert_eq!(
+        lexed
+            .diagnostics()
+            .iter()
+            .map(|d| (d.kind(), d.message().to_owned()))
+            .collect::<Vec<_>>(),
+        [(
+            lang198x_syntax::DiagnosticKind::Unsupported,
+            "a line continuation inside a word is not supported yet".to_owned()
+        )]
+    );
+}
+
+#[test]
+fn a_lone_carriage_return_ends_a_line() {
+    // `db 1` `\r` `db 2`, and `\n\r`, each assembled `01 02`.
+    assert_eq!(tokens("1\r2"), ["NUMBER 1", "NEWLINE \r", "NUMBER 2"]);
+    assert_eq!(tokens("1\n\r2"), ["NUMBER 1", "NEWLINE \n\r", "NUMBER 2"]);
+    // `\r\n\r` is two line endings.
+    assert_eq!(
+        tokens("1\r\n\r2"),
+        ["NUMBER 1", "NEWLINE \r\n", "NEWLINE \r", "NUMBER 2"]
+    );
+}
+
+#[test]
+fn a_quote_after_a_letter_or_digit_opens_an_unprotected_string() {
+    // `db"x"` and `db'x'` assembled `78`.
+    assert_eq!(tokens("db\"x\""), ["IDENT db", "STRING \"x\""]);
+    assert!(problems("db'x'").is_empty());
+    // `db"a:b"` split at the colon, `db"a;b"` and `db"a//b"` lost their
+    // tails to a comment, and `db"a/*b"` opened a block comment.
+    assert_eq!(
+        tokens("db\"a:b\""),
+        ["IDENT db", "STRING \"a", "COLON :", "IDENT b", "STRING \""]
+    );
+    assert_eq!(
+        tokens("db\"a;b\""),
+        ["IDENT db", "STRING \"a", "COMMENT ;b\""]
+    );
+    assert_eq!(
+        tokens("db\"a//b\""),
+        ["IDENT db", "STRING \"a", "COMMENT //b\""]
+    );
+    assert_eq!(tokens("db\"a/*b\"")[2], "COMMENT /*b\"");
+    // After a space, the string is protected: `db "a:b"` assembled `61 3a 62`.
+    assert_eq!(tokens("db \"a:b\""), ["IDENT db", "STRING \"a:b\""]);
+    // `db x'y` was refused.
+    assert_eq!(tokens("x'y"), ["IDENT x", "STRING 'y"]);
+}
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(2048))]
 
