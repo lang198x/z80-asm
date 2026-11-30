@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.3.3](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.2...lang198x-z80-asm-v0.3.3) - 2026-11-30
 
+The first part of SjASMPlus preprocessing: a reader that splits source into
+the segments SjASMPlus runs one at a time, and opens each `INCLUDE` as it
+runs, with SjASMPlus 1.24.0's search order and nesting limit. It stays
+crate-private until the runner uses it, so nothing new is public. Two
+SjASMPlus parsing fixes come with it. PasmoNext's tokens, trees and
+diagnostics are unchanged.
+
 ### Added
 
 - read SjASMPlus source into segments and open includes as they run
