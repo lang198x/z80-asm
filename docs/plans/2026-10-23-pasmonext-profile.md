@@ -1,7 +1,9 @@
 # Plan: the Z80 family parser with a PasmoNext profile
 
-**Status:** Agreed 2026-10-23. Steps 1 to 4 are done; step 5's design is
-agreed, and 5c steps 1 to 5 are built.
+**Status:** Done 2026-10-26. Every step has landed, and Asm198x assembles
+`pasmo` and `pasmonext` source only through this crate, from asm198x 0.0.73.
+`asm198x convert` still reads PasmoNext source through Asm198x's old surface
+until SjASMPlus has a profile here.
 **Binding records:** Lang198x's
 [shared syntax layer decision](https://github.com/lang198x/lang198x/blob/main/decisions/shared-syntax-layer.md)
 and 198x's
@@ -114,7 +116,7 @@ coverage floor on its own.
     the parser's tests use. Three deliberately wrong accessors are each
     caught.
 
-### 4. Preprocessing
+### 4. Preprocessing (done)
 
 **Design:** agreed 2026-10-23. The expander walks the program once and asks a
 host to evaluate conditions (option 1 of three considered). Provenance comes
@@ -247,7 +249,7 @@ from `lang198x-syntax` 0.1.2, already released.
 **Carried over from step 2:** one known edge: in an unquoted file name such as
 `it's.asm ; c`, the apostrophe opens a string that swallows the comment.
 
-### 5. Lowering, behind the `ir` feature
+### 5. Lowering, behind the `ir` feature (done)
 
 Design agreed 2026-10-23.
 
@@ -635,7 +637,7 @@ Design agreed 2026-10-23.
     all 1,230 `pasmo` and `pasmonext` verdict sources, of which formatting
     changed 71.
 
-### 6. The gate, in Asm198x
+### 6. The gate, in Asm198x (done)
 
 Pull requests to `asm198x/asm198x`, after publishing `lang198x-z80-asm`.
 
@@ -650,6 +652,16 @@ Pull requests to `asm198x/asm198x`, after publishing `lang198x-z80-asm`.
 - **Then the switch flips:** the new path becomes the default for `pasmo` and
   `pasmonext`, and the old PasmoNext layer is deleted once the gate holds. The shared Z80 core stays
   until SjASMPlus moves too.
+- **As built** (2026-10-26): asm198x `654abd14` made the walk the default for
+  `pasmo`, `pasmonext`, `z80` and `z80n`, in the library, the CLI and the web
+  shell. Over the 618 Spectrum curriculum sources, both paths gave the same
+  bytes, symbols, debug lines and cycles for every program that assembles.
+  Twelve file tables differ because the walk, like PasmoNext, reads an
+  `INCLUDE` in an untaken branch. asm198x `02e170b0` then removed the choice
+  of front end, so assembly always reads this crate's tree. Its gate replay
+  duplicated the ordinary verdict replay, which now runs the same path. Only
+  `convert` still reads PasmoNext source through `PasmoSyntax`, for the AST
+  it rewrites into SjASMPlus. Both commits shipped in asm198x 0.0.73.
 
 ## Afterwards: more dialects
 
