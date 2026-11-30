@@ -42,13 +42,15 @@ arbiter pins) and reading its exit code, output bytes and messages.
 | `17d` | decimal; `0d17` is refused |
 | `FFh` | a name, not a number |
 | `&2A`, `&H2A` | refused: `&` is not a number prefix |
-| `$G`, `#G`, `%G`, `%2` | refused (*Digit not in base*): `$`, `#` and `%` followed by a letter or digit always start a number |
+| `$G`, `#G` | refused (*Digit not in base*): `$` and `#` followed by a letter or digit always start a number |
+| `%G`, `%2`, `db %101`, `-%101`, `( %11 )` | `%` starts a binary number where an operand belongs |
+| `5%3`, `5 %10`, `5%%11`, `x %11`, `(5)%3`, `$%3` | 2, 5, 2, 7, 2 and 1: after an operand, `%` is modulo, even when a binary digit follows |
 | `$`, `$+1`, `$_` | `$` alone is the current address, and `$_` is `$` then `_` |
 | `#`, `#_`, `%` alone | refused: neither is an operator on its own here (`%` between operands is modulo) |
 | `0x1'00`, `1'000`, `$1'00`, `%1'0`, `0FF'FFh`, `0x1'0'0` | `'` separates digits |
 | `0x1_00`, `1_000`, `%1_0`, `0b1_0`, `$1_0` | so does `_` |
 | `1'`, `1_`, `1''0`, `1__0`, `1_'0`, `$FF'` | the number ends before the separator, and the rest is refused: a separator must sit between two digits |
-| `0x'10` | refused (*Missing next digit*) |
+| `0x'10`, `1'h`, `0FF'h` | refused (*Missing next digit*): nor may it follow a prefix or come before a suffix |
 | `$FFFFFFFF` | accepted; `$100000000` and `4294967296` overflow: every number, prefixed or not, is limited to 32 bits |
 | `12a`, `1e2`, `0x1G`, `1Gh` | refused (*Digit not in base*): a run that starts with a digit is one number |
 
@@ -102,6 +104,23 @@ with a warning), which matters for lowering in step 5, not here.
 | `5?1:2`, `1 ? 2 : 3` | refused: no conditional operator, and `:` ends the statement |
 | `{x}`, `{b x}` with a `DEVICE` | reads device memory: `{` and `}` are tokens |
 
+### Lines in a false `IF`
+
+| Source | SjASMPlus 1.24.0 |
+|---|---|
+| `dd $100000000`, `dd 12a`, `db "abc`, `` db 1 ` 2 `` inside `IF 0` | no error: lexical problems count only on lines that run, unlike PasmoNext, which tokenises every line as it loads the file |
+| `/* x` inside `IF 0`, then `ENDIF`, then `*/` | the comment never opened: `*/` is refused after the `ENDIF` |
+| `IF 1`, `/*`, `ENDIF`, `*/`, `ENDIF` | the `ENDIF` inside the comment closed the `IF`, so the last `ENDIF` is refused |
+| `IF 1`, `/*`, `ELSE`, `*/`, `ENDIF`, `db 3` | the `ELSE` inside the comment switched branch; the skipped branch did not see `*/`, so the comment stayed open and swallowed `db 3` |
+| `/*`, `IF 0`, `*/`, `db 1`, `ENDIF` | the `IF` inside the comment was ignored: `db 1` assembles and `ENDIF` is refused |
+
+Inside an `IF` block, SjASMPlus checks whether a line starts with `ENDIF`,
+`ELSE` or `ELSEIF` before it applies block comments, and a skipped branch does
+not track them. That is how SjASMPlus reads lines as it runs them, so it
+belongs to the expander in step 4, which knows which branches run. The tree
+from this step shows comments as the text reads with no conditionals, which
+is what an editor or a formatter needs.
+
 ## Corrections to the parent plan
 
 The parent plan's table says block comments do not nest. They do. It also
@@ -127,9 +146,15 @@ character. This step's pull request corrects that table.
      `Suffix(letter, radix)`. PasmoNext: `0x`, then its suffixes.
    - `digit_separators`, a list, with `separators_between_digits` for the rule
      that a separator needs a digit after it. PasmoNext keeps `$`, unchanged.
-   - `committed_prefixes` gains SjASMPlus's `$`, `#` and `%`, committed when a
-     letter or digit follows. PasmoNext's `&H`, `&O` and `&X` keep their
-     meaning.
+   - `alnum_prefixes`: SjASMPlus's `$` and `#`, which start a number when a
+     letter or digit follows, the number then running over every letter,
+     digit and joined separator. PasmoNext has none; its `&H`, `&O` and `&X`
+     keep their meaning as `committed_prefixes`.
+   - SjASMPlus's `%` is not a number prefix in the lexer. Whether `%101` is a
+     binary number or modulo then 101 depends on whether an operand comes
+     before it, which only the parser knows. The lexer always emits `%`, and
+     step 3's parser joins it to the number or name directly after it where
+     an operand belongs, checking it as binary there.
    - `number_max` replaces `prefixed_max`, with `limit_digit_led` saying
      whether digit-led numbers are limited too. PasmoNext: `$FFFF`, prefixed
      only. SjASMPlus: `$FFFFFFFF`, all.
@@ -151,8 +176,12 @@ character. This step's pull request corrects that table.
    program, so it becomes public once step 4's expander runs it.
 5. **What this step leaves to step 3:** `:` between statements, column-0
    labels, temporary labels such as `1B` (lexed as numbers here), `!a` as a
-   label, mnemonic and label case, operator precedence, and `{b x}`. The
-   escape table waits for lowering.
+   label, `%` as a binary prefix, mnemonic and label case, operator
+   precedence, and `{b x}`. The escape table waits for lowering.
+6. **What it leaves to step 4:** counting lexical problems only on lines that
+   run, and the reader's handling of `ENDIF`, `ELSE` and `ELSEIF` inside block
+   comments, as measured above. The lexer reports what it finds; the
+   expander decides what counts.
 
 ## Pull requests
 
