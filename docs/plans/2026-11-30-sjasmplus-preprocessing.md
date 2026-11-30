@@ -229,6 +229,14 @@ accepts: 826 instruction forms, 200 generated programs, 170 probes and 161
 curriculum programs. What remains unsupported is in 22 probes: 23 macros,
 22 macro calls and 6 repeats. No curriculum program uses them.
 
+That shows the runner reads every accepted source without refusing,
+crashing or stalling. It does not show the output is right. The check ran
+with a stand-in host that gives every label the value 0, so 17 of the
+corpus's 33 conditions, all in 8 probes, took whichever branch 0 chooses;
+no curriculum program has a conditional. And it did not compare the lines
+handed over, or any bytes, with SjASMPlus's. That proof is Asm198x's byte
+gate, run against SjASMPlus's recorded verdicts.
+
 Chaining substitution passes found a bug in `lang198x-syntax`:
 `Provenance::sites` lost a span's place when it followed a copy of several
 pieces. It is fixed in `lang198x-syntax` 0.1.5.
@@ -260,6 +268,10 @@ follows `dirDEFARRAY`. Measured on SjASMPlus 1.24.0:
 | a macro that calls itself | SjASMPlus 1.24.0 crashes at 540 calls deep |
 | `DEFARRAY arr 1, "x,y", <2,3>`, `DEFARRAY+`, `1,,3`, `1 junk` | items read as arguments; appended; an empty item; one item |
 | `arr[i-1]`, `arr[[1]]` | an expression the host evaluates; brackets are a syntax error |
+
+Over the same corpus the runner still refuses none of the 1,357 accepted
+sources, and every macro in them now runs; seven repeats are left for 4e.
+The same limits apply: a stand-in host, and no comparison of output.
 
 The runner nests macro calls up to 512 deep and reports deeper nesting as
 unsupported, since SjASMPlus crashes not far past that. Each line a macro
