@@ -279,9 +279,10 @@ const SJASMPLUS_REGISTERS: &[&str] = &[
 /// `DISPLAY`'s `/D` or `MMU 0 3, 5`, keep their operands as tokens; what each
 /// means is settled when preprocessing or lowering implements it.
 const SJASMPLUS_DIRECTIVES: &[Directive] = &[
-    directive("ABYTE", Operands::Expressions),
-    directive("ABYTEC", Operands::Expressions),
-    directive("ABYTEZ", Operands::Expressions),
+    // An offset, then the bytes after a space: `abyte 4 1,2`.
+    directive("ABYTE", Operands::Tokens),
+    directive("ABYTEC", Operands::Tokens),
+    directive("ABYTEZ", Operands::Tokens),
     directive("ALIGN", Operands::Expressions),
     directive("ASSERT", Operands::Expressions),
     directive("BINARY", Operands::Tokens),
@@ -297,7 +298,7 @@ const SJASMPLUS_DIRECTIVES: &[Directive] = &[
     directive("DEFB", Operands::Expressions),
     directive("DEFD", Operands::Expressions),
     directive("DEFDEVICE", Operands::Tokens),
-    directive("DEFG", Operands::Expressions),
+    directive("DEFG", Operands::Raw),
     directive("DEFH", Operands::Expressions),
     directive("DEFINE", Operands::Tokens),
     directive("DEFM", Operands::Expressions),
@@ -306,7 +307,7 @@ const SJASMPLUS_DIRECTIVES: &[Directive] = &[
     directive("DEFW", Operands::Expressions),
     directive("DEPHASE", Operands::Expressions),
     directive("DEVICE", Operands::Expressions),
-    directive("DG", Operands::Expressions),
+    directive("DG", Operands::Raw),
     directive("DH", Operands::Expressions),
     directive("DISP", Operands::Expressions),
     directive("DISPLAY", Operands::Tokens),
@@ -353,7 +354,7 @@ const SJASMPLUS_DIRECTIVES: &[Directive] = &[
     directive("INSERT", Operands::Tokens),
     directive("LABELSLIST", Operands::Tokens),
     directive("LUA", Operands::Tokens),
-    directive("MACRO", Operands::MacroHeader),
+    directive("MACRO", Operands::MacroNameThenParameters),
     directive("MMU", Operands::Tokens),
     directive("MODULE", Operands::Expressions),
     directive("OPT", Operands::Tokens),
@@ -477,6 +478,10 @@ pub(crate) struct Grammar {
     /// Whether `?name` means `name`, so a label may share a word operator's
     /// name, as SjASMPlus's deprecated operator does.
     pub(crate) question_names: bool,
+    /// The directive that defines a structure, if the dialect has instances
+    /// of one: a known structure's name, after any macro's, starts an
+    /// instance, as in SjASMPlus.
+    pub(crate) struct_directive: Option<&'static str>,
 }
 
 /// How the parser finds a line's label.
@@ -571,6 +576,13 @@ pub(crate) enum Operands {
     /// rather than read as expressions, such as `MESSAGE`'s items. Unlike
     /// [`Operands::Text`], they are lexed, so the lexer's problems count.
     Tokens,
+    /// Characters to the end of the statement, up to any comment, read as
+    /// they are rather than as tokens, such as SjASMPlus's `DG` bit
+    /// graphics, `#-#-#-#-`. The lexer's problems there do not count.
+    Raw,
+    /// A macro's name, if a label does not give it, then its parameters after
+    /// a space, separated by commas, as in SjASMPlus's `MACRO name a, b`.
+    MacroNameThenParameters,
 }
 
 /// One level of expression operators.
@@ -994,6 +1006,7 @@ impl Profile {
             memory_reads: false,
             page_operators: false,
             question_names: false,
+            struct_directive: None,
         },
         warns_8080: false,
     };
@@ -1105,6 +1118,7 @@ impl Profile {
             memory_reads: true,
             page_operators: true,
             question_names: true,
+            struct_directive: Some("STRUCT"),
         },
         warns_8080: false,
     };

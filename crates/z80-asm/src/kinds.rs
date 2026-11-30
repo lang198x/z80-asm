@@ -178,6 +178,10 @@ kinds! {
     /// `$$`, `$$$` or `$$$$`, alone or before a label, which ask for a page or
     /// a physical address rather than the address itself.
     PAGE_EXPR,
+    /// An instance of a structure, such as `hit Hitbox { 1, 2 }`: the
+    /// structure's name, then values for its members, which braces may group
+    /// and spread over several lines.
+    STRUCT_INSTANCE,
 }
 
 /// Returns the name of a Z80 kind, such as `"IDENT"`, for tree dumps. Shared
@@ -199,9 +203,9 @@ mod tests {
         assert_eq!(name(PIPE_PIPE), Some("PIPE_PIPE"));
         assert_eq!(name(SOURCE_FILE), Some("SOURCE_FILE"));
         assert_eq!(name(GETBANK_EXPR), Some("GETBANK_EXPR"));
-        assert_eq!(name(PAGE_EXPR), Some("PAGE_EXPR"));
+        assert_eq!(name(STRUCT_INSTANCE), Some("STRUCT_INSTANCE"));
         assert_eq!(
-            usize::from(PAGE_EXPR.get() - IDENT.get()) + 1,
+            usize::from(STRUCT_INSTANCE.get() - IDENT.get()) + 1,
             NAMES.len(),
             "the last kind is numbered one below the table's length"
         );

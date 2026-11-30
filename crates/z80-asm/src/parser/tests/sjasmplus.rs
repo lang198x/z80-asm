@@ -585,3 +585,100 @@ fn brackets_are_memory_operands_never_groups() {
     assert!(!problems(" db [1+2]*3").is_empty());
     assert!(problems(" ld a,(1+2)*3").is_empty());
 }
+
+#[test]
+fn a_macros_name_is_followed_by_a_space() {
+    // `MACRO m1 v` and `MACRO ldav val` each defined a macro with one
+    // parameter; `MACRO m1,v` was refused (*Illegal macroname*).
+    assert_eq!(
+        line(" MACRO m1 v"),
+        "(LINE (DIRECTIVE MACRO (OPERAND (NAME_REF m1)) (OPERAND (NAME_REF v))))"
+    );
+    assert_eq!(
+        line(" MACRO m a, b"),
+        "(LINE (DIRECTIVE MACRO (OPERAND (NAME_REF m)) (OPERAND (NAME_REF a)) , (OPERAND (NAME_REF b))))"
+    );
+    assert_eq!(
+        line("nm MACRO a, b"),
+        "(LINE (LABEL nm) (DIRECTIVE MACRO (OPERAND (NAME_REF a)) , (OPERAND (NAME_REF b))))"
+    );
+    assert_eq!(
+        problems(" MACRO m1,v"),
+        ["9..9 a space, not a comma, follows a macro's name"]
+    );
+    assert_eq!(problems(" MACRO"), ["6..6 expected the macro's name"]);
+    // The name counts as a macro's from here on, even an instruction's.
+    assert_eq!(
+        lines(" MACRO nop v\n ENDM\n nop 1\n")[2],
+        "(LINE (MACRO_CALL nop (MACRO_ARG 1)) NL)"
+    );
+}
+
+#[test]
+fn abyte_takes_an_offset_then_its_bytes() {
+    // `abyte 4 1,2`, `abytec 0 "ab"` and `abytez 4 1,2` each assembled.
+    assert_eq!(
+        line(" abyte 4 1,2"),
+        "(LINE (DIRECTIVE abyte (TEXT 4 1 , 2)))"
+    );
+    assert!(problems(" abytec 0 \"ab\"").is_empty());
+}
+
+#[test]
+fn bit_graphics_are_raw_characters() {
+    // `dg #-#-#-#-` and `defg ..##..##` each assembled one byte.
+    assert_eq!(
+        line(" dg #-#-#-#-"),
+        "(LINE (DIRECTIVE dg (TEXT # - # - # - # -)))"
+    );
+    assert!(problems(" dg #-#-#-#-").is_empty());
+    assert!(problems(" defg ..##..##").is_empty());
+}
+
+#[test]
+fn a_structures_name_starts_an_instance() {
+    // `hb H` inside a structure embedded `H`, though `h` is a register: a
+    // structure's name is tried before any keyword.
+    assert_eq!(
+        lines(" STRUCT H\nx0 BYTE 0\n ENDS\nhb H\n")[3],
+        "(LINE (LABEL hb) (STRUCT_INSTANCE H) NL)"
+    );
+    assert!(problems(" STRUCT H\nx0 BYTE 0\n ENDS\nhb H\n").is_empty());
+    // `g Out $11, {$22, $33}, $44` set an embedded member with braces.
+    assert_eq!(
+        lines(" STRUCT Out\n ENDS\ng Out $11, {$22, $33}, $44\n")[2],
+        "(LINE (LABEL g) (STRUCT_INSTANCE Out (OPERAND (LITERAL $11)) , { (OPERAND (LITERAL $22)) , (OPERAND (LITERAL $33)) } , (OPERAND (LITERAL $44))) NL)"
+    );
+}
+
+#[test]
+fn an_instances_braces_may_span_lines() {
+    // `a Hitbox { $11, $22, ; x0, x1` then `$33, $44 } ; y0, y1` assembled
+    // four bytes: inside braces, values run on over lines, comments and
+    // blank lines, and commas between them are optional.
+    let text = " STRUCT Hitbox\n ENDS\na Hitbox { $11, $22, ; x0\n $33, $44 } ; y\n nop\n";
+    assert_eq!(
+        lines(text)[2..],
+        [
+            "(LINE (LABEL a) (STRUCT_INSTANCE Hitbox { (OPERAND (LITERAL $11)) , (OPERAND (LITERAL $22)) , ; x0 NL (OPERAND (LITERAL $33)) , (OPERAND (LITERAL $44)) }) ; y NL)",
+            "(LINE (INSTRUCTION nop) NL)"
+        ]
+    );
+    assert_eq!(
+        lines(" STRUCT Out\n ENDS\nh Out {\n\n ; c\n $11 $22\n}\n")[2],
+        "(LINE (LABEL h) (STRUCT_INSTANCE Out { NL NL ; c NL (OPERAND (LITERAL $11)) (OPERAND (LITERAL $22)) NL }) NL)"
+    );
+    for text in [text, " STRUCT Out\n ENDS\nh Out {\n\n ; c\n $11 $22\n}\n"] {
+        assert!(problems(text).is_empty(), "{text}");
+    }
+    // An instance left open is reported at the end, and a stray token is
+    // kept and reported once.
+    assert_eq!(
+        problems(" STRUCT P\n ENDS\nb P {\n"),
+        ["22..22 expected `}`"]
+    );
+    assert_eq!(
+        problems(" STRUCT P\n ENDS\nb P { ) }\n"),
+        ["22..22 expected a value"]
+    );
+}

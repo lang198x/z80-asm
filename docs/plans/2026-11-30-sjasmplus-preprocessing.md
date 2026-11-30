@@ -60,7 +60,8 @@ These SjASMPlus 1.24.0 rules decided it. Each comes from its source at
 Steps 2 and 3 were measured on short cases. Asm198x's SjASMPlus verdict corpus
 was then parsed with the profile. All 161 curriculum programs, all 826
 instruction forms and all 200 fuzz programs gave no false errors. Eleven of the
-170 accepted probes did, in four places, which a 3e pull request fixes first:
+170 accepted probes did, in four places. A 3e pull request fixed them first, and since then all 1,357
+accepted sources parse with no diagnostics:
 
 1. **Macro headers.** In `MACRO name p1, p2`, a space separates the name from
    its parameters (`dirMACRO`, `CMacroTable::Add`).

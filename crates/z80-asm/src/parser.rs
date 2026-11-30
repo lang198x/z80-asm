@@ -179,6 +179,7 @@ where
         macros: macros.into_iter().map(Into::into).collect(),
         after_include: false,
         jump: false,
+        structs: HashSet::new(),
     };
     parser.source_file();
     let Parser {
@@ -228,6 +229,8 @@ struct Parser<'t> {
     /// Whether the instruction being read takes a temporary label without an
     /// underscore as its whole operand, as `jr 1B` does.
     jump: bool,
+    /// Structure names defined above in this text. Names are case-sensitive.
+    structs: HashSet<String>,
 }
 
 impl Parser<'_> {
@@ -463,6 +466,12 @@ impl Parser<'_> {
             self.builder.finish_node();
             return;
         }
+        // A structure's name comes after a macro's and before any keyword,
+        // so a structure may be named `H`.
+        if self.profile.grammar.struct_directive.is_some() && self.structs.contains(word) {
+            self.struct_instance();
+            return;
+        }
         if !self.is_keyword(word) && self.is_reserved(word) {
             let message = format!("`{word}` is a reserved word, so it cannot start a statement");
             self.error_to_line_end(&message);
@@ -487,6 +496,16 @@ impl Parser<'_> {
             self.operands(true);
             self.jump = false;
         } else if let Some(directive) = self.directive(word) {
+            if self
+                .profile
+                .grammar
+                .struct_directive
+                .is_some_and(|name| name == directive.name)
+            {
+                let name = self.nth_index(1).filter(|&i| self.kinds[i] == kinds::IDENT);
+                let name = name.map(|i| self.text_at(i).to_owned());
+                self.structs.extend(name);
+            }
             self.builder.start_node(kinds::DIRECTIVE);
             self.bump();
             match directive.operands {
@@ -523,6 +542,8 @@ impl Parser<'_> {
                     self.macros.extend(name);
                     self.operands(false);
                 }
+                Operands::MacroNameThenParameters => self.macro_name_then_parameters(label),
+                Operands::Raw => self.raw(),
             }
         } else {
             self.builder.start_node(kinds::MACRO_CALL);
@@ -751,6 +772,100 @@ impl Parser<'_> {
         }
         self.builder.finish_node();
         self.mark_raw(start);
+    }
+
+    /// Characters to the end of the statement, up to any comment, kept as
+    /// written. The lexer's complaints inside them do not count.
+    fn raw(&mut self) {
+        if self.at_line_end() {
+            return;
+        }
+        self.trivia();
+        let start = self.offset(self.pos);
+        self.builder.start_node(kinds::TEXT);
+        while !self.at_line_end() {
+            self.bump_next();
+        }
+        self.builder.finish_node();
+        self.mark_raw(start);
+    }
+
+    /// `MACRO name a, b`, or `name MACRO a, b` with the label naming it. A
+    /// space, not a comma, follows the name.
+    fn macro_name_then_parameters(&mut self, label: Option<&str>) {
+        let name = match label {
+            Some(label) => Some(label.to_owned()),
+            None => {
+                let name = self.next_ident().map(str::to_owned);
+                if self.at_line_end() {
+                    self.missing("expected the macro's name");
+                } else {
+                    self.builder.start_node(kinds::OPERAND);
+                    self.expression();
+                    self.builder.finish_node();
+                    if self.next_kind() == Some(kinds::COMMA) {
+                        self.missing("a space, not a comma, follows a macro's name");
+                        self.bump_next();
+                    }
+                }
+                name
+            }
+        };
+        self.macros.extend(name);
+        if !self.at_line_end() {
+            self.operands(false);
+        }
+    }
+
+    /// An instance of a structure: its name, then values for its members.
+    /// Commas between values are optional. Braces group the values of an
+    /// embedded structure, and inside them the values may run over several
+    /// lines, with blank and comment lines between.
+    fn struct_instance(&mut self) {
+        self.builder.start_node(kinds::STRUCT_INSTANCE);
+        self.bump();
+        let mut depth = 0usize;
+        loop {
+            if depth > 0 {
+                while matches!(
+                    self.current(),
+                    Some(SyntaxKind::WHITESPACE | SyntaxKind::COMMENT | SyntaxKind::NEWLINE)
+                ) {
+                    self.bump();
+                }
+            } else if self.at_line_end() {
+                break;
+            }
+            match self.next_kind() {
+                None => {
+                    self.missing("expected `}`");
+                    break;
+                }
+                Some(kinds::L_BRACE) => {
+                    self.bump_next();
+                    depth += 1;
+                }
+                Some(kinds::R_BRACE) if depth > 0 => {
+                    self.bump_next();
+                    depth -= 1;
+                }
+                Some(kinds::COMMA) => self.bump_next(),
+                Some(_) => {
+                    let before = self.pos;
+                    self.builder.start_node(kinds::OPERAND);
+                    self.expression();
+                    self.builder.finish_node();
+                    if self.pos == before {
+                        // Nothing a value can start with, which `expression`
+                        // has reported: keep it, and go on.
+                        self.builder.start_node(SyntaxKind::ERROR);
+                        self.bump_next();
+                        self.builder.finish_node();
+                    }
+                }
+            }
+        }
+        self.builder.finish_node();
     }
 
     /// Tokens to the end of the line, up to any comment, kept as written.
