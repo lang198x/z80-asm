@@ -41,8 +41,8 @@ use std::collections::HashSet;
 use std::fmt;
 
 use lang198x_syntax::{
-    BuildError, Diagnostic, DiagnosticKind, DiagnosticOutsideText, Parse, SyntaxKind, TextRange,
-    TextSize, TreeBuilder,
+    BuildError, Diagnostic, DiagnosticKind, DiagnosticOutsideText, Parse, SyntaxKind, SyntaxTree,
+    TextRange, TextSize, TreeBuilder,
 };
 
 use crate::profile::{Directive, Level, Operands, Operator};
@@ -125,6 +125,39 @@ where
     I: IntoIterator<Item = S>,
     S: Into<String>,
 {
+    let SplitParse {
+        tree,
+        lexical,
+        syntax,
+    } = parse_split(text, profile, macros).map_err(ParseError::Build)?;
+    let mut diagnostics = lexical;
+    diagnostics.extend(syntax);
+    diagnostics.sort_by_key(|d| (d.range().start(), d.range().end()));
+    Parse::new(tree, diagnostics).map_err(ParseError::Diagnostic)
+}
+
+/// A tree with the lexer's diagnostics kept apart from the parser's, each
+/// list in source order.
+pub(crate) struct SplitParse {
+    pub(crate) tree: SyntaxTree,
+    /// The lexer's problems, leaving out those inside raw text.
+    pub(crate) lexical: Vec<Diagnostic>,
+    /// The parser's problems.
+    pub(crate) syntax: Vec<Diagnostic>,
+}
+
+/// Parses `text` like [`parse_with_macros`], but keeps the lexer's
+/// diagnostics apart from the parser's. The expander needs to tell them apart,
+/// and lexing the text a second time to find out costs as much as the parse.
+pub(crate) fn parse_split<I, S>(
+    text: &str,
+    profile: Profile,
+    macros: I,
+) -> Result<SplitParse, BuildError>
+where
+    I: IntoIterator<Item = S>,
+    S: Into<String>,
+{
     let lexed = lex(text, profile);
     let mut starts = Vec::with_capacity(lexed.tokens().len() + 1);
     let mut offset = 0;
@@ -149,22 +182,26 @@ where
     parser.source_file();
     let Parser {
         builder,
-        diagnostics: syntax,
+        diagnostics: mut syntax,
         raw,
         ..
     } = parser;
-    let tree = builder.finish().map_err(ParseError::Build)?;
+    let tree = builder.finish()?;
     // Raw text is read as characters, not tokens, so the lexer's complaints
     // about it do not count.
-    let mut diagnostics: Vec<Diagnostic> = lexed
+    let mut lexical: Vec<Diagnostic> = lexed
         .diagnostics()
         .iter()
         .filter(|d| !raw.iter().any(|r| r.contains_range(d.range())))
         .cloned()
         .collect();
-    diagnostics.extend(syntax);
-    diagnostics.sort_by_key(|d| (d.range().start(), d.range().end()));
-    Parse::new(tree, diagnostics).map_err(ParseError::Diagnostic)
+    lexical.sort_by_key(|d| (d.range().start(), d.range().end()));
+    syntax.sort_by_key(|d| (d.range().start(), d.range().end()));
+    Ok(SplitParse {
+        tree,
+        lexical,
+        syntax,
+    })
 }
 
 struct Parser<'t> {

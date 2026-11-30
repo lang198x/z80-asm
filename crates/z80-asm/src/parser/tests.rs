@@ -651,6 +651,28 @@ proptest! {
             prop_assert!(diagnostic.range().slice(&text).is_some());
         }
     }
+
+    /// Splitting a parse's diagnostics agrees with the whole parse: the
+    /// parser's own are those of the whole parse that the lexer did not
+    /// report, and both lists together are the whole parse's.
+    #[test]
+    fn a_split_parse_agrees_with_the_whole_parse(text in "\\PC{0,40}|[ -~\\t\\r\\n]{0,80}|([ (),+\\-*:?a-z0-9'\"&$%#\\x00]|ix|ld|db|macro|include|\\.error|\\n){0,40}") {
+        let profile = Profile::PASMONEXT_0_1_3;
+        let whole = parsed(&text);
+        let split = parse_split(&text, profile, std::iter::empty::<String>())
+            .expect("short text always parses");
+        let lexed = lex(&text, profile);
+        let not_lexical: Vec<&Diagnostic> = whole
+            .diagnostics()
+            .iter()
+            .filter(|d| !lexed.diagnostics().contains(d))
+            .collect();
+        prop_assert_eq!(not_lexical, split.syntax.iter().collect::<Vec<_>>());
+        let mut together = split.lexical.clone();
+        together.extend(split.syntax.iter().cloned());
+        together.sort_by_key(|d| (d.range().start(), d.range().end()));
+        prop_assert_eq!(whole.diagnostics(), together.as_slice());
+    }
 }
 
 #[test]
