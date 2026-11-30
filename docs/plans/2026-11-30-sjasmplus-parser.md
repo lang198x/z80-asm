@@ -1,6 +1,7 @@
 # Plan: SjASMPlus step 3, the parser
 
-**Status:** Agreed 2026-11-30, with choices A and B as proposed: statements
+**Status:** Done 2026-11-30 (#67, #69, #70, #71). Agreed the same day, with
+choices A and B as proposed: statements
 are siblings in their `LINE`, and step 3 knows every directive's name but
 leaves each one's exact meaning to the step that implements it.
 **Parent:** step 3 of [the SjASMPlus profile plan](2026-10-26-sjasmplus-profile.md).
@@ -185,7 +186,7 @@ used in step 2.
   label that shares a word operator's name. The new nodes, `MEM_READ`,
   `TEMP_LABEL_REF` and `PAGE_EXPR`, have no typed `Expr` view yet, because
   `Expr` is exhaustive and a new variant would break its users; lowering in
-  step 5 decides how to view them.
+  step 5 decides how to view them. **Done 2026-11-30** (#71).
 
 Each is verified by one unit test per measured case, a property test that any
 text parses into a tree of itself under the new profile, and the PasmoNext
