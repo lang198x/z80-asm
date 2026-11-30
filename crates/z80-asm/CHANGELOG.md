@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.4](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.3...lang198x-z80-asm-v0.3.4) - 2026-11-30
+
+### Added
+
+- substitute SjASMPlus defines and macro arguments as text
+
 ## [0.3.3](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.2...lang198x-z80-asm-v0.3.3) - 2026-11-30
 
 The first part of SjASMPlus preprocessing: a reader that splits source into
