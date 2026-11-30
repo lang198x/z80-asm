@@ -239,11 +239,13 @@ impl Lexer<'_> {
             }
             if escapes && c == '\\' {
                 // The escaped character is part of the string, unless it
-                // would end the line.
-                if chars
-                    .peek()
-                    .is_some_and(|&(j, _)| self.line_ending(&rest[j..]).is_none())
-                {
+                // would end the line or the string is unprotected and it
+                // is a stop: SjASMPlus's reader sees no string there, so a
+                // `\` escapes nothing.
+                if chars.peek().is_some_and(|&(j, _)| {
+                    self.line_ending(&rest[j..]).is_none()
+                        && !stops.iter().any(|stop| rest[j..].starts_with(stop))
+                }) {
                     chars.next();
                 }
             }
