@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.3.0](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.2.7...lang198x-z80-asm-v0.3.0) - 2026-11-30
 
+The `ir` feature now lowers to `asm198x-ir` 0.1, its first release from its
+own repository, [`asm198x/ir`](https://github.com/asm198x/ir). The contract is
+unchanged from 0.0.78, so code using the `ir` feature needs only its own
+`asm198x-ir` requirement moved to `0.1`. Mixing this release with an
+`asm198x-ir` 0.0.x in one build gives two incompatible copies of its types,
+which is why the version is 0.3. Without the `ir` feature, nothing changes.
+
+It also carries the first part of SjASMPlus support, a lexer profile that is
+not public yet. PasmoNext's tokens, trees and diagnostics are unchanged.
+
 ### Added
 
 - *(ir)* [**breaking**] lower to asm198x-ir 0.1
