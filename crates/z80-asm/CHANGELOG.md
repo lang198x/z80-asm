@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.3.6](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.5...lang198x-z80-asm-v0.3.6) - 2026-11-30
 
+The fourth part of SjASMPlus preprocessing: macros and `DEFARRAY`, each
+rule measured on SjASMPlus 1.24.0. Macros take positional or named
+arguments, nested calls keep the outer arguments, and an argument traces
+back through the parameter in the body to the call. The runner now reads
+every macro in Asm198x's SjASMPlus verdict sources without refusing one;
+whether its output matches SjASMPlus's is for the listing check planned
+for step 4f, and Asm198x's byte gate, to show. It all stays
+crate-private, so nothing new is public. PasmoNext's tokens, trees and
+diagnostics are unchanged.
+
 ### Added
 
 - run SjASMPlus macros and DEFARRAY
