@@ -479,6 +479,23 @@ fn a_quote_after_a_letter_or_digit_opens_an_unprotected_string() {
     assert_eq!(tokens("db \"a:b\""), ["IDENT db", "STRING \"a:b\""]);
     // `db x'y` was refused.
     assert_eq!(tokens("x'y"), ["IDENT x", "STRING 'y"]);
+    // A `\` escapes nothing there: `db"a\:b"` and `db"a\;b"` were refused
+    // at `"a\`, while `db "a\:b"` assembled `61 5c 3a 62`.
+    assert_eq!(
+        tokens("db\"a\\:b\""),
+        [
+            "IDENT db",
+            "STRING \"a\\",
+            "COLON :",
+            "IDENT b",
+            "STRING \""
+        ]
+    );
+    assert_eq!(
+        tokens("db\"a\\;b\""),
+        ["IDENT db", "STRING \"a\\", "COMMENT ;b\""]
+    );
+    assert_eq!(tokens("db \"a\\:b\""), ["IDENT db", "STRING \"a\\:b\""]);
 }
 
 proptest! {
