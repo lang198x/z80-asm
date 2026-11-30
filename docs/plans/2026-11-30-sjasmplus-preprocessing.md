@@ -151,12 +151,55 @@ them: where the reader splits inside what the lexer took as one token, the
 segment ends there; and 4c reports any statement colon left inside a
 segment, since the reader would have split there.
 
+## What 4b measured
+
+Substitution is a port of `ReplaceDefine`, `ReplaceDefineInternal`,
+`GrowSubId` and `CDefineTable::Get`. Before it runs, each segment becomes
+the line `ReadBufLine` builds: continuations dropped, the indentation and
+`>` before a marked label dropped, a space before a segment that follows a
+colon, and the colon kept before a size tag. Measured on SjASMPlus 1.24.0,
+with `X` defined as 5 unless shown:
+
+| Source | SjASMPlus 1.24.0 |
+|---|---|
+| `X_lbl:`, `db X_1` | `5_lbl`, `5_1`: a name splits where an underscore run starts or ends |
+| `db a_X` with `_X` defined | unchanged: a part starting with `_` counts only at the name's start |
+| `db A_B` with `A` and `A_B` defined | `1_B`: runs are tried from the first part |
+| `db X.y`, `db 1X` | `X.y` is one name; `1X` reads as `15` |
+| `db "X", X`, `db 1 ; X` | `58 05`, `01`: strings are kept, comments dropped |
+| `db X/*c*/X` | `db 5 5`: a closed block comment leaves a space |
+| `db X /* open`, then `*/ db 6` | `06`: the second pass reads the whole line inside the comment |
+| `/* open` in a skipped `IF 0`, then `ENDIF`, `db 1`, `*/ db 2` | `01`, then `*/ db 2` refused: comments are counted only on lines that are substituted, and the `ENDIF` still ended the `IF` (4c) |
+| `A` as `B`, `B` as `3`; and as each other | `03`; *Unable to finish substitutions* after 31 passes |
+| `DEFINE Y X`, `.define Y X`, `Define Z X` | `Y` keeps `X`; mixed case is no directive, so `Z` gets 5 |
+| `IFDEF;X` | a bare `IFDEF` |
+| `__COUNTER__` three times, then again | `0, 1, 2`, then `3` |
+| `DEFINE X __COUNTER__`, then `db X, X` | `00 01`: read when used, not when defined |
+| `arr[1]`, `arr[#]`, `arr[ 2 ]`, `arr[later]` | items, the size, and the text left alone until `later` has a value |
+| `arr[3]` of 3, `arr` alone | *index not in 0..<Size-1> range*, *[ARRAY] Expression error* |
+| `X _ Y`, `X _ Y _ Z`, `a[1] _ Y`, `db _ X` | `56`, `123`, `23`, `db5`: a `_` between blanks glues |
+| `X _Y`, `X_ Y`, `1 _ 2` | no glue |
+| a line of 2045 characters, and 2046 | accepted; *Line too long* |
+| ten defines that each double the line | *line too long after macro expansion* at 2048 |
+
+Each pass that changes the line is added to the provenance as an
+expansion, and the next pass copies from it. A value inside a value
+therefore traces through every step, as PasmoNext's expansions do: with `A`
+as `B` and `B` as `3`, the `3` was expanded where `B` stood, which was
+expanded where `A` was written. Steve chose this over keeping only the
+outermost call site. For the chain to reach back past a define, 4c stores a
+define's value as text copied from the registered line that defined it.
+
+A name made of many parts is tried run by run, as SjASMPlus does. Runs
+longer than any defined name are not looked up, which keeps a define that
+doubles itself to the 31-pass limit to about a second in a debug build.
+
 ## Pull requests
 
 - **4a. Reader**: segments, colons, comments, continuation and runtime
   includes. **Done 2026-11-30** (#78).
 - **4b. Substitution**: defines, arrays, the counters, and macro arguments
-  as text.
+  as text. **Done 2026-11-30.**
 - **4c. Runner and conditionals**: the segment loop, the `IF` family,
   `END`, and problems counted only on segments that run. A statement colon
   inside a segment is reported, as above.
