@@ -282,6 +282,68 @@ evaluates `DEFARRAY` indexes through `evaluate_index`. SjASMPlus stops
 splitting at colons inside a `LUA` block in a macro body; the runner does
 not, as Lua is not supported yet.
 
+## What 4e measured
+
+Repeats follow `DupWhileImplementation`, `shouldRepeat`, `dirEDUP` and
+`PrepareLine`, and the dot repeater follows `ParseDirective`. The dot
+repeater was not in this plan's design; it is a repeat too, and was found
+while reading `ParseDirective`, so 4e covers it. Measured on SjASMPlus
+1.24.0:
+
+| Source | SjASMPlus 1.24.0 |
+|---|---|
+| `DUP 3`, `REPT 2`, `.dup 2`, each with any of `EDUP`, `ENDR`, `ENDW` | the body runs that many times; any end word ends any repeat |
+| `DUP 0`; `DUP -1` | nothing; refused, the body runs once as ordinary lines, and its `EDUP` is refused |
+| `DUP n` before `n equ 2` | refused as a forward reference, yet `00 00`: the value is still used |
+| `DUP 3, i` with `db i`, then `db i` after it | `00 01 02 02`: a `DEFL` index |
+| `DUP 2, i` after `i equ 5`; `DUP 2, 3`; `DUP 2 x` | refused once, and each still runs |
+| `DUP 2` around `DUP 3` | the inner repeat is read again on each pass |
+| `define+ X 2` in a body; `__COUNTER__`; `__LINE__` | substituted afresh each pass; the line written on |
+| `WHILE c < X`, with `X` redefined in the body | the condition keeps its first substitution |
+| `WHILE 1, 3`; `WHILE 1, 0`; `WHILE 1` with an empty body | 4 passes, 1 pass, 100,001 passes, each then refused as an infinite loop |
+| `WHILE 1, )`, `WHILE 1 2` | refused, and the body is read but never runs |
+| `WHILE n` before `n equ 0` | a warning, and no pass |
+| `lbl DUP 2` | `lbl` is defined |
+| `lbl EDUP`, `x: EDUP`, ` edup:`, `EDUP junk`, `edup+1` | all end the body; `lbl` is never defined |
+| `EDUP` in column 0; `Edup` | not an end: a label, and no directive |
+| `ENDM` ending a `DUP` | ends it, with a warning |
+| an `EDUP` with no repeat; a repeat with no end | refused |
+| `IF` inside a body; one left open | each pass's `IF` is its own; an open one is refused on each pass |
+| `IF 1`, `DUP 3`, `db 1`, `ENDIF`, `EDUP` | refused, and the repeat ends after one `db 1`; a `WHILE` ended so is also refused as an infinite loop |
+| `END` in a body; a repeat after `END` in a macro | the repeat stops; it never runs, though the rest of the macro does |
+| `DUP` in a macro; a body that runs past the macro's end | `07 07`; the arguments are gone when it runs |
+| `MACRO` inside a body | refused on each pass |
+| `INCLUDE` in a body; a `DUP` in an included file, `EDUP` after it | the file is read on each pass; the body crosses the file's end |
+| `db 1 /*` in a body, ` */` after it | the second pass is inside the comment |
+| `.3 nop`, `.(2) db 1`, `.2 .2 db 2`, `.(2)nop`, `.0x3 nop` | 3, 2, 4, 2 and 3 times |
+| `.3nop`, `.(2 nop`, `.2`; `.0 nop` | refused, and the line does nothing |
+| `.X nop` with `X` defined; `.2 m 5`; `.2 DUP 2` | substituted first; a macro call; a `DUP` that reads its own second line |
+
+A repeat's body is read raw into the runner, which then pushes a repeat
+frame beside the file and macro frames. Reading is global, not part of a
+frame, so a body crosses the end of a file or macro body as it does in
+SjASMPlus. The host evaluates counts and conditions through
+`evaluate_repeat`, which also says whether a label has no value yet, and
+sets an index through `set_index`. The runner stops with an unsupported
+report once repeats have run 10,000,000 lines in a pass, as PasmoNext's
+expander does; SjASMPlus sets no limit.
+
+The dot repeater runs as a repeat of one line. In SjASMPlus an `IF` or
+`MACRO` after a dot repeater reads the lines that follow it from the file,
+while the runner reads them as in a `DUP` body. No program is known to
+need that.
+
+Over the same corpus, with the same stand-in host, the runner refuses none
+of the 1,357 accepted sources, `bytes` and `digest` alike, and reports
+nothing as unsupported. Six of them use repeats, all probes. The stand-in
+host evaluated eight repeat counts. Seven were numbers it could read, and
+in those five sources the runner handed over as many `nop` lines as
+SjASMPlus assembled bytes. The eighth, `DUP n+1` with `n equ 2`, it valued
+at 0, so the runner repeated nothing where SjASMPlus repeated three
+times. That is the stand-in host's guess, not the runner's. No other output
+was compared with SjASMPlus's; that is 4f's listing comparison, and byte
+proof still waits on Asm198x's byte gate.
+
 ## Pull requests
 
 - **4a. Reader**: segments, colons, comments, continuation and runtime
@@ -295,7 +357,7 @@ not, as Lua is not supported yet.
   named) and dynamic scope, with `DEFARRAY`, whose items are read as
   arguments. **Done 2026-11-30** (#84).
 - **4e. Repeats**: `DUP`, `REPT` and `WHILE`, with the index label and the
-  iteration guard.
+  iteration guard, and the dot repeater. **Done 2026-11-30.**
 - **4f. Public**: `Profile::SJASMPLUS_1_24_0` and `with_zxnext` become
   public. The fuzz targets run both profiles, and the corpus check this
   plan describes becomes a standing test. A replay of Asm198x's verdict
