@@ -1,7 +1,7 @@
 # Plan: a SjASMPlus profile for the Z80 family parser
 
-**Status:** Agreed 2026-10-26. Step 1 is done; step 2 started 2026-11-30, after
-ca65's stage 3 finished on 2026-11-01.
+**Status:** Agreed 2026-10-26. Steps 1 and 2 are done; step 2 landed on
+2026-11-30, after ca65's stage 3 finished on 2026-11-01. Step 3 is next.
 **Binding records:** Lang198x's
 [shared syntax layer decision](https://github.com/lang198x/lang198x/blob/main/decisions/shared-syntax-layer.md)
 and 198x's
@@ -107,7 +107,7 @@ coverage floor.
 
 Steps 2 to 7 are deferred until ca65's stage 3 is done.
 
-### 2. Profile axes and lexer
+### 2. Profile axes and lexer (done)
 
 Planned in detail, with the measurements, in
 [`2026-11-30-sjasmplus-lexer.md`](2026-11-30-sjasmplus-lexer.md).

@@ -1,8 +1,8 @@
 # Plan: SjASMPlus step 2, the profile's lexical axes
 
-**Status:** Agreed 2026-11-30, with design points 2 and 4 as written: a
-spanning block comment is one token per line, and the profile stays
-crate-private until step 4.
+**Status:** Done 2026-11-30 (#61, #62). Agreed the same day, with design
+points 2 and 4 as written: a spanning block comment is one token per line,
+and the profile stays crate-private until step 4.
 **Parent:** step 2 of [the SjASMPlus profile plan](2026-10-26-sjasmplus-profile.md).
 **Binding records:** Lang198x's
 [shared syntax layer decision](https://github.com/lang198x/lang198x/blob/main/decisions/shared-syntax-layer.md)
@@ -200,6 +200,8 @@ Move the hard-coded rules into `Lexical` with PasmoNext's values.
   recorded in the pull request. Any difference stops the PR.
 
 ### 2b. The SjASMPlus profile's lexical rules
+
+**Done 2026-11-30** (#62).
 
 Add the crate-private profile, the new kinds and block comments.
 
