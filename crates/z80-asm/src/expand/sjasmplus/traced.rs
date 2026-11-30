@@ -6,7 +6,7 @@
 //! runner turns the result into an expansion whose pieces trace back to the
 //! files.
 
-use lang198x_syntax::{Origin, Span, TextRange, TextSize};
+use lang198x_syntax::{ExpansionBuilder, Origin, Provenance, Span, TextId, TextRange, TextSize};
 
 /// Text with an [`Origin`] for each byte.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -42,6 +42,11 @@ impl Traced {
     /// zero-terminated lines read.
     pub(crate) fn byte(&self, index: usize) -> u8 {
         self.bytes.get(index).copied().unwrap_or(0)
+    }
+
+    /// Returns where byte `index` came from.
+    pub(crate) fn origin(&self, index: usize) -> Option<Origin> {
+        self.origins.get(index).copied()
     }
 
     pub(crate) fn set_byte(&mut self, index: usize, byte: u8) {
@@ -158,6 +163,29 @@ impl Traced {
                 span
             }
         }))
+    }
+
+    /// Adds the text to `provenance` as an expansion, and returns it as
+    /// text copied from there, so that each byte has a place of its own to
+    /// trace through. Returns `None` if it cannot be added.
+    pub(crate) fn registered(&self, provenance: &mut Provenance) -> Option<Self> {
+        let mut builder = ExpansionBuilder::new();
+        for (range, origin) in self.pieces() {
+            builder.push(self.slice(range.start, range.end), origin);
+        }
+        let expansion = builder
+            .finish()
+            .ok()
+            .filter(|expansion| expansion.text() == self.text())?;
+        let id = provenance.add(expansion).ok()?;
+        let range = TextRange::at(TextSize::ZERO, TextSize::of(self.text())?)?;
+        let mut copied = Self::default();
+        copied.push_copied(
+            self.text(),
+            Span::new(TextId::Expansion(id), range),
+            |from| Origin::Source { from },
+        );
+        Some(copied)
     }
 
     /// Returns the text as pieces, each a run of bytes whose origins follow

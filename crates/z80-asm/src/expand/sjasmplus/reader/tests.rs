@@ -41,7 +41,7 @@ fn run(files: &[(&str, &str)], paths: &[&str]) -> (Vec<String>, Vec<String>, Vec
             seen.push(describe(&text, segment));
             let trimmed = text.trim_start();
             if let Some(rest) = trimmed.strip_prefix("include") {
-                let at = segment.range;
+                let at = Span::new(TextId::File(segment.file), segment.range);
                 match file_name(rest) {
                     Ok((name, _)) => reader.include(&name, at),
                     Err(message) => seen.push(format!("error: {message}")),
@@ -55,7 +55,10 @@ fn run(files: &[(&str, &str)], paths: &[&str]) -> (Vec<String>, Vec<String>, Vec
     let problems = reader
         .diagnostics()
         .iter()
-        .map(|(file, d)| format!("file {} {}", file.get(), d.message()))
+        .map(|(text, d)| match text {
+            TextId::File(file) => format!("file {} {}", file.get(), d.message()),
+            TextId::Expansion(_) => format!("expansion {}", d.message()),
+        })
         .collect();
     drop(reader);
     (seen, problems, asked.into_inner())
@@ -538,7 +541,7 @@ fn the_reader_reports_its_position() {
             name: "a.asm".to_owned(),
             delimiter: Delimiter::Quotes,
         },
-        first.range,
+        Span::new(TextId::File(FileId::new(0)), first.range),
     );
     assert_eq!(reader.depth(), 1);
     assert_eq!(reader.current(), Some(FileId::new(1)));

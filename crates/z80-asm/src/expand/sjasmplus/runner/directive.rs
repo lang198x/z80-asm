@@ -17,7 +17,7 @@ use super::super::reader::file_name;
 use super::super::substitute::Value;
 use super::super::traced::Traced;
 use super::super::words::{identifier, is_blank, skip_blanks};
-use super::{Parsed, Runner, Segment};
+use super::{Frame, Parsed, Runner, Source};
 
 impl<L: FnMut(&str) -> Option<String>> Runner<L> {
     /// Runs `DEFINE` or `DEFINE+`. `line_comment` says whether the line had
@@ -76,13 +76,13 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
         self.refuse_rest(parsed, end, "UNDEFINE");
     }
 
-    /// Runs `INCLUDE`, which is in `segment`.
-    pub(super) fn include(&mut self, parsed: &Parsed, segment: &Segment) {
+    /// Runs `INCLUDE`, written at `site`.
+    pub(super) fn include(&mut self, parsed: &Parsed, site: Span) {
         let at = parsed.keyword_end.unwrap_or(parsed.text.len());
         match file_name(parsed.text.rest(at)) {
             Ok((name, used)) => {
                 let depth = self.reader.depth();
-                self.reader.include(&name, segment.range);
+                self.reader.include(&name, site);
                 self.blocks_for_new_file(depth);
                 self.refuse_rest(parsed, at + used, "the file name");
             }
@@ -93,11 +93,14 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
         }
     }
 
-    /// If the reader opened a file below `depth`, gives it its own blocks
-    /// and defines.
+    /// If the reader opened a file below `depth`, gives it a frame and its
+    /// defines.
     fn blocks_for_new_file(&mut self, depth: usize) {
         if self.reader.depth() > depth {
-            self.blocks.push(Vec::new());
+            self.frames.push(Frame {
+                source: Source::File,
+                blocks: Vec::new(),
+            });
             self.set_file_defines(false);
         }
     }
@@ -113,7 +116,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
     }
 
     /// Bytes `start..end` of `parsed`'s text, as a span.
-    fn span(&self, parsed: &Parsed, start: usize, end: usize) -> Span {
+    pub(super) fn span(&self, parsed: &Parsed, start: usize, end: usize) -> Span {
         let range = TextSize::try_from(start)
             .ok()
             .zip(TextSize::try_from(end).ok())
@@ -124,7 +127,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
 
     /// Bytes `start..end` of `parsed`'s text, copied from its expansion so
     /// that they trace back through it.
-    fn copy(&self, parsed: &Parsed, start: usize, end: usize) -> Traced {
+    pub(super) fn copy(&self, parsed: &Parsed, start: usize, end: usize) -> Traced {
         let mut value = Traced::default();
         value.push_copied(
             parsed.text.slice(start, end),

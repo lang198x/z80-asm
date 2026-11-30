@@ -22,7 +22,7 @@ use super::super::traced::Traced;
 use super::super::words::{
     identifier, is_blank, is_label_char, is_label_start, skip_blanks, word_at,
 };
-use super::{Host, Parsed, Runner};
+use super::{Host, Parsed, RawLine, Runner};
 use crate::ast::{Statement, View};
 
 /// The directives that open a block, as `SkipFile` counts them.
@@ -107,8 +107,8 @@ pub(super) fn closing_word(bytes: &[u8]) -> Option<(Closing, usize)> {
 
 impl<L: FnMut(&str) -> Option<String>> Runner<L> {
     /// Reads a line of a skipped branch, as `SkipFile` does.
-    pub(super) fn skip(&mut self, raw: &Traced, segment: &super::Segment, host: &mut dyn Host) {
-        let bytes = raw.bytes();
+    pub(super) fn skip(&mut self, raw: &RawLine, host: &mut dyn Host) {
+        let bytes = raw.raw.bytes();
         let mut start = 0;
         if is_label_start(bytes, 0, true) {
             while bytes.get(start).is_some_and(|&b| is_label_char(b)) {
@@ -122,7 +122,11 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
         if bytes.get(start) == Some(&b'.') {
             start += 1;
         }
-        let Some(block) = self.blocks.last_mut().and_then(|blocks| blocks.last_mut()) else {
+        let Some(block) = self
+            .frames
+            .last_mut()
+            .and_then(|frame| frame.blocks.last_mut())
+        else {
             return;
         };
         let closing = if OPENING.iter().any(|word| word_at(bytes, start, word)) {
@@ -146,33 +150,29 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             None
         };
         if let Some((word, end)) = closing {
-            self.close(word, raw, end, segment, host);
+            self.close(word, raw, end, host);
         }
     }
 
     /// Ends the innermost block's branch with `word`, which ends at `end` in
     /// `raw`. The rest of the line is substituted, as SjASMPlus does, for
     /// `ELSEIF`'s condition and for what substitution counts.
-    pub(super) fn close(
-        &mut self,
-        word: Closing,
-        raw: &Traced,
-        end: usize,
-        segment: &super::Segment,
-        host: &mut dyn Host,
-    ) {
-        let line_number = self.line_number(segment);
+    pub(super) fn close(&mut self, word: Closing, raw: &RawLine, end: usize, host: &mut dyn Host) {
         let mut rest = Traced::default();
-        rest.push_range(raw, end, raw.len());
-        let substituted = self.substitute(&rest, line_number);
-        let Some(block) = self.blocks.last_mut().and_then(|blocks| blocks.last_mut()) else {
+        rest.push_range(&raw.raw, end, raw.raw.len());
+        let substituted = self.substitute(&rest, raw.line, host);
+        let Some(block) = self
+            .frames
+            .last_mut()
+            .and_then(|frame| frame.blocks.last_mut())
+        else {
             return;
         };
         match word {
             Closing::Endif => {
                 let name = block.kind.name();
-                if let Some(blocks) = self.blocks.last_mut() {
-                    blocks.pop();
+                if let Some(frame) = self.frames.last_mut() {
+                    frame.blocks.pop();
                 }
                 let text = &substituted.text;
                 if (0..text.len()).any(|i| !is_blank(text.byte(i))) {
@@ -189,7 +189,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
                 block.taken |= block.active;
                 if block.elses > 1 {
                     let name = block.kind.name();
-                    let at = raw.anchor(0, end).unwrap_or(block.site);
+                    let at = raw.raw.anchor(0, end).unwrap_or(block.site);
                     self.report(at, format!("this ELSE is the second in its {name}"));
                 }
             }
@@ -198,10 +198,10 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
                 block.active = false;
                 if active {
                     let mut text = Traced::default();
-                    text.push_range(raw, 0, end);
+                    text.push_range(&raw.raw, 0, end);
                     text.push_range(&substituted.text, 0, substituted.text.len());
                     let condition = self.condition(text, host);
-                    if let Some(block) = self.blocks.last_mut().and_then(|b| b.last_mut()) {
+                    if let Some(block) = self.frames.last_mut().and_then(|f| f.blocks.last_mut()) {
                         match condition {
                             Some(value) => block.active = value != 0,
                             None => block.taken = true,
@@ -260,8 +260,8 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             }
         };
         let site = self.whole(parsed);
-        if let Some(blocks) = self.blocks.last_mut() {
-            blocks.push(Block {
+        if let Some(frame) = self.frames.last_mut() {
+            frame.blocks.push(Block {
                 kind,
                 site,
                 active,
