@@ -48,17 +48,27 @@ pub(crate) struct Lexical {
     /// What starts a binary number. The prefix must be followed directly by a
     /// binary digit.
     pub(crate) binary_prefixes: &'static [&'static str],
-    /// What starts a hexadecimal number that begins with a digit, such as
-    /// `0x`. The rest of the number is checked as one run.
-    pub(crate) digit_led_hex_prefixes: &'static [&'static str],
-    /// Letters that end a number and set its base, in either case, such as
-    /// `h` for hexadecimal.
-    pub(crate) radix_suffixes: &'static [(char, u32)],
+    /// How a number that starts with a digit sets its base. The rules are
+    /// tried in order, and the first whose shape fits decides the base,
+    /// whether or not the digits then fit it. A run that no rule fits is
+    /// decimal.
+    pub(crate) digit_led: &'static [DigitLed],
     /// A character that can sit between the digits of a number and is
     /// ignored, if the dialect has one.
     pub(crate) digit_separator: Option<char>,
     /// The character that, on its own, means the current address.
     pub(crate) current_address: Option<char>,
+    /// Characters other than letters that start a name.
+    pub(crate) name_start: &'static [char],
+    /// Characters that start a name only when a name character follows, and
+    /// are operators on their own, such as `?`.
+    pub(crate) name_start_before_name: &'static [char],
+    /// Characters other than letters and digits that continue a name.
+    pub(crate) name_continue: &'static [char],
+    /// Operators and punctuation, each with its kind. They are tried in
+    /// order, so a longer one must come before any shorter one it starts
+    /// with, as `<<` comes before `<`.
+    pub(crate) operators: &'static [(&'static str, SyntaxKind)],
     /// Register names that take a prime, as `af'` does. Only these do;
     /// elsewhere an apostrophe starts a string.
     pub(crate) primed_registers: &'static [&'static str],
@@ -73,6 +83,45 @@ pub(crate) struct Lexical {
     /// digit have no limit.
     pub(crate) prefixed_max: Option<u64>,
 }
+
+/// One way a number that starts with a digit can set its base.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) enum DigitLed {
+    /// The number starts with this text, in either case, such as `0x`.
+    Prefix(&'static str, u32),
+    /// The number ends with this letter, in either case, such as `h`.
+    Suffix(char, u32),
+}
+
+/// PasmoNext 0.1.3's operators and punctuation, longest first.
+const PASMONEXT_OPERATORS: &[(&str, SyntaxKind)] = &[
+    ("<<", kinds::SHL),
+    ("<=", kinds::LE),
+    (">>", kinds::SHR),
+    (">=", kinds::GE),
+    ("!=", kinds::NE),
+    ("&&", kinds::AMP_AMP),
+    ("||", kinds::PIPE_PIPE),
+    (",", kinds::COMMA),
+    (":", kinds::COLON),
+    ("(", kinds::L_PAREN),
+    (")", kinds::R_PAREN),
+    ("[", kinds::L_BRACK),
+    ("]", kinds::R_BRACK),
+    ("+", kinds::PLUS),
+    ("-", kinds::MINUS),
+    ("*", kinds::STAR),
+    ("/", kinds::SLASH),
+    ("%", kinds::PERCENT),
+    ("&", kinds::AMP),
+    ("|", kinds::PIPE),
+    ("!", kinds::BANG),
+    ("~", kinds::TILDE),
+    ("?", kinds::QUESTION),
+    ("=", kinds::EQ),
+    ("<", kinds::LT),
+    (">", kinds::GT),
+];
 
 /// How a dialect arranges tokens into lines, statements and expressions.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -527,10 +576,20 @@ impl Profile {
                 ("&x", 2),
             ],
             binary_prefixes: &["%"],
-            digit_led_hex_prefixes: &["0x", "0X"],
-            radix_suffixes: &[('h', 16), ('b', 2), ('o', 8), ('q', 8), ('d', 10)],
+            digit_led: &[
+                DigitLed::Prefix("0x", 16),
+                DigitLed::Suffix('h', 16),
+                DigitLed::Suffix('b', 2),
+                DigitLed::Suffix('o', 8),
+                DigitLed::Suffix('q', 8),
+                DigitLed::Suffix('d', 10),
+            ],
             digit_separator: Some('$'),
             current_address: Some('$'),
+            name_start: &['_', '.', '@'],
+            name_start_before_name: &['?'],
+            name_continue: &['_', '.', '?', '@', '$'],
+            operators: PASMONEXT_OPERATORS,
             primed_registers: &["af"],
             token_paste: Some("##"),
             double_quote_escapes: true,
@@ -946,7 +1005,13 @@ mod tests {
         let lexical = Profile::PASMONEXT_0_1_3.lexical;
         let committed: Vec<&'static str> =
             lexical.committed_prefixes.iter().map(|&(p, _)| p).collect();
-        for prefixes in [lexical.hex_prefixes, &committed, lexical.comment_markers] {
+        let operators: Vec<&'static str> = lexical.operators.iter().map(|&(op, _)| op).collect();
+        for prefixes in [
+            lexical.hex_prefixes,
+            &committed,
+            lexical.comment_markers,
+            &operators,
+        ] {
             assert!(shadowed(prefixes).is_none(), "{:?}", shadowed(prefixes));
         }
         // The check itself must be able to fail.
