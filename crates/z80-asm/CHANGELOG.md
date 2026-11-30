@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.5](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.4...lang198x-z80-asm-v0.3.5) - 2026-11-30
+
+### Added
+
+- run SjASMPlus programs a segment at a time, with conditionals
+
 ## [0.3.4](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.3...lang198x-z80-asm-v0.3.4) - 2026-11-30
 
 The second part of SjASMPlus preprocessing: textual substitution of
