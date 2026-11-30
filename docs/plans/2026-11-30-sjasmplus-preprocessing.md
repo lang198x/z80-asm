@@ -1,7 +1,7 @@
 # Plan: SjASMPlus step 4, preprocessing
 
-**Status:** Started 2026-11-30. One decision is agreed; the detailed design is
-still to come.
+**Status:** Agreed 2026-11-30. The run model, the design below and the pass
+ownership in point 5 were all agreed with Steve that day.
 **Parent:** step 4 of [the SjASMPlus profile plan](2026-10-26-sjasmplus-profile.md).
 
 ## Agreed 2026-11-30: a second run model in this crate
@@ -111,7 +111,9 @@ The runner reads, substitutes and runs as SjASMPlus does, in this order.
 5. **Host.** A SjASMPlus host evaluates conditions and counts, says whether
    a label is used, and sets a `DUP` index label. Labels, layout and passes
    stay with the host. The trait is a new one beside PasmoNext's `Host`,
-   which does not change.
+   which does not change. **Agreed:** the runner is single-pass, and
+   Asm198x's walk makes one for each of SjASMPlus's three passes, carrying
+   labels between them.
 
 ## Pull requests
 
