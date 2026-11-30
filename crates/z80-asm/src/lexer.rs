@@ -9,20 +9,20 @@
 //! `ERROR` token, and a malformed number or an unclosed string keeps its usual
 //! kind. Each of those comes with a diagnostic saying what is wrong.
 //!
-//! What counts as a number, a comment or a string comes from the [`Profile`].
-//! The rules in this file are the ones every Z80 dialect so far shares:
+//! What counts as a number, a name, an operator, a comment or a string comes
+//! from the [`Profile`]. The rules in this file are the ones every Z80 dialect
+//! so far shares:
 //!
 //! - Only `\n` ends a line, and `\r\n` is one line ending. A `\r` on its own
 //!   is whitespace.
-//! - A name starts with a letter, `_`, `.` or `@`, or with `?` followed by a
-//!   name character, and continues with letters, digits, `_`, `.`, `?`, `@`
-//!   and `$`.
+//! - A name starts with a letter and continues with letters and digits, plus
+//!   the characters the profile adds.
 //! - A run that starts with a digit is a number, however it continues. If it
 //!   is not a valid number, it is reported, not split.
 
 use lang198x_syntax::{Diagnostic, DiagnosticKind, SyntaxKind, TextRange, TextSize};
 
-use crate::profile::Lexical;
+use crate::profile::{DigitLed, Lexical};
 use crate::{Profile, kinds};
 
 /// One token: its kind and how many bytes of text it covers.
@@ -116,17 +116,6 @@ struct Lexer<'t> {
     diagnostics: Vec<Diagnostic>,
 }
 
-/// Operators of two characters, tried before single characters.
-const PAIRS: [(&str, SyntaxKind); 7] = [
-    ("<<", kinds::SHL),
-    ("<=", kinds::LE),
-    (">>", kinds::SHR),
-    (">=", kinds::GE),
-    ("!=", kinds::NE),
-    ("&&", kinds::AMP_AMP),
-    ("||", kinds::PIPE_PIPE),
-];
-
 impl Lexer<'_> {
     fn run(&mut self) {
         while let Some(c) = self.text[self.pos..].chars().next() {
@@ -155,14 +144,17 @@ impl Lexer<'_> {
             } else if let Some(len) = self.prefixed_number(rest) {
                 self.check_range(&rest[..len]);
                 (kinds::NUMBER, len)
-            } else if starts_name(rest) {
+            } else if self.starts_name(rest) {
                 (kinds::IDENT, self.name(rest))
             } else if Some(c) == self.rules.current_address {
                 (kinds::DOLLAR, c.len_utf8())
-            } else if let Some(&(pair, kind)) = PAIRS.iter().find(|(p, _)| rest.starts_with(p)) {
-                (kind, pair.len())
-            } else if let Some(kind) = single(c) {
-                (kind, 1)
+            } else if let Some(&(op, kind)) = self
+                .rules
+                .operators
+                .iter()
+                .find(|(op, _)| rest.starts_with(op))
+            {
+                (kind, op.len())
             } else {
                 let len = c.len_utf8();
                 self.report(len, format!("{c:?} is not allowed here"));
@@ -299,7 +291,7 @@ impl Lexer<'_> {
         let len = rest
             .char_indices()
             .skip(1)
-            .find(|&(_, c)| !continues_name(c))
+            .find(|&(_, c)| !self.continues_name(c))
             .map_or(rest.len(), |(i, _)| i);
         let primed = rest[len..].starts_with('\'')
             && self
@@ -309,21 +301,24 @@ impl Lexer<'_> {
                 .any(|register| register.eq_ignore_ascii_case(&rest[..len]));
         len + usize::from(primed)
     }
-}
 
-/// Whether a character can continue a name.
-fn continues_name(c: char) -> bool {
-    c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '?' | '@' | '$')
-}
+    /// Whether a character can continue a name.
+    fn continues_name(&self, c: char) -> bool {
+        c.is_ascii_alphanumeric() || self.rules.name_continue.contains(&c)
+    }
 
-/// Whether `rest` starts with a name. `?` starts one only when a name
-/// character follows; on its own it is an operator.
-fn starts_name(rest: &str) -> bool {
-    let mut chars = rest.chars();
-    match chars.next() {
-        Some(c) if c.is_ascii_alphabetic() || matches!(c, '_' | '.' | '@') => true,
-        Some('?') => chars.next().is_some_and(continues_name),
-        _ => false,
+    /// Whether `rest` starts with a name. Some characters, such as `?`,
+    /// start one only when a name character follows; on their own they are
+    /// operators.
+    fn starts_name(&self, rest: &str) -> bool {
+        let mut chars = rest.chars();
+        match chars.next() {
+            Some(c) if c.is_ascii_alphabetic() || self.rules.name_start.contains(&c) => true,
+            Some(c) if self.rules.name_start_before_name.contains(&c) => {
+                chars.next().is_some_and(|next| self.continues_name(next))
+            }
+            _ => false,
+        }
     }
 }
 
@@ -351,32 +346,6 @@ fn line_rest(rest: &str) -> usize {
     }
 }
 
-/// The kind of a one-character operator or punctuation mark.
-fn single(c: char) -> Option<SyntaxKind> {
-    Some(match c {
-        ',' => kinds::COMMA,
-        ':' => kinds::COLON,
-        '(' => kinds::L_PAREN,
-        ')' => kinds::R_PAREN,
-        '[' => kinds::L_BRACK,
-        ']' => kinds::R_BRACK,
-        '+' => kinds::PLUS,
-        '-' => kinds::MINUS,
-        '*' => kinds::STAR,
-        '/' => kinds::SLASH,
-        '%' => kinds::PERCENT,
-        '&' => kinds::AMP,
-        '|' => kinds::PIPE,
-        '!' => kinds::BANG,
-        '~' => kinds::TILDE,
-        '?' => kinds::QUESTION,
-        '=' => kinds::EQ,
-        '<' => kinds::LT,
-        '>' => kinds::GT,
-        _ => return None,
-    })
-}
-
 /// The value of a number token, read as PasmoNext's tokenizer reads it, or
 /// `None` if the profile does not accept it. Like C's `strtoul`, a value too
 /// large for 64 bits is `u64::MAX`; what to keep of a large value is the
@@ -386,32 +355,38 @@ pub(crate) fn number_value(text: &str, rules: &Lexical) -> Option<u64> {
         text.get(..prefix.len())
             .is_some_and(|start| start.eq_ignore_ascii_case(prefix))
     };
+    let without_separators = |s: &str| -> String {
+        s.chars()
+            .filter(|&c| Some(c) != rules.digit_separator)
+            .collect()
+    };
     let prefixed = rules
         .committed_prefixes
         .iter()
         .copied()
-        .chain(rules.digit_led_hex_prefixes.iter().map(|&p| (p, 16)))
         .chain(rules.hex_prefixes.iter().map(|&p| (p, 16)))
         .chain(rules.binary_prefixes.iter().map(|&p| (p, 2)))
         .find(|&(prefix, _)| starts(prefix));
-    // The prefix comes off first, since a separator can look like one.
-    let rest = prefixed.map_or(text, |(prefix, _)| &text[prefix.len()..]);
-    let digits: String = rest
-        .chars()
-        .filter(|&c| Some(c) != rules.digit_separator)
-        .collect();
+    // A prefix is matched before the separators come out, since a separator
+    // can look like one; a suffix is matched after.
     let (body, radix) = match prefixed {
-        Some((_, radix)) => (digits.as_str(), radix),
+        Some((prefix, radix)) => (without_separators(&text[prefix.len()..]), radix),
         None => {
+            let digits = without_separators(text);
             let last = digits.chars().last()?;
-            match rules
-                .radix_suffixes
+            rules
+                .digit_led
                 .iter()
-                .find(|(suffix, _)| suffix.eq_ignore_ascii_case(&last))
-            {
-                Some(&(_, radix)) => (&digits[..digits.len() - last.len_utf8()], radix),
-                None => (digits.as_str(), 10),
-            }
+                .find_map(|&rule| match rule {
+                    DigitLed::Prefix(prefix, radix) if starts(prefix) => {
+                        Some((without_separators(&text[prefix.len()..]), radix))
+                    }
+                    DigitLed::Suffix(suffix, radix) if suffix.eq_ignore_ascii_case(&last) => {
+                        Some((digits[..digits.len() - last.len_utf8()].to_owned(), radix))
+                    }
+                    _ => None,
+                })
+                .unwrap_or((digits, 10))
         }
     };
     if body.is_empty() {
@@ -505,24 +480,26 @@ fn valid_digit_led(text: &str, rules: &Lexical) -> bool {
         .filter(|&c| Some(c) != rules.digit_separator)
         .collect();
     let all_in = |body: &str, radix| !body.is_empty() && body.chars().all(|c| c.is_digit(radix));
-    if let Some(prefix) = rules
-        .digit_led_hex_prefixes
-        .iter()
-        .find(|p| digits.starts_with(**p))
-    {
-        return all_in(&digits[prefix.len()..], 16);
-    }
     let Some(last) = digits.chars().last() else {
         return false;
     };
-    match rules
-        .radix_suffixes
+    rules
+        .digit_led
         .iter()
-        .find(|(suffix, _)| suffix.eq_ignore_ascii_case(&last))
-    {
-        Some(&(_, radix)) => all_in(&digits[..digits.len() - last.len_utf8()], radix),
-        None => all_in(&digits, 10),
-    }
+        .find_map(|&rule| match rule {
+            DigitLed::Prefix(prefix, radix)
+                if digits
+                    .get(..prefix.len())
+                    .is_some_and(|start| start.eq_ignore_ascii_case(prefix)) =>
+            {
+                Some(all_in(&digits[prefix.len()..], radix))
+            }
+            DigitLed::Suffix(suffix, radix) if suffix.eq_ignore_ascii_case(&last) => {
+                Some(all_in(&digits[..digits.len() - last.len_utf8()], radix))
+            }
+            _ => None,
+        })
+        .unwrap_or_else(|| all_in(&digits, 10))
 }
 
 #[cfg(test)]
