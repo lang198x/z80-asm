@@ -23,10 +23,12 @@ easy cases is not enough.
 
 ## Status
 
-Early. The first profile is **PasmoNext 0.1.3**, which the 198x curriculum
-builds with. Its plan is in [`docs/plans/`](docs/plans/). Further dialects,
-such as SjASMPlus, sjasm, RASM, z88dk's z80asm and MACRO-80, follow once each
-has recorded verdicts.
+The first profile, **PasmoNext 0.1.3**, is complete. It is the assembler the
+198x curriculum builds with, and Asm198x reads all its PasmoNext source through
+this crate. A **SjASMPlus** profile is planned, and Asm198x has already
+recorded its verdicts. Further dialects, such as sjasm, RASM, z88dk's z80asm
+and MACRO-80, follow once each has recorded verdicts. The plans are in
+[`docs/plans/`](docs/plans/).
 
 ## Licence
 
