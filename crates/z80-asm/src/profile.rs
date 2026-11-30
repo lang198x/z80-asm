@@ -401,6 +401,31 @@ pub(crate) struct Grammar {
     pub(crate) z80n_mnemonics: &'static [&'static str],
     /// Whether the target is the Z80N, so `z80n_mnemonics` are instructions.
     pub(crate) z80n: bool,
+    /// How the parser finds a line's label.
+    pub(crate) label_rule: LabelRule,
+    /// Whether a number in label position is a temporary label.
+    pub(crate) temporary_labels: bool,
+    /// Whether `:` separates several statements on one line.
+    pub(crate) statement_separator: bool,
+    /// Whether a known macro's name is a call even where it spells an
+    /// instruction or directive, with `@` before the word to skip macros.
+    pub(crate) macros_before_instructions: bool,
+    /// Whether `label = value` defines a label that may be defined again, as
+    /// `DEFL` does.
+    pub(crate) assignment: bool,
+}
+
+/// How the parser finds a line's label.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) enum LabelRule {
+    /// A line's first word is a label unless it is a keyword or a macro, in
+    /// any column, as in PasmoNext.
+    ByWord,
+    /// A label is whatever starts in column 0, or after a `>` that follows
+    /// the indentation, keyword or not; an indented word never is. It may
+    /// start with `!`, and end with an offset, `+0` to `+9` or `+*`, before
+    /// its colon, as in SjASMPlus.
+    Column0,
 }
 
 /// Which spellings of a keyword count.
@@ -895,6 +920,11 @@ impl Profile {
             // PasmoNext reserves the Z80N mnemonics whatever the target.
             z80n_mnemonics: &[],
             z80n: false,
+            label_rule: LabelRule::ByWord,
+            temporary_labels: false,
+            statement_separator: false,
+            macros_before_instructions: false,
+            assignment: false,
         },
         warns_8080: false,
     };
@@ -995,6 +1025,11 @@ impl Profile {
             dotted_directives: true,
             z80n_mnemonics: SJASMPLUS_Z80N_MNEMONICS,
             z80n: false,
+            label_rule: LabelRule::Column0,
+            temporary_labels: true,
+            statement_separator: true,
+            macros_before_instructions: true,
+            assignment: true,
         },
         warns_8080: false,
     };

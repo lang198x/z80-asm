@@ -31,9 +31,18 @@ impl Line {
     }
 
     /// Returns the line's instruction, directive or macro call, if it has one.
+    /// Where a dialect allows several statements on a line, this is the
+    /// first.
     #[must_use]
     pub fn statement(&self) -> Option<Statement> {
         child(&self.0)
+    }
+
+    /// Returns every statement on the line, in order. A dialect such as
+    /// SjASMPlus separates several with colons; in PasmoNext there is at most
+    /// one.
+    pub fn statements(&self) -> impl Iterator<Item = Statement> + use<> {
+        children(&self.0)
     }
 
     /// Returns the line's comment, if it has one.

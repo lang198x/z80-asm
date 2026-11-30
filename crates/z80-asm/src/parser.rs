@@ -45,7 +45,7 @@ use lang198x_syntax::{
     TextRange, TextSize, TreeBuilder,
 };
 
-use crate::profile::{Directive, Level, Operands, Operator};
+use crate::profile::{Directive, LabelRule, Level, Operands, Operator};
 use crate::{Profile, kinds, lex};
 
 /// How deeply expressions may nest before the rest of the line is skipped.
@@ -237,13 +237,21 @@ impl Parser<'_> {
 
     fn line(&mut self) {
         self.builder.start_node(kinds::LINE);
-        self.trivia();
-        let label = self.label();
-        if !self.at_line_end() {
-            self.statement(label.as_deref());
-        }
-        if !self.at_line_end() {
-            self.error_to_line_end("expected `,` or the end of the line");
+        let label = if self.profile.grammar.label_rule == LabelRule::Column0 {
+            self.column_0_label()
+        } else {
+            self.trivia();
+            self.label()
+        };
+        if self.profile.grammar.statement_separator {
+            self.statements(label.as_deref());
+        } else {
+            if !self.at_line_end() {
+                self.statement(label.as_deref());
+            }
+            if !self.at_line_end() {
+                self.error_to_line_end("expected `,` or the end of the line");
+            }
         }
         self.trivia();
         if self.current() == Some(SyntaxKind::COMMENT) {
@@ -253,6 +261,86 @@ impl Parser<'_> {
             self.bump();
         }
         self.builder.finish_node();
+    }
+
+    /// A label in column 0, or after a `>` that follows the indentation, and
+    /// its name. Any word or, where temporary labels are allowed, number
+    /// there is a label, keyword or not. It may start with `!`, and end with
+    /// an offset, `+0` to `+9` or `+*`, before its colon. A colon counts as
+    /// the label's only straight after it; one after a space separates
+    /// statements.
+    fn column_0_label(&mut self) -> Option<String> {
+        let marked = match self.current() {
+            Some(kinds::GT) => true,
+            Some(SyntaxKind::WHITESPACE) => self.kinds.get(self.pos + 1) == Some(&kinds::GT),
+            _ => false,
+        };
+        let start = self.pos
+            + usize::from(self.current() == Some(SyntaxKind::WHITESPACE) && marked)
+            + usize::from(marked);
+        let bang = self.kinds.get(start) == Some(&kinds::BANG);
+        let named = match self.kinds.get(start + usize::from(bang)) {
+            Some(&kinds::IDENT) => true,
+            Some(&kinds::NUMBER) => self.profile.grammar.temporary_labels && !bang,
+            _ => false,
+        };
+        if !named {
+            return None;
+        }
+        self.trivia();
+        self.builder.start_node(kinds::LABEL);
+        if marked {
+            self.bump();
+        }
+        if bang {
+            self.bump();
+        }
+        let word = self.text_at(self.pos).to_owned();
+        if self.current() == Some(kinds::NUMBER) && !word.chars().all(|c| c.is_ascii_digit()) {
+            let start = self.offset(self.pos);
+            self.report(
+                start,
+                start + word.len(),
+                format!("`{word}` is not a temporary label: those are only digits"),
+            );
+        }
+        self.bump();
+        let offset = self.current() == Some(kinds::PLUS)
+            && match self.kinds.get(self.pos + 1) {
+                Some(&kinds::STAR) => true,
+                Some(&kinds::NUMBER) => self.text_at(self.pos + 1).len() == 1,
+                _ => false,
+            };
+        if offset {
+            self.bump();
+            self.bump();
+        }
+        if self.current() == Some(kinds::COLON) {
+            self.bump();
+        }
+        self.builder.finish_node();
+        Some(word)
+    }
+
+    /// The statements of a line, separated by colons. Any of them may be
+    /// empty. Only the first takes the line's label, as the name of a macro
+    /// it defines.
+    fn statements(&mut self, label: Option<&str>) {
+        let mut first = true;
+        loop {
+            if self.next_kind() == Some(kinds::COLON) {
+                self.bump_next();
+                continue;
+            }
+            if self.at_line_end() {
+                break;
+            }
+            self.statement(label.filter(|_| first));
+            first = false;
+            if !self.at_line_end() {
+                self.error_to_line_end("expected `,`, `:` or the end of the line");
+            }
+        }
     }
 
     /// A label, if the line starts with one, and its name.
@@ -343,17 +431,43 @@ impl Parser<'_> {
 
     fn statement(&mut self, label: Option<&str>) {
         self.trivia();
+        if self.profile.grammar.assignment && self.current() == Some(kinds::EQ) {
+            // `label = value`.
+            self.builder.start_node(kinds::DIRECTIVE);
+            self.bump();
+            self.operands(false);
+            self.builder.finish_node();
+            return;
+        }
         if self.current() != Some(kinds::IDENT) {
             self.error_to_line_end("expected an instruction, a directive or a macro name");
             return;
         }
-        let word = self.text_at(self.pos);
+        let written = self.text_at(self.pos);
+        // `@` before a word skips macros, so `@nop` is the instruction.
+        let (escaped, word) = match written.strip_prefix('@') {
+            Some(rest) if self.profile.grammar.macros_before_instructions && !rest.is_empty() => {
+                (true, rest)
+            }
+            _ => (false, written),
+        };
+        if self.profile.grammar.macros_before_instructions && !escaped && self.macros.contains(word)
+        {
+            self.builder.start_node(kinds::MACRO_CALL);
+            self.bump();
+            self.macro_args();
+            self.builder.finish_node();
+            return;
+        }
         if !self.is_keyword(word) && self.is_reserved(word) {
             let message = format!("`{word}` is a reserved word, so it cannot start a statement");
             self.error_to_line_end(&message);
             return;
         }
-        if self.peek_nth(1) == Some(kinds::COLON) && self.is_keyword(word) {
+        if !self.profile.grammar.statement_separator
+            && self.peek_nth(1) == Some(kinds::COLON)
+            && self.is_keyword(word)
+        {
             self.keyword_with_colon(word.to_owned());
             return;
         }
@@ -523,10 +637,12 @@ impl Parser<'_> {
         if self.current() == Some(kinds::STRING) {
             self.bump();
         } else {
+            let separator = self.profile.grammar.statement_separator;
             while !matches!(
                 self.current(),
                 None | Some(SyntaxKind::WHITESPACE | SyntaxKind::COMMENT | SyntaxKind::NEWLINE)
-            ) {
+            ) && !(separator && self.current() == Some(kinds::COLON))
+            {
                 self.bump();
             }
             self.mark_raw(start);
@@ -758,10 +874,10 @@ impl Parser<'_> {
         self.kinds.get(self.pos).copied()
     }
 
-    /// The index of the `n`th token from here that is not whitespace.
+    /// The index of the `n`th token from here that is not trivia.
     fn nth_index(&self, n: usize) -> Option<usize> {
         (self.pos..self.kinds.len())
-            .filter(|&i| self.kinds[i] != SyntaxKind::WHITESPACE)
+            .filter(|&i| !self.is_trivia(i))
             .nth(n)
     }
 
@@ -815,16 +931,32 @@ impl Parser<'_> {
     }
 
     fn trivia(&mut self) {
-        while self.current() == Some(SyntaxKind::WHITESPACE) {
+        while self.pos < self.kinds.len() && self.is_trivia(self.pos) {
             self.bump();
         }
     }
 
+    /// Whether the token at `index` is trivia: whitespace, or a block comment
+    /// with more of the line after it. A comment that reaches the line
+    /// ending, as a line comment always does, ends the line instead.
+    fn is_trivia(&self, index: usize) -> bool {
+        match self.kinds[index] {
+            SyntaxKind::WHITESPACE => true,
+            SyntaxKind::COMMENT => (index + 1..self.kinds.len())
+                .find(|&i| self.kinds[i] != SyntaxKind::WHITESPACE)
+                .is_some_and(|i| self.kinds[i] != SyntaxKind::NEWLINE),
+            _ => false,
+        }
+    }
+
+    /// Whether the line, or with a statement separator the statement, ends
+    /// here.
     fn at_line_end(&self) -> bool {
-        matches!(
-            self.next_kind(),
-            None | Some(SyntaxKind::COMMENT | SyntaxKind::NEWLINE)
-        )
+        match self.next_kind() {
+            None | Some(SyntaxKind::COMMENT | SyntaxKind::NEWLINE) => true,
+            Some(kinds::COLON) => self.profile.grammar.statement_separator,
+            Some(_) => false,
+        }
     }
 
     fn expect(&mut self, kind: SyntaxKind, message: &str) {
