@@ -117,6 +117,9 @@ measured case. Block comments are the one lexer state that crosses a line.
 
 ### 3. Parser
 
+Planned in detail, with the measurements, in
+[`2026-11-30-sjasmplus-parser.md`](2026-11-30-sjasmplus-parser.md).
+
 Several statements per line, temporary and local labels, column-0 labels and
 `[ ]` operands. The PasmoNext profile's trees must not change.
 
