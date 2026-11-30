@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.2](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.1...lang198x-z80-asm-v0.3.2) - 2026-11-30
+
+### Fixed
+
+- parse SjASMPlus's macro headers, ABYTE, DG and structure instances
+
 ## [0.3.1](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.0...lang198x-z80-asm-v0.3.1) - 2026-11-30
 
 The SjASMPlus profile can now parse, not only lex: its vocabulary, labels,
