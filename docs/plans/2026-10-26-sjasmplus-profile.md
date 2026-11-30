@@ -1,7 +1,7 @@
 # Plan: a SjASMPlus profile for the Z80 family parser
 
-**Status:** Agreed 2026-10-26: step 1 now, steps 2 to 7 deferred until after
-ca65's stage 3.
+**Status:** Agreed 2026-10-26. Step 1 is done; step 2 started 2026-11-30, after
+ca65's stage 3 finished on 2026-11-01.
 **Binding records:** Lang198x's
 [shared syntax layer decision](https://github.com/lang198x/lang198x/blob/main/decisions/shared-syntax-layer.md)
 and 198x's
@@ -66,13 +66,15 @@ axes, all measured on 1.24.0:
 | Axis | PasmoNext 0.1.3 | SjASMPlus 1.24.0 |
 |---|---|---|
 | Statements on a line | one | several, split by `:` (` nop : ret`) |
-| Comments | `;`, `//` | `;`, `//`, and `/* */`, which may span lines and does not nest |
+| Comments | `;`, `//` | `;`, `//`, and `/* */`, which may span lines and nests; one left open runs to the end of the file |
 | A word in column 0 | the operation if it is a mnemonic | always a label (`nop` there emits nothing) |
 | Mnemonic case | any | all lower or all upper (`Ld` is an error) |
 | Label case | per option | case-sensitive |
 | Temporary labels | none | numeric, `1B` and `2F` |
 | Local labels | none | `.name` under the last global label, `@name` for a global |
-| Digit separator | none | `'` (`0x1'000`) |
+| Digit separator | `$`, ignored anywhere | `'` and `_`, each only between two digits (`0x1'000`, `1_000`) |
+| Number range | 16 bits, for prefixed numbers only | 32 bits, for every number |
+| `$` in names | ignored | not a name character |
 | String escapes | in double quotes | in double quotes only; single quotes are literal |
 | Operators | Pasmo's | C-like: `+` binds tighter than `<<`, `==`, `!=`, `&&`, `\|\|`, `>>>`, and `mod`; true is -1 |
 | Memory brackets | `( )` | `( )` and `[ ]` |
@@ -81,8 +83,11 @@ axes, all measured on 1.24.0:
 Every axis is either lexical or a line-structure choice, so one parser holds.
 `:` separators and block comments touch the line structure. The tree keeps one
 `LINE` per source line; several statements become several `STATEMENT` children
-of that line, and a block comment that spans lines is trivia on the line it
-starts on.
+of that line. A block comment that spans lines ends the statement it starts
+in, and the text after `*/` is read as a new line, so the lexer emits one
+comment token per line it covers. Step 2's measurements are in
+[`2026-11-30-sjasmplus-lexer.md`](2026-11-30-sjasmplus-lexer.md), which
+corrected this table on 2026-11-30.
 
 ## Steps
 
@@ -103,6 +108,9 @@ coverage floor.
 Steps 2 to 7 are deferred until ca65's stage 3 is done.
 
 ### 2. Profile axes and lexer
+
+Planned in detail, with the measurements, in
+[`2026-11-30-sjasmplus-lexer.md`](2026-11-30-sjasmplus-lexer.md).
 
 The table's lexical axes as profile settings, each one a unit test of a
 measured case. Block comments are the one lexer state that crosses a line.
