@@ -1,7 +1,7 @@
 //! Each case was measured on SjASMPlus 1.24.0; what it assembled is in the
 //! comments.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 
 use lang198x_syntax::{DiagnosticKind, TextId};
 
@@ -14,15 +14,23 @@ struct TestHost {
     used: Vec<String>,
     asked: Vec<Option<String>>,
     evaluated: usize,
-    /// `enter NAME` and `leave` as the runner reports them.
+    /// `enter NAME`, `leave` and `NAME = VALUE` for an index, as the
+    /// runner reports them.
     events: Vec<String>,
+    /// Values a repeat's expression takes in turn, by its text.
+    turns: HashMap<String, VecDeque<i64>>,
+    /// Labels that have no value yet, with the value they are given.
+    forward: HashMap<String, i64>,
+    /// Labels an index cannot be.
+    fixed: Vec<String>,
 }
 
 impl Host for TestHost {
     fn evaluate(&mut self, expr: &Expr) -> Result<i64, String> {
         self.evaluated += 1;
         let text = expr.syntax().text().trim().to_owned();
-        text.parse()
+        let bare = text.trim_start_matches('(').trim_end_matches(')');
+        bare.parse()
             .ok()
             .or_else(|| self.values.get(&text).copied())
             .ok_or_else(|| format!("no value for `{text}`"))
@@ -39,6 +47,36 @@ impl Host for TestHost {
 
     fn leave_macro(&mut self) {
         self.events.push("leave".to_owned());
+    }
+
+    fn evaluate_repeat(&mut self, expr: &Expr) -> Result<Evaluated, String> {
+        let text = expr.syntax().text().trim().to_owned();
+        if let Some(turns) = self.turns.get_mut(&text) {
+            let value = turns.pop_front().unwrap_or(0);
+            return Ok(Evaluated {
+                value,
+                forward: false,
+            });
+        }
+        if let Some(&value) = self.forward.get(&text) {
+            return Ok(Evaluated {
+                value,
+                forward: true,
+            });
+        }
+        self.evaluate(expr).map(|value| Evaluated {
+            value,
+            forward: false,
+        })
+    }
+
+    fn set_index(&mut self, name: &str, value: i64) -> Result<(), String> {
+        self.events.push(format!("{name} = {value}"));
+        if self.fixed.iter().any(|fixed| fixed == name) {
+            return Err(format!("`{name}` is not a DEFL label"));
+        }
+        self.values.insert(name.to_owned(), value);
+        Ok(())
     }
 }
 
@@ -574,16 +612,6 @@ fn a_structure_instance_reads_on_while_a_brace_is_open() {
 }
 
 #[test]
-fn repeat_bodies_are_skipped_until_step_4e() {
-    let run = assemble(" DUP 2\n DUP 3\n db 2\n EDUP\n .endr\n db 3\n");
-    assert_eq!(run.lines, ["db 3"]);
-    assert!(run.problems.is_empty(), "{:?}", run.problems);
-    assert_eq!(run.unsupported, ["repeats are not supported yet"]);
-    // A label may start a repeat's line.
-    assert_eq!(assemble(" REPT 2\nlbl: ENDR\n db 1\n").lines, ["db 1"]);
-}
-
-#[test]
 fn a_broken_condition_is_reported_where_it_breaks() {
     // "[IF/IFN] Syntax error", and no block was opened.
     let run = assemble(" IF 1+\n db 1\n ENDIF\n");
@@ -611,3 +639,4 @@ fn line_numbers_count_paired_line_endings_once() {
 }
 
 mod macros;
+mod repeats;

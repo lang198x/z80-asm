@@ -3,19 +3,23 @@
 //! SjASMPlus reads a segment, substitutes it and runs it before it reads the
 //! next. The runner does the same and hands each line that assembles to the
 //! host. It handles what SjASMPlus does before assembling: the conditional
-//! blocks, macros, `DEFINE`, `UNDEFINE`, `DEFARRAY`, `INCLUDE` and `END`.
-//! Repeats and Lua come in later steps and are reported as unsupported.
+//! blocks, macros, repeats, `DEFINE`, `UNDEFINE`, `DEFARRAY`, `INCLUDE`
+//! and `END`. Lua comes in a later step and is reported as unsupported.
 //!
-//! Lines come from a stack of frames: the files open, and the macro bodies
-//! running, innermost last. Each keeps its own conditional blocks, as
-//! SjASMPlus's `ReadFile` and `SkipFile` read from whichever is innermost.
+//! Lines come from a stack of frames: the files open, and the macro and
+//! repeat bodies running, innermost last. Each keeps its own conditional
+//! blocks, as SjASMPlus's `ReadFile` and `SkipFile` read from whichever is
+//! innermost. While a repeat's body is read, every line goes into it,
+//! whichever frame it comes from.
 //!
 //! The runner makes one pass. SjASMPlus makes three, so the host makes a
 //! runner for each and keeps its labels between them.
 
 mod conditional;
 mod directive;
+mod dot;
 mod macros;
+mod repeats;
 
 use std::collections::{HashMap, VecDeque};
 use std::rc::Rc;
@@ -35,7 +39,8 @@ use crate::expand::ActiveLine;
 use crate::parser::{Known, parse_known};
 
 use conditional::{Block, Kind};
-use macros::{Call, Macro};
+use macros::{BodyLine, Call, Macro};
+use repeats::{Collecting, MAX_REPEATED, Repeat};
 
 /// What the runner needs from the assembler.
 pub(crate) trait Host {
@@ -68,6 +73,36 @@ pub(crate) trait Host {
 
     /// The macro last entered has finished.
     fn leave_macro(&mut self) {}
+
+    /// Evaluates `expr`, a `DUP` or `REPT` count, or a `WHILE` condition or
+    /// limit, with what the host knows in this pass.
+    ///
+    /// # Errors
+    ///
+    /// A message saying why the expression has no value. The runner reports
+    /// it, and the repeat does not run.
+    fn evaluate_repeat(&mut self, expr: &Expr) -> Result<Evaluated, String>;
+
+    /// Sets the `DEFL` label `name`, a `DUP` or `REPT` index, to `value`
+    /// before each pass through the body.
+    ///
+    /// # Errors
+    ///
+    /// A message if `name` cannot be set, as when it is an `EQU`. The runner
+    /// reports it only before the first pass, as SjASMPlus does; SjASMPlus
+    /// also reports it only in its first pass, which the host knows.
+    fn set_index(&mut self, name: &str, value: i64) -> Result<(), String>;
+}
+
+/// The value of a repeat's count or condition.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Evaluated {
+    /// The value, using what each label is worth in this pass.
+    pub(crate) value: i64,
+    /// Whether a label in the expression has no value yet in this pass.
+    /// SjASMPlus refuses such a count, though it still uses the value, and
+    /// stops a `WHILE` whose condition has one.
+    pub(crate) forward: bool,
 }
 
 /// A line read from a file or a macro's body, before substitution.
@@ -99,6 +134,8 @@ enum Source {
     File,
     /// A macro's body, running.
     Macro(Call),
+    /// A repeat's body, running.
+    Repeat(Repeat),
 }
 
 /// A file open or a macro running, with its conditional blocks.
@@ -113,6 +150,11 @@ enum Pending {
     Open(Kind, Parsed),
     /// A macro starts running.
     Call(Call),
+    /// A repeat starts reading its body.
+    Repeat(Parsed),
+    /// A dot repeater at a byte of the line, written on a line of the file,
+    /// starts.
+    Dot(Parsed, usize, u32),
 }
 
 /// Runs a SjASMPlus program for one pass.
@@ -128,9 +170,12 @@ pub(crate) struct Runner<L> {
     frames: Vec<Frame>,
     /// Whether a `LUA` block is being skipped.
     lua: bool,
-    /// A repeat body being skipped, with this many repeats open, until
-    /// step 4e runs them.
-    repeat: Option<u32>,
+    /// The repeat whose body is being read, if any.
+    collecting: Option<Collecting>,
+    /// How many lines repeats have run, counting one for each pass.
+    repeated: usize,
+    /// How many they may run before the runner stops.
+    max_repeated: usize,
     queue: VecDeque<ActiveLine>,
     pending: Option<Pending>,
     /// Whether `END` ran. Macro bodies already running still finish, as
@@ -167,7 +212,9 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
                 blocks: Vec::new(),
             }],
             lua: false,
-            repeat: None,
+            collecting: None,
+            repeated: 0,
+            max_repeated: MAX_REPEATED,
             queue: VecDeque::new(),
             pending: None,
             ended: false,
@@ -214,18 +261,43 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
                     self.enter(call, host);
                     continue;
                 }
+                Some(Pending::Repeat(parsed)) => {
+                    self.start_repeat(&parsed, host);
+                    continue;
+                }
+                Some(Pending::Dot(parsed, at, line)) => {
+                    self.dot_repeat(&parsed, at, line, host);
+                    continue;
+                }
                 None => {}
             }
-            let in_macro = matches!(
-                self.frames.last().map(|frame| &frame.source),
-                Some(Source::Macro(_))
-            );
-            if self.frames.is_empty() || (self.ended && !in_macro) {
-                return None;
+            if self.repeated > self.max_repeated {
+                self.halt(host);
+            }
+            match self.frames.last().map(|frame| &frame.source) {
+                None => {
+                    self.finish_collecting();
+                    return None;
+                }
+                Some(Source::File) if self.ended => {
+                    self.finish_collecting();
+                    return None;
+                }
+                // `END` stops a repeat, as `dirEDUP` checks `IsRunning`.
+                Some(Source::Repeat(_)) if self.ended => {
+                    self.frames.pop();
+                    continue;
+                }
+                _ => {}
             }
             match self.next_raw() {
                 Some(raw) => self.process(raw, host),
-                None if self.ended && !in_macro => {}
+                // A line too long ended the run.
+                None if self.ended
+                    && matches!(
+                        self.frames.last().map(|frame| &frame.source),
+                        Some(Source::File)
+                    ) => {}
                 None => self.frame_ended(host),
             }
         }
@@ -235,20 +307,20 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
     /// has no more.
     fn next_raw(&mut self) -> Option<RawLine> {
         let frame = self.frames.last_mut()?;
-        if let Source::Macro(call) = &mut frame.source {
-            let body_line = call.macro_.body.get(call.next)?.clone();
-            call.next += 1;
-            let mut raw = Traced::default();
-            raw.push_value(&body_line.raw, call.site, usize::MAX);
-            let site = raw.anchor(0, raw.len()).unwrap_or(call.site);
-            return Some(RawLine {
-                raw,
-                line: body_line.line,
-                size_tag: body_line.size_tag,
-                site,
-            });
+        match &mut frame.source {
+            Source::Macro(call) => {
+                let body_line = call.macro_.body.get(call.next)?;
+                call.next += 1;
+                Some(brought_in(body_line, call.site))
+            }
+            Source::Repeat(repeat) => {
+                let body_line = repeat.body.get(repeat.next)?;
+                repeat.next += 1;
+                self.repeated += 1;
+                Some(brought_in(body_line, repeat.site()))
+            }
+            Source::File => self.next_file_line(),
         }
-        self.next_file_line()
     }
 
     /// Reads the next segment of the innermost open file as a line, or
@@ -277,7 +349,11 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
 
     /// The innermost frame has no more lines. Blocks still open in it are
     /// refused, as SjASMPlus's `ReadFile` and `SkipFile` find no `ENDIF`.
+    /// A repeat may go round again instead.
     fn frame_ended(&mut self, host: &mut dyn Host) {
+        if self.repeat_again(host) {
+            return;
+        }
         let Some(frame) = self.frames.pop() else {
             return;
         };
@@ -289,6 +365,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
         }
         match frame.source {
             Source::Macro(_) => host.leave_macro(),
+            Source::Repeat(_) => {}
             Source::File => {
                 self.lua = false;
                 if self.reader.leave() {
@@ -300,8 +377,8 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
 
     /// Runs, skips or collects one line.
     fn process(&mut self, raw: RawLine, host: &mut dyn Host) {
-        if let Some(depth) = self.repeat {
-            self.repeat = repeat_after(depth, raw.raw.bytes());
+        if self.collecting.is_some() {
+            self.collect(raw);
             return;
         }
         if self.lua {
@@ -358,6 +435,17 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             self.call(&parsed, name.text().to_owned(), &macro_, at);
             return;
         }
+        if let Some(at) = dot::repeater_at(&parsed) {
+            // What follows the count is parsed again when it runs.
+            self.report_problems_before(&parsed, at);
+            if parsed.line.label().is_some() {
+                self.hand_over(&parsed, true);
+                self.pending = Some(Pending::Dot(parsed, at, raw.line));
+            } else {
+                self.dot_repeat(&parsed, at, raw.line, host);
+            }
+            return;
+        }
         let directive = parsed.directive.as_deref().unwrap_or("");
         let handled = matches!(
             directive,
@@ -380,6 +468,9 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
                 | "dup"
                 | "rept"
                 | "while"
+                | "edup"
+                | "endr"
+                | "endw"
         );
         self.report_parse_problems(&parsed, handled);
         if !handled {
@@ -401,9 +492,24 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             return;
         }
         match directive {
+            "dup" | "rept" | "while" => {
+                if parsed.line.label().is_some() {
+                    self.pending = Some(Pending::Repeat(parsed));
+                } else {
+                    self.start_repeat(&parsed, host);
+                }
+            }
             "else" | "elseif" | "endif" => {
                 let message = format!(
                     "this {} has no IF before it",
+                    directive.to_ascii_uppercase()
+                );
+                self.report(self.whole(&parsed), message);
+                self.break_repeat(&parsed);
+            }
+            "edup" | "endr" | "endw" => {
+                let message = format!(
+                    "this {} has no DUP, REPT or WHILE before it",
                     directive.to_ascii_uppercase()
                 );
                 self.report(self.whole(&parsed), message);
@@ -421,11 +527,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
                 self.unsupported(&parsed, "Lua is not supported yet");
                 self.lua = true;
             }
-            "includelua" => self.unsupported(&parsed, "Lua is not supported yet"),
-            _ => {
-                self.unsupported(&parsed, "repeats are not supported yet");
-                self.repeat = Some(1);
-            }
+            _ => self.unsupported(&parsed, "Lua is not supported yet"),
         }
     }
 
@@ -506,7 +608,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             .rev()
             .find_map(|frame| match &frame.source {
                 Source::Macro(call) => Some(Rc::clone(&call.args)),
-                Source::File => None,
+                Source::File | Source::Repeat(_) => None,
             })
     }
 
@@ -545,12 +647,8 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
     /// SjASMPlus's reader disagree about a colon, and SjASMPlus refuses it.
     fn report_parse_problems(&mut self, parsed: &Parsed, handled: bool) {
         let limit = parsed.keyword_end.filter(|_| handled).unwrap_or(usize::MAX);
+        self.report_problems_before(parsed, limit);
         let text = TextId::Expansion(parsed.id);
-        for problem in &parsed.problems {
-            if problem.range().start().to_usize() < limit {
-                self.diagnostics.push((text, problem.clone()));
-            }
-        }
         if let Some(second) = parsed.line.statements().nth(1) {
             let start = second.syntax().text_range().start();
             let range = TextRange::new(start, parsed.line.syntax().text_range().end())
@@ -558,6 +656,16 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             let message = "unexpected text: SjASMPlus reads no colon here, so this is part \
                            of the statement before it";
             self.report(Span::new(text, range), message.to_owned());
+        }
+    }
+
+    /// Reports `parsed`'s problems that start before byte `limit`.
+    fn report_problems_before(&mut self, parsed: &Parsed, limit: usize) {
+        let text = TextId::Expansion(parsed.id);
+        for problem in &parsed.problems {
+            if problem.range().start().to_usize() < limit {
+                self.diagnostics.push((text, problem.clone()));
+            }
         }
     }
 
@@ -671,31 +779,6 @@ fn line_starts(text: &str) -> Vec<usize> {
     starts
 }
 
-/// How many repeats are still open after the raw line `bytes`, in a body
-/// skipped with `depth` open, or `None` once the last has closed.
-fn repeat_after(depth: u32, bytes: &[u8]) -> Option<u32> {
-    use super::words::{is_label_char, skip_blanks, word_at};
-    let mut start = 0;
-    while bytes.get(start).is_some_and(|&b| is_label_char(b)) {
-        start += 1;
-    }
-    if bytes.get(start) == Some(&b':') {
-        start += 1;
-    }
-    start = skip_blanks(bytes, start);
-    if bytes.get(start) == Some(&b'.') {
-        start += 1;
-    }
-    let any = |words: [&str; 3]| words.iter().any(|w| word_at(bytes, start, w));
-    if any(["dup", "rept", "while"]) {
-        Some(depth + 1)
-    } else if any(["edup", "endr", "endw"]) {
-        depth.checked_sub(1).filter(|&left| left > 0)
-    } else {
-        Some(depth)
-    }
-}
-
 /// How many `{` are open at the end of `text`, outside strings.
 fn open_braces(text: &Traced) -> i64 {
     let bytes = text.bytes();
@@ -749,6 +832,20 @@ pub(crate) fn predefined(pass: u32, errors: u32, warnings: u32) -> Defines {
         defines.set(name, Value::Text(made(&value, nowhere())));
     }
     defines
+}
+
+/// A line of a macro's or repeat's body, brought in by the call or repeat
+/// at `site`.
+fn brought_in(body_line: &BodyLine, site: Span) -> RawLine {
+    let mut raw = Traced::default();
+    raw.push_value(&body_line.raw, site, usize::MAX);
+    let at = raw.anchor(0, raw.len()).unwrap_or(site);
+    RawLine {
+        raw,
+        line: body_line.line,
+        size_tag: body_line.size_tag,
+        site: at,
+    }
 }
 
 /// Text made up rather than copied, from `at`.

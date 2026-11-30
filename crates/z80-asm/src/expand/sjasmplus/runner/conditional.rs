@@ -16,14 +16,13 @@
 //! - A block still open at the end of its file is refused, unless `END`
 //!   stopped the program first.
 
-use lang198x_syntax::{Span, TextId};
+use lang198x_syntax::Span;
 
 use super::super::traced::Traced;
 use super::super::words::{
     identifier, is_blank, is_label_char, is_label_start, skip_blanks, word_at,
 };
 use super::{Host, Parsed, RawLine, Runner};
-use crate::ast::{Statement, View};
 
 /// The directives that open a block, as `SkipFile` counts them.
 const OPENING: [&str; 6] = ["if", "ifn", "ifused", "ifnused", "ifdef", "ifndef"];
@@ -275,35 +274,12 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
     /// Evaluates the first operand of `parsed`, an `IF`, `IFN` or `ELSEIF`.
     /// Problems after it are ignored, as SjASMPlus reads no further.
     fn evaluate(&mut self, parsed: &Parsed, host: &mut dyn Host) -> Option<i64> {
-        let operand = match parsed.line.statement() {
-            Some(Statement::Directive(directive)) => directive.operands().next(),
-            _ => None,
-        };
-        let expr = operand
-            .as_ref()
-            .and_then(|operand| operand.expr().or_else(|| operand.indirect()?.expr()));
-        let text = TextId::Expansion(parsed.id);
-        let Some(expr) = expr else {
-            let at = self.after_keyword(parsed);
-            self.report(at, "this condition is not an expression".to_owned());
-            return None;
-        };
-        let range = expr.syntax().text_range();
-        let inside: Vec<_> = parsed
-            .problems
-            .iter()
-            .filter(|problem| range.contains_range(problem.range()))
-            .cloned()
-            .collect();
-        if !inside.is_empty() {
-            self.diagnostics
-                .extend(inside.into_iter().map(|d| (text, d)));
-            return None;
-        }
+        let expr = self.operand_expr(parsed, 0, "condition")?;
         match host.evaluate(&expr) {
             Ok(value) => Some(value),
             Err(message) => {
-                self.report(Span::new(text, range), message);
+                let at = self.whole_of(parsed, &expr);
+                self.report(at, message);
                 None
             }
         }

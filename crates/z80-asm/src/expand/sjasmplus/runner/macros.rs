@@ -72,10 +72,13 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
         if self
             .frames
             .iter()
-            .any(|frame| matches!(frame.source, Source::Macro(_)))
+            .any(|frame| matches!(frame.source, Source::Macro(_) | Source::Repeat(_)))
         {
             let site = self.whole(parsed);
-            self.report(site, "a MACRO cannot be defined inside a macro".to_owned());
+            self.report(
+                site,
+                "a MACRO cannot be defined inside a macro or repeat".to_owned(),
+            );
             return;
         }
         let bytes = parsed.text.bytes();

@@ -264,7 +264,7 @@ fn a_macro_cannot_be_defined_inside_a_running_one() {
         run.problems,
         [
             "this ENDM has no MACRO before it",
-            "a MACRO cannot be defined inside a macro"
+            "a MACRO cannot be defined inside a macro or repeat"
         ]
     );
 }
