@@ -41,6 +41,17 @@ pub(crate) struct Lexical {
     /// A comment with an opening and a closing marker, such as `/* */`, if
     /// the dialect has one. It may span lines.
     pub(crate) block_comment: Option<BlockComment>,
+    /// Whether a lone `\r`, and `\n\r`, end a line, as well as `\n` and
+    /// `\r\n`. Otherwise a lone `\r` is whitespace.
+    pub(crate) bare_cr_line_endings: bool,
+    /// Whether a `\` right before a line ending joins the line to the next.
+    /// Outside strings and line comments, the two are whitespace.
+    pub(crate) line_continuation: bool,
+    /// What ends a string early when its opening quote comes straight after
+    /// a letter or digit, as in `db"a:b"`. SjASMPlus's reader does not
+    /// protect such a string, so a `:` there splits the line and a `;`
+    /// starts a comment. Empty if every string is protected.
+    pub(crate) unprotected_string_stops: &'static [&'static str],
     /// What starts a hexadecimal number. The prefix must be followed directly
     /// by a hexadecimal digit, or it is not a number.
     pub(crate) hex_prefixes: &'static [&'static str],
@@ -627,6 +638,9 @@ impl Profile {
         lexical: Lexical {
             comment_markers: &[";", "//"],
             block_comment: None,
+            bare_cr_line_endings: false,
+            line_continuation: false,
+            unprotected_string_stops: &[],
             hex_prefixes: &["$", "#", "&"],
             committed_prefixes: &[
                 ("&H", 16),
@@ -693,6 +707,11 @@ impl Profile {
     ///
     /// - `;` and `//` start line comments. `/* */` comments nest, may span
     ///   lines, and run to the end of the text if left open.
+    /// - A lone `\r` and `\n\r` end lines too, and a `\` right before a line
+    ///   ending joins the line to the next.
+    /// - A quote straight after a letter or digit opens a string that stops
+    ///   before any `:`, `;`, `//` or `/*`, which SjASMPlus's reader does not
+    ///   protect there.
     /// - Hexadecimal is `$FF`, `#FF`, `0xFF` or `0FFh`; binary is `0b101` or
     ///   `101b`; octal is `0q17`, `17o` or `17q`; decimal may end in `d`.
     ///   After `0x`, a trailing `h` outranks the `0b` and `0q` prefixes.
@@ -719,6 +738,9 @@ impl Profile {
                 close: "*/",
                 nests: true,
             }),
+            bare_cr_line_endings: true,
+            line_continuation: true,
+            unprotected_string_stops: &[":", ";", "//", "/*"],
             hex_prefixes: &[],
             committed_prefixes: &[],
             binary_prefixes: &[],

@@ -13,8 +13,8 @@
 //! from the [`Profile`]. The rules in this file are the ones every Z80 dialect
 //! so far shares:
 //!
-//! - Only `\n` ends a line, and `\r\n` is one line ending. A `\r` on its own
-//!   is whitespace.
+//! - `\n` and `\r\n` end a line. A lone `\r`, and `\n\r`, do too if the
+//!   profile says so; otherwise a lone `\r` is whitespace.
 //! - A name starts with a letter and continues with letters and digits, plus
 //!   the characters the profile adds.
 //! - A run that starts with a digit is a number, however it continues. If it
@@ -125,20 +125,22 @@ impl Lexer<'_> {
     fn run(&mut self) {
         while let Some(c) = self.text[self.pos..].chars().next() {
             let rest = &self.text[self.pos..];
-            let (kind, len) = if c == '\n' || rest.starts_with("\r\n") {
-                (SyntaxKind::NEWLINE, if c == '\n' { 1 } else { 2 })
+            let (kind, len) = if let Some(len) = self.line_ending(rest) {
+                (SyntaxKind::NEWLINE, len)
+            } else if let Some(len) = self.continuation(rest) {
+                (SyntaxKind::WHITESPACE, len)
             } else if let Some(block) = self.rules.block_comment.filter(|_| self.comment_depth > 0)
             {
                 (SyntaxKind::COMMENT, self.block_comment_rest(block, rest))
-            } else if is_space(rest) {
-                (SyntaxKind::WHITESPACE, space_run(rest))
+            } else if self.is_space(rest) {
+                (SyntaxKind::WHITESPACE, self.space_run(rest))
             } else if self
                 .rules
                 .comment_markers
                 .iter()
                 .any(|m| rest.starts_with(m))
             {
-                (SyntaxKind::COMMENT, line_rest(rest))
+                (SyntaxKind::COMMENT, self.line_rest(rest))
             } else if let Some(block) = self
                 .rules
                 .block_comment
@@ -150,10 +152,8 @@ impl Lexer<'_> {
                     SyntaxKind::COMMENT,
                     open + self.block_comment_rest(block, &rest[open..]),
                 )
-            } else if c == '"' {
-                (kinds::STRING, self.string(rest, '"'))
-            } else if c == '\'' {
-                (kinds::STRING, self.string(rest, '\''))
+            } else if c == '"' || c == '\'' {
+                (kinds::STRING, self.string(rest, c))
             } else if let Some(paste) = self.rules.token_paste.filter(|p| rest.starts_with(p)) {
                 (kinds::SHARP_SHARP, paste.len())
             } else if c.is_ascii_digit() {
@@ -194,20 +194,39 @@ impl Lexer<'_> {
 
     /// Records an invalid-source diagnostic for the next `len` bytes.
     fn report(&mut self, len: usize, message: String) {
+        self.report_as(DiagnosticKind::Invalid, len, message);
+    }
+
+    /// Records a diagnostic of `kind` for the next `len` bytes.
+    fn report_as(&mut self, kind: DiagnosticKind, len: usize, message: String) {
         let start = TextSize::try_from(self.pos).unwrap_or(TextSize::ZERO);
         let len = TextSize::try_from(len).unwrap_or(TextSize::ZERO);
         let range = TextRange::at(start, len).unwrap_or(TextRange::empty(start));
-        self.diagnostics
-            .push(Diagnostic::new(DiagnosticKind::Invalid, range, message));
+        self.diagnostics.push(Diagnostic::new(kind, range, message));
     }
 
     /// A quoted string, from its opening quote to its closing one. If the line
-    /// ends first, the string stops there and is reported.
+    /// ends first, the string stops there and is reported. So does a string
+    /// whose quote comes straight after a letter or digit, at the first of
+    /// the profile's unprotected stops.
     fn string(&mut self, rest: &str, quote: char) -> usize {
         let escapes = quote == '"' && self.rules.double_quote_escapes;
+        let unprotected = self.text[..self.pos]
+            .chars()
+            .next_back()
+            .is_some_and(|before| before.is_ascii_alphanumeric());
+        let stops: &[&str] = if unprotected {
+            self.rules.unprotected_string_stops
+        } else {
+            &[]
+        };
+        let mut end = rest.len();
         let mut chars = rest.char_indices().skip(1).peekable();
         while let Some((i, c)) = chars.next() {
-            if c == '\n' || rest[i..].starts_with("\r\n") {
+            if self.line_ending(&rest[i..]).is_some()
+                || stops.iter().any(|stop| rest[i..].starts_with(stop))
+            {
+                end = i;
                 break;
             }
             if c == quote {
@@ -223,15 +242,14 @@ impl Lexer<'_> {
                 // would end the line.
                 if chars
                     .peek()
-                    .is_some_and(|&(j, next)| next != '\n' && !rest[j..].starts_with("\r\n"))
+                    .is_some_and(|&(j, _)| self.line_ending(&rest[j..]).is_none())
                 {
                     chars.next();
                 }
             }
         }
-        let len = line_rest(rest);
-        self.report(len, format!("this string has no closing {quote}"));
-        len
+        self.report(end, format!("this string has no closing {quote}"));
+        end
     }
 
     /// The rest of a block comment on this line, from after what is already
@@ -242,10 +260,12 @@ impl Lexer<'_> {
         let mut i = 0;
         while let Some(c) = rest[i..].chars().next() {
             let here = &rest[i..];
-            if c == '\n' || here.starts_with("\r\n") {
+            if self.line_ending(here).is_some() {
                 return i;
             }
-            if here.starts_with(block.close) {
+            if let Some(len) = self.continuation_len(here) {
+                i += len;
+            } else if here.starts_with(block.close) {
                 i += block.close.len();
                 self.comment_depth -= 1;
                 if self.comment_depth == 0 {
@@ -259,6 +279,69 @@ impl Lexer<'_> {
             }
         }
         i
+    }
+
+    /// The length of the line ending at the start of `rest`, if there is one.
+    fn line_ending(&self, rest: &str) -> Option<usize> {
+        let bare_cr = self.rules.bare_cr_line_endings;
+        if rest.starts_with("\r\n") || (bare_cr && rest.starts_with("\n\r")) {
+            Some(2)
+        } else if rest.starts_with('\n') || (bare_cr && rest.starts_with('\r')) {
+            Some(1)
+        } else {
+            None
+        }
+    }
+
+    /// The length of a line continuation at the start of `rest`, if the
+    /// profile has them: a `\` and the line ending straight after it. One
+    /// that splits a word is reported as unsupported, since the word would
+    /// need its two halves joined.
+    fn continuation(&mut self, rest: &str) -> Option<usize> {
+        let len = self.continuation_len(rest)?;
+        let word = |c: char| c.is_ascii_alphanumeric() || c == '_';
+        let before = self.text[..self.pos].chars().next_back().is_some_and(word);
+        let after = rest[len..].chars().next().is_some_and(word);
+        if before && after {
+            self.report_as(
+                DiagnosticKind::Unsupported,
+                len,
+                "a line continuation inside a word is not supported yet".to_owned(),
+            );
+        }
+        Some(len)
+    }
+
+    /// The length of a line continuation at the start of `rest`, without
+    /// checking what it joins.
+    fn continuation_len(&self, rest: &str) -> Option<usize> {
+        if !self.rules.line_continuation || !rest.starts_with('\\') {
+            return None;
+        }
+        Some(1 + self.line_ending(&rest[1..])?)
+    }
+
+    /// Whether `rest` starts with whitespace: a space, a tab, or a `\r` that
+    /// does not end a line.
+    fn is_space(&self, rest: &str) -> bool {
+        rest.starts_with([' ', '\t'])
+            || (rest.starts_with('\r') && self.line_ending(rest).is_none())
+    }
+
+    /// The length of the run of whitespace at the start of `rest`.
+    fn space_run(&self, rest: &str) -> usize {
+        let mut len = 0;
+        while self.is_space(&rest[len..]) {
+            len += 1;
+        }
+        len
+    }
+
+    /// The length of `rest` up to its line ending, not including it.
+    fn line_rest(&self, rest: &str) -> usize {
+        rest.char_indices()
+            .find(|&(i, _)| self.line_ending(&rest[i..]).is_some())
+            .map_or(rest.len(), |(i, _)| i)
     }
 
     /// The length of the run of letters, digits and separators a number
@@ -407,30 +490,6 @@ impl Lexer<'_> {
             }
             _ => false,
         }
-    }
-}
-
-/// Whether `rest` starts with whitespace: a space, a tab, or a `\r` that is
-/// not part of a `\r\n` line ending.
-fn is_space(rest: &str) -> bool {
-    rest.starts_with([' ', '\t']) || (rest.starts_with('\r') && !rest.starts_with("\r\n"))
-}
-
-/// The length of the run of whitespace at the start of `rest`.
-fn space_run(rest: &str) -> usize {
-    let mut len = 0;
-    while is_space(&rest[len..]) {
-        len += 1;
-    }
-    len
-}
-
-/// The length of `rest` up to its line ending, not including it.
-fn line_rest(rest: &str) -> usize {
-    match rest.find('\n') {
-        Some(end) if rest[..end].ends_with('\r') => end - 1,
-        Some(end) => end,
-        None => rest.len(),
     }
 }
 
