@@ -151,6 +151,24 @@ kinds! {
     /// `?? name`, which asks which memory bank a name is in. It is a whole
     /// expression on its own.
     GETBANK_EXPR,
+
+    // Tokens added for SjASMPlus. They come last so that no earlier kind's
+    // number changes.
+
+    /// `==`
+    EQ_EQ,
+    /// `>>>`, a logical shift right.
+    SHR_SHR_SHR,
+    /// `<?`, the smaller of two values.
+    LT_QUESTION,
+    /// `>?`, the larger of two values.
+    GT_QUESTION,
+    /// `^`, exclusive or.
+    CARET,
+    /// `{`
+    L_BRACE,
+    /// `}`
+    R_BRACE,
 }
 
 /// Returns the name of a Z80 kind, such as `"IDENT"`, for tree dumps. Shared
@@ -172,8 +190,9 @@ mod tests {
         assert_eq!(name(PIPE_PIPE), Some("PIPE_PIPE"));
         assert_eq!(name(SOURCE_FILE), Some("SOURCE_FILE"));
         assert_eq!(name(GETBANK_EXPR), Some("GETBANK_EXPR"));
+        assert_eq!(name(R_BRACE), Some("R_BRACE"));
         assert_eq!(
-            usize::from(GETBANK_EXPR.get() - IDENT.get()) + 1,
+            usize::from(R_BRACE.get() - IDENT.get()) + 1,
             NAMES.len(),
             "the last kind is numbered one below the table's length"
         );

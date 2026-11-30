@@ -38,6 +38,9 @@ pub struct Profile {
 pub(crate) struct Lexical {
     /// What starts a comment that runs to the end of the line.
     pub(crate) comment_markers: &'static [&'static str],
+    /// A comment with an opening and a closing marker, such as `/* */`, if
+    /// the dialect has one. It may span lines.
+    pub(crate) block_comment: Option<BlockComment>,
     /// What starts a hexadecimal number. The prefix must be followed directly
     /// by a hexadecimal digit, or it is not a number.
     pub(crate) hex_prefixes: &'static [&'static str],
@@ -48,6 +51,10 @@ pub(crate) struct Lexical {
     /// What starts a binary number. The prefix must be followed directly by a
     /// binary digit.
     pub(crate) binary_prefixes: &'static [&'static str],
+    /// What starts a number when a letter or digit follows it, with the
+    /// number's base. The number then runs over every letter and digit, and
+    /// is invalid if one is outside its base.
+    pub(crate) alnum_prefixes: &'static [(&'static str, u32)],
     /// How a number that starts with a digit sets its base. The rules are
     /// tried in order, and the first whose shape fits decides the base,
     /// whether or not the digits then fit it. A run that no rule fits is
@@ -56,6 +63,10 @@ pub(crate) struct Lexical {
     /// A character that can sit between the digits of a number and is
     /// ignored, if the dialect has one.
     pub(crate) digit_separator: Option<char>,
+    /// Characters that separate digits only between two digits of the
+    /// number's base, such as `'` in `1'000`. Anywhere else, including
+    /// straight after a prefix or before a suffix, they are not allowed.
+    pub(crate) between_digit_separators: &'static [char],
     /// The character that, on its own, means the current address.
     pub(crate) current_address: Option<char>,
     /// Characters other than letters that start a name.
@@ -79,9 +90,21 @@ pub(crate) struct Lexical {
     /// Whether a backslash starts an escape inside double-quoted strings.
     pub(crate) double_quote_escapes: bool,
     /// The largest value a number written with a prefix may have, if there
-    /// is a limit. A larger one is out of range. Numbers that start with a
-    /// digit have no limit.
+    /// is a limit. A larger one is out of range.
     pub(crate) prefixed_max: Option<u64>,
+    /// The largest value a number that starts with a digit may have, if
+    /// there is a limit.
+    pub(crate) digit_led_max: Option<u64>,
+}
+
+/// A comment's opening and closing markers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) struct BlockComment {
+    pub(crate) open: &'static str,
+    pub(crate) close: &'static str,
+    /// Whether an opening marker inside the comment opens another level,
+    /// which needs its own closing marker.
+    pub(crate) nests: bool,
 }
 
 /// One way a number that starts with a digit can set its base.
@@ -115,6 +138,43 @@ const PASMONEXT_OPERATORS: &[(&str, SyntaxKind)] = &[
     ("%", kinds::PERCENT),
     ("&", kinds::AMP),
     ("|", kinds::PIPE),
+    ("!", kinds::BANG),
+    ("~", kinds::TILDE),
+    ("?", kinds::QUESTION),
+    ("=", kinds::EQ),
+    ("<", kinds::LT),
+    (">", kinds::GT),
+];
+
+/// SjASMPlus 1.24.0's operators and punctuation, longest first.
+const SJASMPLUS_OPERATORS: &[(&str, SyntaxKind)] = &[
+    (">>>", kinds::SHR_SHR_SHR),
+    ("<<", kinds::SHL),
+    ("<=", kinds::LE),
+    ("<?", kinds::LT_QUESTION),
+    (">>", kinds::SHR),
+    (">=", kinds::GE),
+    (">?", kinds::GT_QUESTION),
+    ("!=", kinds::NE),
+    ("==", kinds::EQ_EQ),
+    ("&&", kinds::AMP_AMP),
+    ("||", kinds::PIPE_PIPE),
+    (",", kinds::COMMA),
+    (":", kinds::COLON),
+    ("(", kinds::L_PAREN),
+    (")", kinds::R_PAREN),
+    ("[", kinds::L_BRACK),
+    ("]", kinds::R_BRACK),
+    ("{", kinds::L_BRACE),
+    ("}", kinds::R_BRACE),
+    ("+", kinds::PLUS),
+    ("-", kinds::MINUS),
+    ("*", kinds::STAR),
+    ("/", kinds::SLASH),
+    ("%", kinds::PERCENT),
+    ("&", kinds::AMP),
+    ("|", kinds::PIPE),
+    ("^", kinds::CARET),
     ("!", kinds::BANG),
     ("~", kinds::TILDE),
     ("?", kinds::QUESTION),
@@ -566,6 +626,7 @@ impl Profile {
         version: "0.1.3",
         lexical: Lexical {
             comment_markers: &[";", "//"],
+            block_comment: None,
             hex_prefixes: &["$", "#", "&"],
             committed_prefixes: &[
                 ("&H", 16),
@@ -576,6 +637,7 @@ impl Profile {
                 ("&x", 2),
             ],
             binary_prefixes: &["%"],
+            alnum_prefixes: &[],
             digit_led: &[
                 DigitLed::Prefix("0x", 16),
                 DigitLed::Suffix('h', 16),
@@ -585,6 +647,7 @@ impl Profile {
                 DigitLed::Suffix('d', 10),
             ],
             digit_separator: Some('$'),
+            between_digit_separators: &[],
             current_address: Some('$'),
             name_start: &['_', '.', '@'],
             name_start_before_name: &['?'],
@@ -594,6 +657,7 @@ impl Profile {
             token_paste: Some("##"),
             double_quote_escapes: true,
             prefixed_max: Some(0xFFFF),
+            digit_led_max: None,
         },
         grammar: Grammar {
             mnemonics: PASMONEXT_MNEMONICS,
@@ -613,6 +677,90 @@ impl Profile {
             // `stripdollar` removes the wrong characters, so it reads
             // `ab$c` as `ac`; that bug is not copied.
             name_ignores: Some('$'),
+            names_ignore_case: false,
+        },
+        warns_8080: false,
+    };
+
+    /// SjASMPlus 1.24.0, z00m128's Z80 and Z80N assembler. Asm198x's
+    /// `sjasmplus` verdicts were recorded with it.
+    ///
+    /// Only its lexical rules are here so far. Its grammar is filled in by
+    /// step 3 of `docs/plans/2026-10-26-sjasmplus-profile.md`, and the profile
+    /// becomes public once step 4's expander runs it. The rules were measured
+    /// by assembling short sources with SjASMPlus 1.24.0; the measurements
+    /// are in `docs/plans/2026-11-30-sjasmplus-lexer.md`:
+    ///
+    /// - `;` and `//` start line comments. `/* */` comments nest, may span
+    ///   lines, and run to the end of the text if left open.
+    /// - Hexadecimal is `$FF`, `#FF`, `0xFF` or `0FFh`; binary is `0b101` or
+    ///   `101b`; octal is `0q17`, `17o` or `17q`; decimal may end in `d`.
+    ///   After `0x`, a trailing `h` outranks the `0b` and `0q` prefixes.
+    /// - `$` and `#` followed by a letter or digit always start a number.
+    ///   `$` alone is the current address. `%` is always an operator here:
+    ///   whether `%101` is binary depends on what comes before it, which the
+    ///   parser decides.
+    /// - `'` and `_` separate digits, only between two digits of the base.
+    /// - Every number is limited to 32 bits.
+    /// - Names continue with `_ . ? ! @ #`, but not `$`.
+    /// - Strings are read as PasmoNext's are.
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "crate-private until step 4 makes it public")
+    )]
+    pub(crate) const SJASMPLUS_1_24_0: Self = Self {
+        id: "sjasmplus-1.24.0",
+        tool: "SjASMPlus",
+        version: "1.24.0",
+        lexical: Lexical {
+            comment_markers: &[";", "//"],
+            block_comment: Some(BlockComment {
+                open: "/*",
+                close: "*/",
+                nests: true,
+            }),
+            hex_prefixes: &[],
+            committed_prefixes: &[],
+            binary_prefixes: &[],
+            alnum_prefixes: &[("$", 16), ("#", 16)],
+            digit_led: &[
+                DigitLed::Prefix("0x", 16),
+                DigitLed::Suffix('h', 16),
+                DigitLed::Prefix("0b", 2),
+                DigitLed::Prefix("0q", 8),
+                DigitLed::Suffix('b', 2),
+                DigitLed::Suffix('o', 8),
+                DigitLed::Suffix('q', 8),
+                DigitLed::Suffix('d', 10),
+            ],
+            digit_separator: None,
+            between_digit_separators: &['\'', '_'],
+            current_address: Some('$'),
+            name_start: &['_', '.', '@'],
+            name_start_before_name: &[],
+            name_continue: &['_', '.', '?', '!', '@', '#'],
+            operators: SJASMPLUS_OPERATORS,
+            primed_registers: &["af"],
+            token_paste: None,
+            double_quote_escapes: true,
+            prefixed_max: Some(0xFFFF_FFFF),
+            digit_led_max: Some(0xFFFF_FFFF),
+        },
+        grammar: Grammar {
+            mnemonics: &[],
+            directives: &[],
+            levels: &[],
+            conditional: false,
+            defined: None,
+            nul: None,
+            index_registers: &[],
+            bracket_indirection: false,
+            paren_indirection: false,
+            registers: &[],
+            conditions: &[],
+            current_address_words: &[],
+            getbank: None,
+            name_ignores: None,
             names_ignore_case: false,
         },
         warns_8080: false,
@@ -1002,17 +1150,24 @@ mod tests {
 
     #[test]
     fn no_prefix_is_hidden_by_a_shorter_one_before_it() {
-        let lexical = Profile::PASMONEXT_0_1_3.lexical;
-        let committed: Vec<&'static str> =
-            lexical.committed_prefixes.iter().map(|&(p, _)| p).collect();
-        let operators: Vec<&'static str> = lexical.operators.iter().map(|&(op, _)| op).collect();
-        for prefixes in [
-            lexical.hex_prefixes,
-            &committed,
-            lexical.comment_markers,
-            &operators,
-        ] {
-            assert!(shadowed(prefixes).is_none(), "{:?}", shadowed(prefixes));
+        for profile in [Profile::PASMONEXT_0_1_3, Profile::SJASMPLUS_1_24_0] {
+            let lexical = profile.lexical;
+            let first = |pairs: &[(&'static str, u32)]| -> Vec<&'static str> {
+                pairs.iter().map(|&(p, _)| p).collect()
+            };
+            let committed = first(lexical.committed_prefixes);
+            let alnum = first(lexical.alnum_prefixes);
+            let operators: Vec<&'static str> =
+                lexical.operators.iter().map(|&(op, _)| op).collect();
+            for prefixes in [
+                lexical.hex_prefixes,
+                &committed,
+                &alnum,
+                lexical.comment_markers,
+                &operators,
+            ] {
+                assert!(shadowed(prefixes).is_none(), "{:?}", shadowed(prefixes));
+            }
         }
         // The check itself must be able to fail.
         assert_eq!(shadowed(&["&", "&H"]), Some(("&", "&H")));

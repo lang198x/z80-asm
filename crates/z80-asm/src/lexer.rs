@@ -22,7 +22,7 @@
 
 use lang198x_syntax::{Diagnostic, DiagnosticKind, SyntaxKind, TextRange, TextSize};
 
-use crate::profile::{DigitLed, Lexical};
+use crate::profile::{BlockComment, DigitLed, Lexical};
 use crate::{Profile, kinds};
 
 /// One token: its kind and how many bytes of text it covers.
@@ -92,6 +92,7 @@ pub fn lex(text: &str, profile: Profile) -> Lexed {
         rules: profile.lexical,
         tokens: Vec::new(),
         diagnostics: Vec::new(),
+        comment_depth: 0,
     };
     if TextSize::of(text).is_none() {
         lexer.diagnostics.push(Diagnostic::new(
@@ -114,6 +115,10 @@ struct Lexer<'t> {
     rules: Lexical,
     tokens: Vec<Token>,
     diagnostics: Vec<Diagnostic>,
+    /// How many block comments are open. A block comment that spans lines is
+    /// one `COMMENT` token per line, with the line endings between them, so
+    /// the depth carries from one line to the next.
+    comment_depth: u32,
 }
 
 impl Lexer<'_> {
@@ -122,6 +127,9 @@ impl Lexer<'_> {
             let rest = &self.text[self.pos..];
             let (kind, len) = if c == '\n' || rest.starts_with("\r\n") {
                 (SyntaxKind::NEWLINE, if c == '\n' { 1 } else { 2 })
+            } else if let Some(block) = self.rules.block_comment.filter(|_| self.comment_depth > 0)
+            {
+                (SyntaxKind::COMMENT, self.block_comment_rest(block, rest))
             } else if is_space(rest) {
                 (SyntaxKind::WHITESPACE, space_run(rest))
             } else if self
@@ -131,6 +139,17 @@ impl Lexer<'_> {
                 .any(|m| rest.starts_with(m))
             {
                 (SyntaxKind::COMMENT, line_rest(rest))
+            } else if let Some(block) = self
+                .rules
+                .block_comment
+                .filter(|b| rest.starts_with(b.open))
+            {
+                self.comment_depth = 1;
+                let open = block.open.len();
+                (
+                    SyntaxKind::COMMENT,
+                    open + self.block_comment_rest(block, &rest[open..]),
+                )
             } else if c == '"' {
                 (kinds::STRING, self.string(rest, '"'))
             } else if c == '\'' {
@@ -140,6 +159,8 @@ impl Lexer<'_> {
             } else if c.is_ascii_digit() {
                 (kinds::NUMBER, self.digit_led_number(rest))
             } else if let Some(len) = self.committed_number(rest) {
+                (kinds::NUMBER, len)
+            } else if let Some(len) = self.alnum_number(rest) {
                 (kinds::NUMBER, len)
             } else if let Some(len) = self.prefixed_number(rest) {
                 self.check_range(&rest[..len]);
@@ -213,17 +234,84 @@ impl Lexer<'_> {
         len
     }
 
+    /// The rest of a block comment on this line, from after what is already
+    /// taken. It stops at the comment's last closing marker, or before the
+    /// line ending if the comment is still open there, and at the end of the
+    /// text if the comment is never closed.
+    fn block_comment_rest(&mut self, block: BlockComment, rest: &str) -> usize {
+        let mut i = 0;
+        while let Some(c) = rest[i..].chars().next() {
+            let here = &rest[i..];
+            if c == '\n' || here.starts_with("\r\n") {
+                return i;
+            }
+            if here.starts_with(block.close) {
+                i += block.close.len();
+                self.comment_depth -= 1;
+                if self.comment_depth == 0 {
+                    return i;
+                }
+            } else if block.nests && here.starts_with(block.open) {
+                i += block.open.len();
+                self.comment_depth += 1;
+            } else {
+                i += c.len_utf8();
+            }
+        }
+        i
+    }
+
+    /// The length of the run of letters, digits and separators a number
+    /// takes. A separator that counts only between digits joins the run only
+    /// when a letter or digit follows it.
+    fn number_run(&self, rest: &str) -> usize {
+        let mut chars = rest.char_indices().peekable();
+        while let Some((i, c)) = chars.next() {
+            let joins = c.is_ascii_alphanumeric()
+                || Some(c) == self.rules.digit_separator
+                || (self.rules.between_digit_separators.contains(&c)
+                    && chars
+                        .peek()
+                        .is_some_and(|&(_, next)| next.is_ascii_alphanumeric()));
+            if !joins {
+                return i;
+            }
+        }
+        rest.len()
+    }
+
     /// A run starting with a digit. It is a number whatever follows, and is
-    /// reported if the profile's formats do not accept it.
+    /// reported if the profile's formats do not accept it, or if it is above
+    /// the profile's limit for such numbers.
     fn digit_led_number(&mut self, rest: &str) -> usize {
-        let len = rest
-            .find(|c: char| !c.is_ascii_alphanumeric() && Some(c) != self.rules.digit_separator)
-            .unwrap_or(rest.len());
+        let len = self.number_run(rest);
         let text = &rest[..len];
         if !valid_digit_led(text, &self.rules) {
             self.report(len, format!("`{text}` is not a valid number"));
+        } else if let Some(max) = self.rules.digit_led_max
+            && number_value(text, &self.rules).is_some_and(|value| value > max)
+        {
+            self.report(len, format!("`{text}` is out of range"));
         }
         len
+    }
+
+    /// A number whose prefix starts it when a letter or digit follows, such
+    /// as SjASMPlus's `$FF`. It runs over every letter and digit, and is
+    /// reported if one is outside its base.
+    fn alnum_number(&mut self, rest: &str) -> Option<usize> {
+        let &(prefix, radix) = self.rules.alnum_prefixes.iter().find(|(p, _)| {
+            rest.strip_prefix(*p)
+                .and_then(|digits| digits.chars().next())
+                .is_some_and(|c| c.is_ascii_alphanumeric())
+        })?;
+        let len = prefix.len() + self.number_run(&rest[prefix.len()..]);
+        if digits_fit(&rest[prefix.len()..len], radix, &self.rules) {
+            self.check_range(&rest[..len]);
+        } else {
+            self.report(len, format!("`{}` is not a valid number", &rest[..len]));
+        }
+        Some(len)
     }
 
     /// A number whose prefix makes it a number whatever follows, such as
@@ -358,12 +446,14 @@ pub(crate) fn number_value(text: &str, rules: &Lexical) -> Option<u64> {
     let without_separators = |s: &str| -> String {
         s.chars()
             .filter(|&c| Some(c) != rules.digit_separator)
+            .filter(|c| !rules.between_digit_separators.contains(c))
             .collect()
     };
     let prefixed = rules
         .committed_prefixes
         .iter()
         .copied()
+        .chain(rules.alnum_prefixes.iter().copied())
         .chain(rules.hex_prefixes.iter().map(|&p| (p, 16)))
         .chain(rules.binary_prefixes.iter().map(|&p| (p, 2)))
         .find(|&(prefix, _)| starts(prefix));
@@ -479,7 +569,6 @@ fn valid_digit_led(text: &str, rules: &Lexical) -> bool {
         .chars()
         .filter(|&c| Some(c) != rules.digit_separator)
         .collect();
-    let all_in = |body: &str, radix| !body.is_empty() && body.chars().all(|c| c.is_digit(radix));
     let Some(last) = digits.chars().last() else {
         return false;
     };
@@ -492,14 +581,30 @@ fn valid_digit_led(text: &str, rules: &Lexical) -> bool {
                     .get(..prefix.len())
                     .is_some_and(|start| start.eq_ignore_ascii_case(prefix)) =>
             {
-                Some(all_in(&digits[prefix.len()..], radix))
+                Some(digits_fit(&digits[prefix.len()..], radix, rules))
             }
-            DigitLed::Suffix(suffix, radix) if suffix.eq_ignore_ascii_case(&last) => {
-                Some(all_in(&digits[..digits.len() - last.len_utf8()], radix))
-            }
+            DigitLed::Suffix(suffix, radix) if suffix.eq_ignore_ascii_case(&last) => Some(
+                digits_fit(&digits[..digits.len() - last.len_utf8()], radix, rules),
+            ),
             _ => None,
         })
-        .unwrap_or_else(|| all_in(&digits, 10))
+        .unwrap_or_else(|| digits_fit(&digits, 10, rules))
+}
+
+/// Whether `body` is a number's digits in `radix`: at least one, with each
+/// separator that counts only between digits having a digit on both sides.
+fn digits_fit(body: &str, radix: u32, rules: &Lexical) -> bool {
+    let mut after_digit = false;
+    for c in body.chars() {
+        if c.is_digit(radix) {
+            after_digit = true;
+        } else if after_digit && rules.between_digit_separators.contains(&c) {
+            after_digit = false;
+        } else {
+            return false;
+        }
+    }
+    after_digit
 }
 
 #[cfg(test)]

@@ -189,6 +189,9 @@ Each passes format, Clippy, tests and the 95% coverage floor.
 
 ### 2a. Shared rules become profile data (no behaviour change)
 
+**Done 2026-11-30** (#61). Over 4,056 files, PasmoNext's tokens, trees and
+diagnostics were identical before and after.
+
 Move the hard-coded rules into `Lexical` with PasmoNext's values.
 
 - **Verified by:** the existing lexer, parser and expander tests, unchanged;
@@ -202,5 +205,6 @@ Add the crate-private profile, the new kinds and block comments.
 
 - **Verified by:** one unit test per row of the tables above, each naming the
   measured case and SjASMPlus's result; a property test that any text lexes
-  losslessly under the new profile; the lexer fuzz target running both
-  profiles; and PasmoNext's tests unchanged.
+  losslessly under the new profile; and PasmoNext's tests and token streams
+  unchanged. The fuzz targets reach only public API, so they take the
+  profile once step 4 makes it public.
