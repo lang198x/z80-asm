@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.3.2](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.1...lang198x-z80-asm-v0.3.2) - 2026-11-30
 
+The SjASMPlus profile now reads every one of 1,357 real SjASMPlus programs
+without a diagnostic. Before this release, macro headers with parameters,
+`ABYTE`, `DG` and structure instances in braces produced errors. The
+profile is still crate-private, so the one change users can see is a new
+node kind, `STRUCT_INSTANCE`. PasmoNext's tokens, trees and diagnostics are
+unchanged.
+
 ### Fixed
 
 - parse SjASMPlus's macro headers, ABYTE, DG and structure instances
