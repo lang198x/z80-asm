@@ -241,7 +241,7 @@ pieces. It is fixed in `lang198x-syntax` 0.1.5.
   as text. **Done 2026-11-30** (#80).
 - **4c. Runner and conditionals**: the segment loop, the `IF` family,
   `END`, and problems counted only on segments that run. A statement colon
-  inside a segment is reported, as above. **Done 2026-11-30.**
+  inside a segment is reported, as above. **Done 2026-11-30** (#82).
 - **4d. Macros**: definition, calls, argument forms (`<...>`, quotes,
   named) and dynamic scope.
 - **4e. Repeats**: `DUP`, `REPT` and `WHILE`, with the index label and the
