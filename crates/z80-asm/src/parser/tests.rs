@@ -6,8 +6,15 @@ use proptest::prelude::*;
 use super::*;
 use crate::measured::{EXPRESSIONS, REJECTED};
 
+mod sjasmplus;
+
 fn parsed(text: &str) -> Parse {
-    parse(text, Profile::PASMONEXT_0_1_3).expect("short text always parses")
+    parsed_in(Profile::PASMONEXT_0_1_3, text)
+}
+
+/// [`parsed`], under `profile`.
+fn parsed_in(profile: Profile, text: &str) -> Parse {
+    parse(text, profile).expect("short text always parses")
 }
 
 /// The tree as `(KIND children...)`, without whitespace, so tests read like
@@ -34,7 +41,12 @@ fn kind_name(kind: SyntaxKind) -> &'static str {
 
 /// The first line of `text`, rendered.
 fn line(text: &str) -> String {
-    let parse = parsed(text);
+    line_in(Profile::PASMONEXT_0_1_3, text)
+}
+
+/// [`line`], under `profile`.
+fn line_in(profile: Profile, text: &str) -> String {
+    let parse = parsed_in(profile, text);
     let first = parse
         .tree()
         .root()

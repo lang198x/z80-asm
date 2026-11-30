@@ -748,7 +748,7 @@ impl Parser<'_> {
     fn at_word(&self, word: Option<&str>) -> bool {
         self.next_index().is_some_and(|i| {
             self.kinds[i] == kinds::IDENT
-                && word.is_some_and(|w| w.eq_ignore_ascii_case(self.text_at(i)))
+                && word.is_some_and(|w| self.profile.grammar.spells(w, self.text_at(i)))
         })
     }
 
@@ -889,7 +889,9 @@ impl Parser<'_> {
 
     fn is_index_register(&self, word: &str) -> bool {
         let registers = self.profile.grammar.index_registers;
-        registers.iter().any(|r| r.eq_ignore_ascii_case(word))
+        registers
+            .iter()
+            .any(|r| self.profile.grammar.spells(r, word))
     }
 }
 
