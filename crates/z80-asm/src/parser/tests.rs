@@ -57,7 +57,12 @@ fn line_in(profile: Profile, text: &str) -> String {
 }
 
 fn problems(text: &str) -> Vec<String> {
-    parsed(text)
+    problems_in(Profile::PASMONEXT_0_1_3, text)
+}
+
+/// [`problems`], under `profile`.
+fn problems_in(profile: Profile, text: &str) -> Vec<String> {
+    parsed_in(profile, text)
         .diagnostics()
         .iter()
         .map(|d| format!("{} {}", d.range(), d.message()))
