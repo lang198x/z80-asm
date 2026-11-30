@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.3.1](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.0...lang198x-z80-asm-v0.3.1) - 2026-11-30
 
+The SjASMPlus profile can now parse, not only lex: its vocabulary, labels,
+colon-separated statements and expressions, each measured on SjASMPlus
+1.24.0. The profile stays crate-private until preprocessing runs it, so
+what users see is small: `Line::statements()` lists every statement on a
+line, and the tree has three new node kinds, `MEM_READ`, `TEMP_LABEL_REF`
+and `PAGE_EXPR`, which SjASMPlus source produces. PasmoNext's tokens, trees
+and diagnostics are unchanged.
+
 ### Added
 
 - read SjASMPlus's expressions
