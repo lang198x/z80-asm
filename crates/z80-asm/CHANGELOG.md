@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.3.4](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.3...lang198x-z80-asm-v0.3.4) - 2026-11-30
 
+The second part of SjASMPlus preprocessing: textual substitution of
+defines and macro arguments, measured case by case on SjASMPlus 1.24.0.
+Each pass that changes a line becomes its own expansion, so a value inside
+a value traces through every step. It stays crate-private until the runner
+uses it, so nothing new is public. PasmoNext's tokens, trees and
+diagnostics are unchanged.
+
 ### Added
 
 - substitute SjASMPlus defines and macro arguments as text
