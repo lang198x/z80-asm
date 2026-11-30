@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.1](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.0...lang198x-z80-asm-v0.3.1) - 2026-11-30
+
+### Added
+
+- read SjASMPlus's expressions
+- read SjASMPlus's labels and colon-separated statements
+- give the SjASMPlus profile its instructions, registers and directives
+- lex SjASMPlus's line continuations, lone carriage returns and unprotected strings
+
 ## [0.3.0](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.2.7...lang198x-z80-asm-v0.3.0) - 2026-11-30
 
 The `ir` feature now lowers to `asm198x-ir` 0.1, its first release from its
