@@ -233,6 +233,43 @@ Chaining substitution passes found a bug in `lang198x-syntax`:
 `Provenance::sites` lost a span's place when it followed a copy of several
 pieces. It is fixed in `lang198x-syntax` 0.1.5.
 
+## What 4d measured
+
+Macros follow `dirMACRO`, `CMacroTable::Add`, `CMacroTable::Emit`,
+`ReadFileToCStringsList` and `GetMacroArgumentValue`, and `DEFARRAY`
+follows `dirDEFARRAY`. Measured on SjASMPlus 1.24.0:
+
+| Source | SjASMPlus 1.24.0 |
+|---|---|
+| `m MACRO a,b`, ` MACRO m a, b` | a macro is named by its label or the word after `MACRO` |
+| a bad or taken name, `MACRO m+1` | refused before the body is read, so the body runs and its `ENDM` is refused |
+| `.endm`, `ENDM` in column 0, `x: ENDM` | the first two end the body; `x: ENDM` is part of it |
+| `ENDM junk`, no `ENDM`, `ENDM` alone | refused |
+| an `ENDM` in a file the body includes | not the end: a body is read from its own file |
+| `m b=2, a=1`; `m 1, b=2`; `m a=1, b==2` | named in any order; mixed is refused; `b==2` is no name |
+| `m 1,2` to `m a`; `m 1` to `m a,b`; `m 1,,3` | too many and too few are refused; two commas end the arguments |
+| `m 1, ,3`, `m ,2` | empty arguments |
+| `<1,2>`, `<1!>2>`, `"x,y"`, `'a'',b'`, `1'000` | one argument each: angle brackets go, `!>` is `>`, quotes stay, an apostrophe between digits groups them |
+| `<"x>y">`, `<1` | the first `>` ends the brackets, even in quotes; an open one fails |
+| `inner` called from `outer 7` uses `x` | `07`: an inner call keeps the outer arguments; from outside, `x` stays |
+| an `INCLUDE` in a body | the included file sees the arguments |
+| `END` in a body | the rest of the body runs; nothing after the call does |
+| `db __LINE__` in a body | the line the body was written on |
+| a `MACRO` inside a running body | refused |
+| `nop MACRO`, then `nop` and `@nop` | the macro, then the instruction |
+| a macro that calls itself | SjASMPlus 1.24.0 crashes at 540 calls deep |
+| `DEFARRAY arr 1, "x,y", <2,3>`, `DEFARRAY+`, `1,,3`, `1 junk` | items read as arguments; appended; an empty item; one item |
+| `arr[i-1]`, `arr[[1]]` | an expression the host evaluates; brackets are a syntax error |
+
+The runner nests macro calls up to 512 deep and reports deeper nesting as
+unsupported, since SjASMPlus crashes not far past that. Each line a macro
+brings in is added to the provenance before it is substituted, so an
+argument traces to the parameter's place in the body, then to the call.
+The host hears `enter_macro` and `leave_macro` around each body, and
+evaluates `DEFARRAY` indexes through `evaluate_index`. SjASMPlus stops
+splitting at colons inside a `LUA` block in a macro body; the runner does
+not, as Lua is not supported yet.
+
 ## Pull requests
 
 - **4a. Reader**: segments, colons, comments, continuation and runtime
@@ -243,7 +280,8 @@ pieces. It is fixed in `lang198x-syntax` 0.1.5.
   `END`, and problems counted only on segments that run. A statement colon
   inside a segment is reported, as above. **Done 2026-11-30** (#82).
 - **4d. Macros**: definition, calls, argument forms (`<...>`, quotes,
-  named) and dynamic scope.
+  named) and dynamic scope, with `DEFARRAY`, whose items are read as
+  arguments. **Done 2026-11-30.**
 - **4e. Repeats**: `DUP`, `REPT` and `WHILE`, with the index label and the
   iteration guard.
 - **4f. Public**: `Profile::SJASMPLUS_1_24_0` and `with_zxnext` become

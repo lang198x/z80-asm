@@ -6,6 +6,7 @@
 //! `INCLUDE` inside `IF 0` never opens anything. The design is in
 //! `docs/plans/2026-11-30-sjasmplus-preprocessing.md`.
 
+mod args;
 mod line;
 mod reader;
 mod runner;

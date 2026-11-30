@@ -14,6 +14,8 @@ struct TestHost {
     used: Vec<String>,
     asked: Vec<Option<String>>,
     evaluated: usize,
+    /// `enter NAME` and `leave` as the runner reports them.
+    events: Vec<String>,
 }
 
 impl Host for TestHost {
@@ -29,6 +31,14 @@ impl Host for TestHost {
     fn is_used(&mut self, name: Option<&str>) -> bool {
         self.asked.push(name.map(str::to_owned));
         name.is_some_and(|name| self.used.iter().any(|used| used == name))
+    }
+
+    fn enter_macro(&mut self, name: &str) {
+        self.events.push(format!("enter {name}"));
+    }
+
+    fn leave_macro(&mut self) {
+        self.events.push("leave".to_owned());
     }
 }
 
@@ -489,10 +499,6 @@ fn comments_carry_across_substituted_lines() {
 #[test]
 fn unfinished_steps_are_reported() {
     assert_eq!(
-        assemble(" DEFARRAY a 1,2\n").unsupported,
-        ["DEFARRAY is not supported yet"]
-    );
-    assert_eq!(
         assemble(" includelua \"x.lua\"\n").unsupported,
         ["Lua is not supported yet"]
     );
@@ -568,19 +574,11 @@ fn a_structure_instance_reads_on_while_a_brace_is_open() {
 }
 
 #[test]
-fn macro_and_repeat_bodies_are_skipped_until_later_steps() {
-    let run =
-        assemble("m MACRO\n db 1\n IF 1\n ENDM\n m\n DUP 2\n DUP 3\n db 2\n EDUP\n .endr\n db 3\n");
+fn repeat_bodies_are_skipped_until_step_4e() {
+    let run = assemble(" DUP 2\n DUP 3\n db 2\n EDUP\n .endr\n db 3\n");
     assert_eq!(run.lines, ["db 3"]);
     assert!(run.problems.is_empty(), "{:?}", run.problems);
-    assert_eq!(
-        run.unsupported,
-        [
-            "macros are not supported yet",
-            "macro calls are not supported yet",
-            "repeats are not supported yet"
-        ]
-    );
+    assert_eq!(run.unsupported, ["repeats are not supported yet"]);
     // A label may start a repeat's line.
     assert_eq!(assemble(" REPT 2\nlbl: ENDR\n db 1\n").lines, ["db 1"]);
 }
@@ -611,3 +609,5 @@ fn line_numbers_count_paired_line_endings_once() {
         ["nop", "db 2", "db 3", "db 4"]
     );
 }
+
+mod macros;

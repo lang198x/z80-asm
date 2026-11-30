@@ -24,7 +24,7 @@
 
 use std::collections::HashMap;
 
-use lang198x_syntax::{ExpansionBuilder, Origin, Provenance, Span, TextId, TextRange, TextSize};
+use lang198x_syntax::{Origin, Provenance, Span};
 
 use super::traced::Traced;
 use super::words::{is_blank, is_label_char, skip_blanks, word_at};
@@ -187,32 +187,11 @@ impl<E: FnMut(&str) -> Option<(i64, usize)>> Substituter<'_, E> {
         for &mark in &marks {
             text.set_byte(mark, b'_');
         }
-        let mut builder = ExpansionBuilder::new();
-        for (range, origin) in text.pieces() {
-            builder.push(text.slice(range.start, range.end), origin);
-        }
-        let registered = builder
-            .finish()
-            .ok()
-            .filter(|expansion| expansion.text() == text.text())
-            .and_then(|expansion| self.provenance.add(expansion).ok())
-            .zip(TextSize::of(text.text()).and_then(|len| TextRange::at(TextSize::ZERO, len)));
-        let Some((id, range)) = registered else {
-            for mark in marks {
-                text.set_byte(mark, GLUE);
-            }
-            return text;
-        };
-        let mut copied = Traced::default();
-        copied.push_copied(
-            text.text(),
-            Span::new(TextId::Expansion(id), range),
-            |from| Origin::Source { from },
-        );
+        let mut registered = text.registered(self.provenance).unwrap_or(text);
         for mark in marks {
-            copied.set_byte(mark, GLUE);
+            registered.set_byte(mark, GLUE);
         }
-        copied
+        registered
     }
 
     /// One pass of `ReplaceDefineInternal` over `input`, which may mark

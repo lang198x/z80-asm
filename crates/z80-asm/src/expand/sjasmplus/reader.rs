@@ -183,7 +183,7 @@ pub(crate) struct Reader<L> {
     /// belongs to the reader, not a file: opening a file sets it to 0, and
     /// closing one leaves it as the file left it.
     comment_depth: u32,
-    diagnostics: Vec<(FileId, Diagnostic)>,
+    diagnostics: Vec<(TextId, Diagnostic)>,
 }
 
 impl<L: FnMut(&str) -> Option<String>> Reader<L> {
@@ -206,7 +206,8 @@ impl<L: FnMut(&str) -> Option<String>> Reader<L> {
         };
         let file = FileId::new(0);
         if TextSize::of(text).is_none() {
-            reader.report(file, TextRange::empty(TextSize::ZERO), TOO_LONG);
+            let at = Span::new(TextId::File(file), TextRange::empty(TextSize::ZERO));
+            reader.report(at, TOO_LONG);
             reader.open(path.to_owned(), Rc::from(""), None);
         } else {
             reader.open(path.to_owned(), Rc::from(text), None);
@@ -221,7 +222,7 @@ impl<L: FnMut(&str) -> Option<String>> Reader<L> {
     }
 
     /// Returns the problems found so far, each in the file it concerns.
-    pub(crate) fn diagnostics(&self) -> &[(FileId, Diagnostic)] {
+    pub(crate) fn diagnostics(&self) -> &[(TextId, Diagnostic)] {
         &self.diagnostics
     }
 
@@ -256,38 +257,36 @@ impl<L: FnMut(&str) -> Option<String>> Reader<L> {
         !self.stack.is_empty()
     }
 
-    /// Opens the file `name` gives, as an `INCLUDE` at `site` in the
-    /// innermost open file does. The next segment comes from that file.
+    /// Opens the file `name` gives, as an `INCLUDE` at `site` does. The
+    /// next segment comes from that file. The `INCLUDE` may be in the
+    /// innermost open file or in a macro that file runs; either way the new
+    /// file is found beside the innermost open file.
     ///
     /// The file is looked for in the including file's directory, unless the
     /// name is in `<` `>`, and then in the search paths, from the last to the
     /// first. A name in `<` `>` found in none of them is still looked for in
     /// the including file's directory, as SjASMPlus falls back to that path.
-    pub(crate) fn include(&mut self, name: &FileName, site: TextRange) {
+    pub(crate) fn include(&mut self, name: &FileName, site: Span) {
         let Some(includer) = self.current() else {
             return;
         };
         if self.comment_depth > 0 {
-            self.report(
-                includer,
-                site,
-                "an INCLUDE cannot run while a block comment is open",
-            );
+            self.report(site, "an INCLUDE cannot run while a block comment is open");
             return;
         }
         if name.name.is_empty() || name.name.ends_with('/') {
-            self.report(includer, site, "the file name is empty");
+            self.report(site, "the file name is empty");
             return;
         }
         if self.stack.len() > MAX_NESTING {
             let message = format!("includes nest more than {MAX_NESTING} deep");
-            self.report(includer, site, message);
+            self.report(site, message);
             return;
         }
         if self.files.len() >= MAX_INCLUSIONS {
             let message = format!("more than {MAX_INCLUSIONS} files are included");
-            let diagnostic = Diagnostic::new(DiagnosticKind::Unsupported, site, message);
-            self.diagnostics.push((includer, diagnostic));
+            let diagnostic = Diagnostic::new(DiagnosticKind::Unsupported, site.range(), message);
+            self.diagnostics.push((site.text(), diagnostic));
             return;
         }
         let here = self.file(includer).map_or("", |file| directory(&file.path));
@@ -315,14 +314,13 @@ impl<L: FnMut(&str) -> Option<String>> Reader<L> {
             } else {
                 &local
             };
-            self.report(includer, site, format!("`{shown}` was not found"));
+            self.report(site, format!("`{shown}` was not found"));
             return;
         };
         if TextSize::of(&text).is_none() {
-            self.report(includer, site, TOO_LONG);
+            self.report(site, TOO_LONG);
             return;
         }
-        let site = Span::new(TextId::File(includer), site);
         self.comment_depth = 0;
         self.open(path, Rc::from(text), Some(site));
     }
@@ -348,9 +346,9 @@ impl<L: FnMut(&str) -> Option<String>> Reader<L> {
             .and_then(|index| self.files.get(index))
     }
 
-    fn report(&mut self, file: FileId, range: TextRange, message: impl Into<String>) {
-        let diagnostic = Diagnostic::new(DiagnosticKind::Invalid, range, message);
-        self.diagnostics.push((file, diagnostic));
+    fn report(&mut self, at: Span, message: impl Into<String>) {
+        let diagnostic = Diagnostic::new(DiagnosticKind::Invalid, at.range(), message);
+        self.diagnostics.push((at.text(), diagnostic));
     }
 
     /// Reads one segment of `text` from `frame`, as `ReadBufLine` does, and
