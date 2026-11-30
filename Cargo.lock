@@ -181,7 +181,7 @@ checksum = "5780994ca02456eaf367db1ad2b150715f2cfbf8f33bd43c627daf0ebe8f3be4"
 
 [[package]]
 name = "lang198x-z80-asm"
-version = "0.3.2"
+version = "0.3.3"
 dependencies = [
  "asm198x-ir",
  "isa198x",
