@@ -302,7 +302,48 @@ not, as Lua is not supported yet.
   sources proves every accepted source parses and runs. It counts every
   accepted outcome, `bytes` and `digest` alike, and fails if the number of
   accepted sources drops, so a filter cannot quietly leave the curriculum
-  programs out.
+  programs out. It also compares the runner's output with SjASMPlus's
+  listing, as below. **Added 2026-11-30.**
+
+### 4f: comparing the runner's lines with SjASMPlus's listing
+
+Agreed 2026-11-30, after the corpus check of 4c and 4d was found to show
+only that nothing was refused. This check shows the runner hands over the
+lines SjASMPlus assembles, with the same text, without waiting for
+Asm198x.
+
+SjASMPlus 1.24.0 writes a listing with `--lst` and a symbol table with
+`--sym`, both from its final pass. Measured, the listing marks a skipped
+line with `~`, a line a macro or repeat brings in with `>`, and a line
+from an included file with `+` after its line number, and it opens and
+closes each file by name. Every line is listed after substitution, with
+its comment kept: `DEFINE X 5`, then `db X ; c`, is listed as `db 5 ; c`.
+Each pass of a repeat is listed.
+
+- **Fixtures.** For each accepted source, a script records SjASMPlus
+  1.24.0's listing and symbol table beside it, made with the pinned
+  version, so the test needs no SjASMPlus.
+- **Host.** The test's host evaluates conditions and array indexes from
+  the recorded symbol values, with a small evaluator for the operators
+  conditions use. An expression it cannot evaluate fails the test, rather
+  than being guessed as 0, which is what hid the gap in 4c and 4d.
+- **Comparison.** The lines the runner hands over, in order, must match
+  the listing's lines that ran: those not marked `~`, apart from the
+  lines the runner keeps to itself, such as conditionals, `DEFINE`,
+  `UNDEFINE`, `DEFARRAY`, `INCLUDE`, macro definitions and `ENDM`. Each
+  pair is compared as text, with comments dropped and blanks normalised,
+  and by file and line where the listing gives them.
+- **What it shows.** That the runner takes the branches SjASMPlus takes in
+  its final pass, runs the same includes, macro calls and repeat passes,
+  and substitutes every line to the same text. It does not show bytes or
+  label values, which remain Asm198x's byte gate; nor branches that differ
+  between passes, since the listing is the final pass only.
+- **It must be able to fail.** Before it is trusted, a deliberate break,
+  such as inverting a condition or dropping a macro line, must turn it
+  red.
+- **Open for 4f's own design.** Where the corpus and its fixtures live,
+  since they are Asm198x's verdict sources, and whether the curriculum
+  programs due for removal stay in it.
 
 Each is verified by unit tests of measured cases, citing the probe or the
 source line, and by PasmoNext's unchanged corpus.
