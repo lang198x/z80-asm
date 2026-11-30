@@ -62,6 +62,10 @@ pub(crate) struct Lexical {
     /// What starts a binary number. The prefix must be followed directly by a
     /// binary digit.
     pub(crate) binary_prefixes: &'static [&'static str],
+    /// A prefix that makes a binary number only where an operand belongs,
+    /// such as SjASMPlus's `%`. Elsewhere it is an operator, so the lexer
+    /// leaves it as one and the parser decides.
+    pub(crate) operand_binary_prefix: Option<&'static str>,
     /// What starts a number when a letter or digit follows it, with the
     /// number's base. The number then runs over every letter and digit, and
     /// is invalid if one is outside its base.
@@ -155,6 +159,53 @@ const PASMONEXT_OPERATORS: &[(&str, SyntaxKind)] = &[
     ("=", kinds::EQ),
     ("<", kinds::LT),
     (">", kinds::GT),
+];
+
+/// SjASMPlus 1.24.0's expression levels, measured by evaluating expressions
+/// whose result depends on which operator binds tighter. They follow C: from
+/// loosest to tightest, `||`; `&&`; `|` and `OR`; `^` and `XOR`; `&` and
+/// `AND`; the equalities; the comparisons; `<?` and `>?`, the smaller and the
+/// larger; the shifts; `+` and `-`; `*`, `/`, `%` and `MOD`; then the
+/// prefixes, which may follow any operator, so `2*-3` is -6.
+const SJASMPLUS_LEVELS: &[Level] = &[
+    Level::Binary(&[Symbol(kinds::PIPE_PIPE)]),
+    Level::Binary(&[Symbol(kinds::AMP_AMP)]),
+    Level::Binary(&[Symbol(kinds::PIPE), Word("OR")]),
+    Level::Binary(&[Symbol(kinds::CARET), Word("XOR")]),
+    Level::Binary(&[Symbol(kinds::AMP), Word("AND")]),
+    Level::Binary(&[Symbol(kinds::EQ), Symbol(kinds::EQ_EQ), Symbol(kinds::NE)]),
+    Level::Binary(&[
+        Symbol(kinds::LT),
+        Symbol(kinds::LE),
+        Symbol(kinds::GT),
+        Symbol(kinds::GE),
+    ]),
+    Level::Binary(&[Symbol(kinds::LT_QUESTION), Symbol(kinds::GT_QUESTION)]),
+    Level::Binary(&[
+        Symbol(kinds::SHL),
+        Symbol(kinds::SHR),
+        Symbol(kinds::SHR_SHR_SHR),
+        Word("SHL"),
+        Word("SHR"),
+    ]),
+    Level::Binary(&[Symbol(kinds::PLUS), Symbol(kinds::MINUS)]),
+    Level::Binary(&[
+        Symbol(kinds::STAR),
+        Symbol(kinds::SLASH),
+        Symbol(kinds::PERCENT),
+        Word("MOD"),
+    ]),
+    Level::Unary(&[
+        Symbol(kinds::MINUS),
+        Symbol(kinds::PLUS),
+        Symbol(kinds::BANG),
+        Symbol(kinds::TILDE),
+        Word("NOT"),
+        Word("LOW"),
+        Word("HIGH"),
+        Word("ABS"),
+        Word("NOREL"),
+    ]),
 ];
 
 /// SjASMPlus 1.24.0's operators and punctuation, longest first.
@@ -413,6 +464,19 @@ pub(crate) struct Grammar {
     /// Whether `label = value` defines a label that may be defined again, as
     /// `DEFL` does.
     pub(crate) assignment: bool,
+    /// Instructions whose operand may be a temporary label reference without
+    /// an underscore, such as `jr 1B`, read before anything else in the
+    /// operand. Elsewhere one needs the underscore, as in `1_B`, and `1B` is
+    /// a number.
+    pub(crate) temporary_label_jumps: &'static [&'static str],
+    /// Whether `{address}` and `{b address}` read the device's memory.
+    pub(crate) memory_reads: bool,
+    /// Whether `$$`, `$$$` and `$$$$`, alone or before a label, ask for a
+    /// page or a physical address.
+    pub(crate) page_operators: bool,
+    /// Whether `?name` means `name`, so a label may share a word operator's
+    /// name, as SjASMPlus's deprecated operator does.
+    pub(crate) question_names: bool,
 }
 
 /// How the parser finds a line's label.
@@ -874,6 +938,7 @@ impl Profile {
                 ("&x", 2),
             ],
             binary_prefixes: &["%"],
+            operand_binary_prefix: None,
             alnum_prefixes: &[],
             digit_led: &[
                 DigitLed::Prefix("0x", 16),
@@ -925,6 +990,10 @@ impl Profile {
             statement_separator: false,
             macros_before_instructions: false,
             assignment: false,
+            temporary_label_jumps: &[],
+            memory_reads: false,
+            page_operators: false,
+            question_names: false,
         },
         warns_8080: false,
     };
@@ -980,6 +1049,7 @@ impl Profile {
             hex_prefixes: &[],
             committed_prefixes: &[],
             binary_prefixes: &[],
+            operand_binary_prefix: Some("%"),
             alnum_prefixes: &[("$", 16), ("#", 16)],
             digit_led: &[
                 DigitLed::Prefix("0x", 16),
@@ -1007,9 +1077,9 @@ impl Profile {
         grammar: Grammar {
             mnemonics: SJASMPLUS_MNEMONICS,
             directives: SJASMPLUS_DIRECTIVES,
-            levels: &[],
+            levels: SJASMPLUS_LEVELS,
             conditional: false,
-            defined: None,
+            defined: Some("EXIST"),
             nul: None,
             index_registers: &["ix", "iy"],
             bracket_indirection: true,
@@ -1030,6 +1100,11 @@ impl Profile {
             statement_separator: true,
             macros_before_instructions: true,
             assignment: true,
+            // The instructions that read their operand with `GetAddress`.
+            temporary_label_jumps: &["call", "djnz", "jp", "jr"],
+            memory_reads: true,
+            page_operators: true,
+            question_names: true,
         },
         warns_8080: false,
     };

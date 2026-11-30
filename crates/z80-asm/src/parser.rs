@@ -178,6 +178,7 @@ where
         profile,
         macros: macros.into_iter().map(Into::into).collect(),
         after_include: false,
+        jump: false,
     };
     parser.source_file();
     let Parser {
@@ -224,6 +225,9 @@ struct Parser<'t> {
     /// Whether an `INCLUDE` has been read, so a macro might be defined that
     /// this text cannot see.
     after_include: bool,
+    /// Whether the instruction being read takes a temporary label without an
+    /// underscore as its whole operand, as `jr 1B` does.
+    jump: bool,
 }
 
 impl Parser<'_> {
@@ -472,9 +476,16 @@ impl Parser<'_> {
             return;
         }
         if self.is_mnemonic(word) {
+            self.jump = self
+                .profile
+                .grammar
+                .temporary_label_jumps
+                .iter()
+                .any(|jump| self.profile.grammar.spells(jump, word));
             self.builder.start_node(kinds::INSTRUCTION);
             self.bump();
             self.operands(true);
+            self.jump = false;
         } else if let Some(directive) = self.directive(word) {
             self.builder.start_node(kinds::DIRECTIVE);
             self.bump();
@@ -543,6 +554,8 @@ impl Parser<'_> {
             };
             if instruction && opens {
                 self.indirect();
+            } else if self.jump && self.operand_starts_with_temporary_label() {
+                self.temporary_label_ref();
             } else {
                 self.expression();
             }
@@ -552,6 +565,81 @@ impl Parser<'_> {
             }
             self.bump_next();
         }
+    }
+
+    /// Whether the operand here starts with a temporary label reference, as
+    /// in `jr 1B` or `jp nz,2F`. A jump reads the reference first and cannot
+    /// take it into a longer expression, so in `jr 1B+1` the `+1` is left
+    /// over.
+    fn operand_starts_with_temporary_label(&self) -> bool {
+        self.current() == Some(kinds::NUMBER) && temporary_label(self.text_at(self.pos), false)
+    }
+
+    /// A temporary label reference. The lexer's complaint about it as a
+    /// number, such as `1F`, does not count.
+    fn temporary_label_ref(&mut self) {
+        let start = self.offset(self.pos);
+        self.builder.start_node(kinds::TEMP_LABEL_REF);
+        self.bump();
+        self.builder.finish_node();
+        self.mark_raw(start);
+    }
+
+    /// `{address}` or `{b address}`.
+    fn memory_read(&mut self) {
+        self.builder.start_node(kinds::MEM_READ);
+        self.bump();
+        if self
+            .next_ident()
+            .is_some_and(|word| self.profile.grammar.spells("b", word))
+        {
+            self.bump_next();
+        }
+        self.expression();
+        self.expect(kinds::R_BRACE, "expected `}`");
+        self.builder.finish_node();
+    }
+
+    /// `$$`, `$$$` or `$$$$`, then a label straight after if there is one.
+    fn page_expr(&mut self) {
+        self.builder.start_node(kinds::PAGE_EXPR);
+        let mut dollars = 0;
+        while dollars < 4 && self.current() == Some(kinds::DOLLAR) {
+            self.bump();
+            dollars += 1;
+        }
+        if self.current() == Some(kinds::IDENT) {
+            self.builder.start_node(kinds::NAME_REF);
+            self.bump();
+            self.builder.finish_node();
+        }
+        self.builder.finish_node();
+    }
+
+    /// A binary number written with the operand prefix, such as `%101`: the
+    /// prefix, then the number or name straight after it.
+    fn operand_binary(&mut self) {
+        let start = self.offset(self.pos);
+        self.builder.start_node(kinds::LITERAL);
+        self.bump();
+        self.bump();
+        self.builder.finish_node();
+        let end = self.offset(self.pos);
+        let text = &self.text[start..end];
+        if let Some(problem) = crate::lexer::operand_binary_problem(text, &self.profile.lexical) {
+            self.report(start, end, problem);
+        }
+    }
+
+    /// Whether the token after this one touches it and starts with a letter
+    /// or digit.
+    fn touching_alphanumeric(&self) -> bool {
+        matches!(
+            self.kinds.get(self.pos + 1),
+            Some(&(kinds::NUMBER | kinds::IDENT))
+        ) && self
+            .text_at(self.pos + 1)
+            .starts_with(|c: char| c.is_ascii_alphanumeric())
     }
 
     /// `?? name`.
@@ -768,7 +856,35 @@ impl Parser<'_> {
 
     fn primary(&mut self) {
         self.trivia();
+        let grammar = self.profile.grammar;
         match self.current() {
+            Some(kinds::NUMBER)
+                if grammar.temporary_labels && temporary_label(self.text_at(self.pos), true) =>
+            {
+                self.temporary_label_ref();
+            }
+            Some(kinds::DOLLAR)
+                if grammar.page_operators
+                    && self.kinds.get(self.pos + 1) == Some(&kinds::DOLLAR) =>
+            {
+                self.page_expr();
+            }
+            Some(kinds::L_BRACE) if grammar.memory_reads => self.memory_read(),
+            Some(kinds::PERCENT)
+                if self.profile.lexical.operand_binary_prefix.is_some()
+                    && self.touching_alphanumeric() =>
+            {
+                self.operand_binary();
+            }
+            Some(kinds::QUESTION)
+                if grammar.question_names
+                    && self.kinds.get(self.pos + 1) == Some(&kinds::IDENT) =>
+            {
+                self.builder.start_node(kinds::NAME_REF);
+                self.bump();
+                self.bump();
+                self.builder.finish_node();
+            }
             Some(kinds::NUMBER | kinds::STRING | kinds::DOLLAR) => {
                 self.builder.start_node(kinds::LITERAL);
                 self.bump();
@@ -812,7 +928,8 @@ impl Parser<'_> {
                     self.bump();
                     self.builder.finish_node();
                 } else {
-                    self.missing("expected a name after `DEFINED`");
+                    let word = grammar.defined.unwrap_or("DEFINED");
+                    self.missing(&format!("expected a name after `{word}`"));
                 }
                 self.builder.finish_node();
             }
@@ -1025,6 +1142,20 @@ impl Parser<'_> {
             .iter()
             .any(|r| self.profile.grammar.spells(r, word))
     }
+}
+
+/// Whether `text` is a temporary label reference: digits, then `B` for back
+/// or `F` for forward, with an `_` between them. Without `underscore`, the
+/// `_` is optional, as in a jump's whole operand.
+fn temporary_label(text: &str, underscore: bool) -> bool {
+    let digits = text.len() - text.trim_start_matches(|c: char| c.is_ascii_digit()).len();
+    let rest = &text[digits..];
+    let rest = match rest.strip_prefix('_') {
+        Some(after) => after,
+        None if underscore => return false,
+        None => rest,
+    };
+    digits > 0 && matches!(rest, "b" | "B" | "f" | "F")
 }
 
 #[cfg(test)]

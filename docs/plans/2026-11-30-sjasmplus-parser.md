@@ -172,12 +172,20 @@ used in step 2.
 - **3b. Vocabulary.** Mnemonics by target, registers, conditions, keyword
   case, dotted directives, and the directives as choice B decides. It comes
   before line structure so that line-structure tests can tell instructions
-  from macro calls.
+  from macro calls. **Done 2026-11-30** (#69).
 - **3c. Line structure.** Statements split at `:`, column-0 labels and `>`,
   temporary, local, global, `!` and offset labels, `equ`/`=`/`defl`, `@` and
-  macros before instructions.
+  macros before instructions. **Done 2026-11-30** (#70).
 - **3d. Expressions.** SjASMPlus's levels and prefix words, `exist`, `%` as
-  binary, `{ }`, temporary label references, `[ ]` operands.
+  binary, `{ }`, temporary label references, `[ ]` operands. Reading
+  SjASMPlus's `ParseExpPrim` added three more: a temporary label with an
+  underscore, such as `1_B`, works in any expression, while `1B` works only
+  as the first thing in a `call`, `djnz`, `jp` or `jr` operand; `$$`, `$$$`
+  and `$$$$` ask for pages and physical addresses; and `?name` reads a
+  label that shares a word operator's name. The new nodes, `MEM_READ`,
+  `TEMP_LABEL_REF` and `PAGE_EXPR`, have no typed `Expr` view yet, because
+  `Expr` is exhaustive and a new variant would break its users; lowering in
+  step 5 decides how to view them.
 
 Each is verified by one unit test per measured case, a property test that any
 text parses into a tree of itself under the new profile, and the PasmoNext
