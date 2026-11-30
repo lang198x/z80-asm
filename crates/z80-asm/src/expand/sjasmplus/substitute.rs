@@ -27,6 +27,7 @@ use std::collections::HashMap;
 use lang198x_syntax::{ExpansionBuilder, Origin, Provenance, Span, TextId, TextRange, TextSize};
 
 use super::traced::Traced;
+use super::words::{is_blank, is_label_char, skip_blanks, word_at};
 
 /// How many passes `ReplaceDefine` makes before giving up.
 const MAX_PASSES: usize = 31;
@@ -86,6 +87,24 @@ impl Defines {
     pub(crate) fn get(&self, name: &str) -> Option<&Value> {
         self.values.get(name)
     }
+
+    /// Removes every define, as `UNDEFINE *` does. `__COUNTER__` keeps its
+    /// count.
+    pub(crate) fn clear(&mut self) {
+        self.values.clear();
+    }
+}
+
+/// A substituted line.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Substituted {
+    /// The line after substitution.
+    pub(crate) text: Traced,
+    /// Problems found while substituting.
+    pub(crate) problems: Vec<Problem>,
+    /// Whether a line comment was dropped, which SjASMPlus's `eolComment`
+    /// records: `DEFINE` then trims trailing spaces from its value.
+    pub(crate) line_comment: bool,
 }
 
 /// A problem found while substituting, at the text it concerns.
@@ -125,18 +144,22 @@ pub(crate) struct Substituter<'a, E> {
 }
 
 impl<E: FnMut(&str) -> Option<(i64, usize)>> Substituter<'_, E> {
-    /// Substitutes `line`, as `ReplaceDefine` does, and returns the result
-    /// with any problems found.
-    pub(crate) fn substitute(&mut self, line: &Traced) -> (Traced, Vec<Problem>) {
+    /// Substitutes `line`, as `ReplaceDefine` does.
+    pub(crate) fn substitute(&mut self, line: &Traced) -> Substituted {
         let mut pass = Pass {
             glue: false,
             problems: Vec::new(),
+            line_comment: false,
         };
         let mut current = line.clone();
         for _ in 0..MAX_PASSES {
             let (out, changed) = self.pass(&mut current, &mut pass);
             if !changed {
-                return (out, pass.problems);
+                return Substituted {
+                    text: out,
+                    problems: pass.problems,
+                    line_comment: pass.line_comment,
+                };
             }
             current = self.register(out);
         }
@@ -149,7 +172,11 @@ impl<E: FnMut(&str) -> Option<(i64, usize)>> Substituter<'_, E> {
             at: current.anchor(0, current.len()),
             message: format!("substitution did not finish after {MAX_PASSES} passes"),
         });
-        (current, pass.problems)
+        Substituted {
+            text: current,
+            problems: pass.problems,
+            line_comment: pass.line_comment,
+        }
     }
 
     /// Adds `text` to the provenance as an expansion, and returns it as text
@@ -225,6 +252,7 @@ impl<E: FnMut(&str) -> Option<(i64, usize)>> Substituter<'_, E> {
                 continue;
             }
             if c1 == b';' || (c1 == b'/' && c2 == b'/') {
+                state.line_comment = true;
                 break;
             }
             if after_non_alnum && (c1 == b'"' || c1 == b'\'') {
@@ -239,7 +267,7 @@ impl<E: FnMut(&str) -> Option<(i64, usize)>> Substituter<'_, E> {
             define_directive |= after_non_alnum
                 && DEFINE_DIRECTIVES
                     .iter()
-                    .any(|word| keyword_at(input, i, word));
+                    .any(|word| word_at(input.bytes(), i, word));
             i = self.name(input, i, define_directive, &mut out, &mut replaced, state);
         }
         if out.len() + 1 >= LINE_MAX {
@@ -365,7 +393,7 @@ impl<E: FnMut(&str) -> Option<(i64, usize)>> Substituter<'_, E> {
             Some(Value::Text(value)) => return Found::Value(value.clone()),
             Some(Value::Array(items)) => items.clone(),
         };
-        *i = skip_blanks(input, *i);
+        *i = skip_blanks(input.bytes(), *i);
         if input.byte(*i) != b'[' {
             state.problems.push(Problem {
                 at: input.anchor(part, *i),
@@ -379,7 +407,7 @@ impl<E: FnMut(&str) -> Option<(i64, usize)>> Substituter<'_, E> {
         }
         let expression = *i + 1;
         let evaluated = (self.evaluate)(input.rest(expression))
-            .map(|(index, used)| (index, skip_blanks(input, expression + used)));
+            .map(|(index, used)| (index, skip_blanks(input.bytes(), expression + used)));
         if let Some((index, close)) = evaluated
             && input.byte(close) == b']'
         {
@@ -413,6 +441,8 @@ struct Pass {
     /// Whether a glueing `_` is marked and waiting.
     glue: bool,
     problems: Vec<Problem>,
+    /// Whether a pass dropped a line comment.
+    line_comment: bool,
 }
 
 /// What a run of name parts turned into.
@@ -524,43 +554,6 @@ fn glue(text: &Traced) -> Traced {
         i += 1;
     }
     out
-}
-
-/// Whether `word` starts at `i`, as `cmphstr` matches it: all lower case or
-/// all upper case, and followed by the end, a blank or a block comment.
-/// `cmphstr` also allows a line comment there, but that drops the rest of
-/// the line, so whether the word counts makes no difference.
-fn keyword_at(input: &Traced, i: usize, word: &str) -> bool {
-    let upper = input.byte(i).is_ascii_uppercase();
-    let matches = word.bytes().enumerate().all(|(k, c)| {
-        let want = if upper { c.to_ascii_uppercase() } else { c };
-        input.byte(i + k) == want
-    });
-    let next = i + word.len();
-    matches
-        && match input.byte(next) {
-            0 => true,
-            b'/' => input.byte(next + 1) == b'*',
-            byte => is_blank(byte),
-        }
-}
-
-/// The first byte from `i` on that is not a blank.
-fn skip_blanks(input: &Traced, mut i: usize) -> usize {
-    while is_blank(input.byte(i)) {
-        i += 1;
-    }
-    i
-}
-
-/// Whether `c` may be part of a label, as `islabchar` decides.
-fn is_label_char(c: u8) -> bool {
-    c.is_ascii_alphanumeric() || matches!(c, b'_' | b'.' | b'?' | b'!' | b'#' | b'@')
-}
-
-/// SjASMPlus's `White`: any control character or space, but not the end.
-fn is_blank(c: u8) -> bool {
-    c != 0 && c <= b' '
 }
 
 #[cfg(test)]
