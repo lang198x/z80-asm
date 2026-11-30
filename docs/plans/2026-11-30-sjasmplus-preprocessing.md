@@ -72,3 +72,63 @@ accepted sources parse with no diagnostics:
    instance. The name can be any word, even a register, such as `H`. The
    `{ }` initialiser may span lines and nest (`CStructure::CopyMembers`,
    tables.cpp:1182).
+
+## Design
+
+The runner reads, substitutes and runs as SjASMPlus does, in this order.
+
+1. **Reader.** It reads raw *segments*, not lines. A segment is a physical
+   line split at each `:` outside strings and block comments, as
+   `ReadBufLine` does, with the label's own colon left alone. Line
+   continuation, lone `\r` and nesting block comments behave as step 2
+   measured. `INCLUDE` re-enters the reader while it runs. A file is found in
+   the including file's directory first, then in the search paths, through a
+   loader the caller gives. Includes nest at most 20 deep.
+2. **Substitution.** Defines and macro arguments are substituted as text,
+   following `ReplaceDefineInternal`:
+   - every identifier is a candidate, including parts of a name split at `_`
+     and text straight after a digit;
+   - strings and comments are never touched;
+   - substitution stops after `define`-type keywords;
+   - `DEFARRAY` items, `__COUNTER__` and `__LINE__` are handled;
+   - the text is rescanned up to 31 times.
+
+   Each substituted segment is an expansion with `Expanded` provenance. Its
+   pieces trace back to the define's value or the call's argument.
+3. **Parsing.** Each segment is parsed with the SjASMPlus profile and handed
+   to the host as an `ActiveLine`. Lexical and syntax problems count only on
+   segments that run.
+4. **Control.**
+   - `IF`, `IFN`, `IFDEF`, `IFNDEF`, `IFUSED`, `IFNUSED`, `ELSEIF`, `ELSE`
+     and `ENDIF` follow `ReadFile` and `SkipFile`, scanning the raw segment.
+   - A macro's body is collected as raw segments up to the first `endm`, and
+     its arguments are scoped dynamically.
+   - `DUP`, `REPT` and `WHILE` are collected raw, then replayed, with
+     nesting re-collected on each iteration.
+   - `END` stops files, includes and repeats, but not the rest of the
+     current macro body.
+   - `LUA` blocks are skipped whole and reported as unsupported until step 6.
+5. **Host.** A SjASMPlus host evaluates conditions and counts, says whether
+   a label is used, and sets a `DUP` index label. Labels, layout and passes
+   stay with the host. The trait is a new one beside PasmoNext's `Host`,
+   which does not change.
+
+## Pull requests
+
+- **4a. Reader**: segments, colons, comments, continuation and runtime
+  includes.
+- **4b. Substitution**: defines, arrays, the counters, and macro arguments
+  as text.
+- **4c. Runner and conditionals**: the segment loop, the `IF` family,
+  `END`, and problems counted only on segments that run.
+- **4d. Macros**: definition, calls, argument forms (`<...>`, quotes,
+  named) and dynamic scope.
+- **4e. Repeats**: `DUP`, `REPT` and `WHILE`, with the index label and the
+  iteration guard.
+- **4f. Public**: `Profile::SJASMPLUS_1_24_0` and `with_zxnext` become
+  public. The fuzz targets run both profiles, and the corpus check this
+  plan describes becomes a standing test. A replay of Asm198x's verdict
+  sources proves every accepted source parses and runs.
+
+Each is verified by unit tests of measured cases, citing the probe or the
+source line, and by PasmoNext's unchanged corpus.
