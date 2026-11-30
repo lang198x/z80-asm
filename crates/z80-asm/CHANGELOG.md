@@ -12,8 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 The third part of SjASMPlus preprocessing: a runner that reads, substitutes
 and parses each segment, runs the conditionals, `DEFINE`, `UNDEFINE`,
 `INCLUDE` and `END`, and hands each line that assembles to a host. It
-refuses none of the 1,357 sources SjASMPlus 1.24.0 accepts in Asm198x's
-verdict corpus. It stays crate-private until macros and repeats run too,
+reads all 1,357 sources SjASMPlus 1.24.0 accepts in Asm198x's verdict
+corpus without refusing one; whether its output matches SjASMPlus's is
+for Asm198x's byte gate to show. It stays crate-private until macros and
+repeats run too,
 so nothing new is public. It needs `lang198x-syntax` 0.1.5, whose
 `Provenance::sites` fix the chained substitution passes rely on.
 PasmoNext's tokens, trees and diagnostics are unchanged.
