@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.3.7](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.6...lang198x-z80-asm-v0.3.7) - 2026-11-30
 
+The fifth part of SjASMPlus preprocessing: repeats, each rule measured on
+SjASMPlus 1.24.0. `DUP`, `REPT` and `WHILE` read their bodies raw and run
+them again with fresh substitution on each pass, with `DUP`'s index label
+and `WHILE`'s limit. The dot repeater, `.3 nop`, runs too. The runner now
+reads Asm198x's SjASMPlus verdict sources without refusing one or
+reporting anything as unsupported. Whether its output matches SjASMPlus's
+is for the listing check planned for step 4f, and Asm198x's byte gate, to
+show. It all stays crate-private, so nothing new is public. PasmoNext's
+tokens, trees and diagnostics are unchanged.
+
 ### Added
 
 - run SjASMPlus repeats
