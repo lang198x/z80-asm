@@ -27,8 +27,9 @@ use super::head::{self, Tok, Word};
 use super::substitute::{self, Arg, Piece};
 use super::{LoadedFile, Program};
 use crate::ast::{Expr, Line, SourceFile, Statement, View};
+use crate::parser::parse_split;
 use crate::profile::Role;
-use crate::{ParseError, Profile, kinds, lex, parse, parse_with_macros};
+use crate::{ParseError, Profile, kinds, parse_with_macros};
 
 /// Bounds on how much work expansion may do, so a program that never ends
 /// stops with a diagnostic instead.
@@ -349,28 +350,24 @@ impl Expander {
             .iter()
             .map(|file| locate::line_starts(file.text()))
             .collect();
-        let parse = parse(&text, profile)?;
-        let lines: Vec<Line> = SourceFile::cast(parse.tree().root())
+        let parse =
+            parse_split(&text, profile, std::iter::empty::<String>()).map_err(ParseError::Build)?;
+        let lines: Vec<Line> = SourceFile::cast(parse.tree.root())
             .map(|file| file.lines().collect())
             .unwrap_or_default();
         // The lexer's problems count everywhere, as PasmoNext tokenises every
         // line when it loads the file. Syntax problems count only on lines
         // that run.
-        let lexical = lex(&text, profile);
-        let is_lexical = |d: &Diagnostic| lexical.diagnostics().contains(d);
-        let mut diagnostics = Vec::new();
+        let diagnostics: Vec<(TextId, Diagnostic)> =
+            parse.lexical.into_iter().map(|d| (id, d)).collect();
         let mut line_problems = vec![Vec::new(); lines.len()];
-        for diagnostic in parse.diagnostics() {
-            if is_lexical(diagnostic) {
-                diagnostics.push((id, diagnostic.clone()));
-            } else {
-                let start = diagnostic.range().start();
-                let index = lines
-                    .partition_point(|line| line.syntax().text_range().end() <= start)
-                    .min(lines.len().saturating_sub(1));
-                if let Some(problems) = line_problems.get_mut(index) {
-                    problems.push(diagnostic.clone());
-                }
+        for diagnostic in parse.syntax {
+            let start = diagnostic.range().start();
+            let index = lines
+                .partition_point(|line| line.syntax().text_range().end() <= start)
+                .min(lines.len().saturating_sub(1));
+            if let Some(problems) = line_problems.get_mut(index) {
+                problems.push(diagnostic);
             }
         }
         Ok(Self {
@@ -749,15 +746,13 @@ impl Expander {
         }
         let source = expansion.text().to_owned();
         let id = TextId::Expansion(self.provenance.add(expansion).ok()?);
-        let parse = parse_with_macros(&source, self.profile, self.macros.keys().cloned()).ok()?;
-        let lexical = lex(&source, self.profile);
-        let lexical: HashSet<&Diagnostic> = lexical.diagnostics().iter().collect();
-        for diagnostic in parse.diagnostics() {
-            if !lexical.contains(diagnostic) {
-                self.push_diagnostic(id, diagnostic.clone());
-            }
+        // Only the parser's problems count here. The lexer's are reported
+        // once, against the program text, when it loads.
+        let parse = parse_split(&source, self.profile, self.macros.keys().cloned()).ok()?;
+        for diagnostic in parse.syntax {
+            self.push_diagnostic(id, diagnostic);
         }
-        let line = SourceFile::cast(parse.tree().root())?.lines().next()?;
+        let line = SourceFile::cast(parse.tree.root())?.lines().next()?;
         let tokens = head::tokens(&line);
         Some(Current {
             line,
