@@ -383,10 +383,15 @@ impl Lexer<'_> {
     /// as SjASMPlus's `$FF`. It runs over every letter and digit, and is
     /// reported if one is outside its base.
     fn alnum_number(&mut self, rest: &str) -> Option<usize> {
+        // Straight after the same character, as in `$$label`, it is part of
+        // an operator instead.
+        let before = &self.text[..self.pos];
         let &(prefix, radix) = self.rules.alnum_prefixes.iter().find(|(p, _)| {
-            rest.strip_prefix(*p)
-                .and_then(|digits| digits.chars().next())
-                .is_some_and(|c| c.is_ascii_alphanumeric())
+            !before.ends_with(p)
+                && rest
+                    .strip_prefix(*p)
+                    .and_then(|digits| digits.chars().next())
+                    .is_some_and(|c| c.is_ascii_alphanumeric())
         })?;
         let len = prefix.len() + self.number_run(&rest[prefix.len()..]);
         if digits_fit(&rest[prefix.len()..len], radix, &self.rules) {
@@ -513,6 +518,7 @@ pub(crate) fn number_value(text: &str, rules: &Lexical) -> Option<u64> {
         .iter()
         .copied()
         .chain(rules.alnum_prefixes.iter().copied())
+        .chain(rules.operand_binary_prefix.map(|p| (p, 2)))
         .chain(rules.hex_prefixes.iter().map(|&p| (p, 16)))
         .chain(rules.binary_prefixes.iter().map(|&p| (p, 2)))
         .find(|&(prefix, _)| starts(prefix));
@@ -648,6 +654,21 @@ fn valid_digit_led(text: &str, rules: &Lexical) -> bool {
             _ => None,
         })
         .unwrap_or_else(|| digits_fit(&digits, 10, rules))
+}
+
+/// The problem with `text` as a binary number written with the profile's
+/// operand prefix, such as `%101`, if it has one: a digit outside binary, a
+/// misplaced separator, or a value above the profile's limit.
+pub(crate) fn operand_binary_problem(text: &str, rules: &Lexical) -> Option<String> {
+    let prefix = rules.operand_binary_prefix?;
+    let body = text.strip_prefix(prefix)?;
+    if !digits_fit(body, 2, rules) {
+        return Some(format!("`{text}` is not a valid number"));
+    }
+    let max = rules.prefixed_max?;
+    number_value(text, rules)
+        .filter(|&value| value > max)
+        .map(|_| format!("`{text}` is out of range"))
 }
 
 /// Whether `body` is a number's digits in `radix`: at least one, with each

@@ -169,6 +169,15 @@ kinds! {
     L_BRACE,
     /// `}`
     R_BRACE,
+    /// `{address}` or `{b address}`, which reads a word or a byte from the
+    /// device's memory.
+    MEM_READ,
+    /// A reference to a temporary label, such as `1B` or `2_f`: the nearest
+    /// label `1` back, or `2` forward.
+    TEMP_LABEL_REF,
+    /// `$$`, `$$$` or `$$$$`, alone or before a label, which ask for a page or
+    /// a physical address rather than the address itself.
+    PAGE_EXPR,
 }
 
 /// Returns the name of a Z80 kind, such as `"IDENT"`, for tree dumps. Shared
@@ -190,9 +199,9 @@ mod tests {
         assert_eq!(name(PIPE_PIPE), Some("PIPE_PIPE"));
         assert_eq!(name(SOURCE_FILE), Some("SOURCE_FILE"));
         assert_eq!(name(GETBANK_EXPR), Some("GETBANK_EXPR"));
-        assert_eq!(name(R_BRACE), Some("R_BRACE"));
+        assert_eq!(name(PAGE_EXPR), Some("PAGE_EXPR"));
         assert_eq!(
-            usize::from(R_BRACE.get() - IDENT.get()) + 1,
+            usize::from(PAGE_EXPR.get() - IDENT.get()) + 1,
             NAMES.len(),
             "the last kind is numbered one below the table's length"
         );

@@ -368,3 +368,220 @@ proptest::proptest! {
         }
     }
 }
+
+#[test]
+fn operators_bind_as_measured() {
+    // Each was measured with `dd`: `2+3*4` is 14, `1<<1+1` is 4, `1<<2<?3`
+    // is 3, `1|1^1` is 1 and `not 1 + 1` is 1.
+    assert_eq!(
+        line(" dd 2+3*4"),
+        "(LINE (DIRECTIVE dd (OPERAND (BIN_EXPR (LITERAL 2) + (BIN_EXPR (LITERAL 3) * (LITERAL 4))))))"
+    );
+    assert_eq!(
+        line(" dd 1<<1+1"),
+        "(LINE (DIRECTIVE dd (OPERAND (BIN_EXPR (LITERAL 1) << (BIN_EXPR (LITERAL 1) + (LITERAL 1))))))"
+    );
+    assert_eq!(
+        line(" dd 1<<2<?3"),
+        "(LINE (DIRECTIVE dd (OPERAND (BIN_EXPR (BIN_EXPR (LITERAL 1) << (LITERAL 2)) <? (LITERAL 3)))))"
+    );
+    assert_eq!(
+        line(" dd 1|1^1"),
+        "(LINE (DIRECTIVE dd (OPERAND (BIN_EXPR (LITERAL 1) | (BIN_EXPR (LITERAL 1) ^ (LITERAL 1))))))"
+    );
+    assert_eq!(
+        line(" dd not 1 + 1"),
+        "(LINE (DIRECTIVE dd (OPERAND (BIN_EXPR (UNARY_EXPR not (LITERAL 1)) + (LITERAL 1)))))"
+    );
+}
+
+#[test]
+fn every_level_is_where_it_was_measured() {
+    // Each pair below gave the value of the left reading: the second
+    // operator binds tighter than the first.
+    for (text, tighter) in [
+        ("1||1&&0", "&&"),
+        ("0&&0|1", "|"),
+        ("1|1^1", "^"),
+        ("6^3&1", "&"),
+        ("3==3&1", "=="),
+        ("0<1==-1", "<"),
+        ("1<?5<4", "<?"),
+        ("1+2<?2", "+"),
+        ("1<<1+1", "+"),
+        ("2+3*4", "*"),
+        ("5 xor 3 and 1", "and"),
+        ("5 or 3 xor 1", "xor"),
+        ("1 shl 2 + 1", "+"),
+    ] {
+        let tree = line(&format!(" dd {text}"));
+        let inner = tree.rfind("(BIN_EXPR").expect("a binary expression");
+        assert!(
+            tree[inner..].contains(&format!(" {tighter} ")),
+            "{text}: {tree}"
+        );
+    }
+}
+
+#[test]
+fn a_prefix_may_follow_any_operator() {
+    // `2*-3` was -6 and `2*~0` was -2; PasmoNext refuses both.
+    assert_eq!(
+        line(" dd 2*-3"),
+        "(LINE (DIRECTIVE dd (OPERAND (BIN_EXPR (LITERAL 2) * (UNARY_EXPR - (LITERAL 3))))))"
+    );
+    assert!(problems(" dd 2*~0").is_empty());
+    assert_eq!(
+        line(" dd abs -5"),
+        "(LINE (DIRECTIVE dd (OPERAND (UNARY_EXPR abs (UNARY_EXPR - (LITERAL 5))))))"
+    );
+}
+
+#[test]
+fn word_operators_are_all_lower_or_all_upper_case() {
+    // `NOT 0` and `5 mod 3` were operators; `Not 0` looked for a label.
+    assert!(problems(" dd NOT 0").is_empty());
+    assert!(problems(" dd 5 MOD 3").is_empty());
+    assert_eq!(
+        line(" dd Not 0"),
+        "(LINE (DIRECTIVE dd (OPERAND (NAME_REF Not))) (ERROR 0))"
+    );
+}
+
+#[test]
+fn exist_asks_whether_a_name_is_defined() {
+    // `exist x` was 0 for an undefined `x`.
+    assert_eq!(
+        line(" dd exist x"),
+        "(LINE (DIRECTIVE dd (OPERAND (DEFINED_EXPR exist (NAME_REF x)))))"
+    );
+    assert_eq!(
+        problems(" dd exist"),
+        ["9..9 expected a name after `EXIST`"]
+    );
+}
+
+#[test]
+fn there_is_no_conditional_operator() {
+    // `dd 5?1:2` was refused at `?1`, and `:2` was a new statement.
+    assert_eq!(
+        line(" dd 5?1:2"),
+        "(LINE (DIRECTIVE dd (OPERAND (LITERAL 5))) (ERROR ? 1) : (ERROR 2))"
+    );
+}
+
+#[test]
+fn percent_is_binary_where_an_operand_belongs() {
+    // `db %101`, `db -%101` and `db ( %11 )` were binary; `dd 5%3` and
+    // `dd 5 %10` were modulo.
+    assert_eq!(
+        line(" db %101"),
+        "(LINE (DIRECTIVE db (OPERAND (LITERAL % 101))))"
+    );
+    assert_eq!(
+        line(" db -%101"),
+        "(LINE (DIRECTIVE db (OPERAND (UNARY_EXPR - (LITERAL % 101)))))"
+    );
+    assert_eq!(
+        line(" dd 5 %10"),
+        "(LINE (DIRECTIVE dd (OPERAND (BIN_EXPR (LITERAL 5) % (LITERAL 10)))))"
+    );
+    assert_eq!(
+        line(" dd %1'0"),
+        "(LINE (DIRECTIVE dd (OPERAND (LITERAL % 1'0))))"
+    );
+    assert!(problems(" dd %1'0").is_empty());
+    // `%G` and `%2` were refused (*Digit not in base*).
+    assert_eq!(problems(" db %2"), ["4..6 `%2` is not a valid number"]);
+    assert_eq!(problems(" db %G"), ["4..6 `%G` is not a valid number"]);
+    assert_eq!(
+        crate::lexer::number_value("%101", &SJ.lexical),
+        Some(5),
+        "lowering reads the joined text"
+    );
+}
+
+#[test]
+fn braces_read_device_memory() {
+    // `{x}` and `{b x}` read a word and a byte with a `DEVICE`.
+    assert_eq!(
+        line(" db {x}"),
+        "(LINE (DIRECTIVE db (OPERAND (MEM_READ { (NAME_REF x) }))))"
+    );
+    assert_eq!(
+        line(" db {b x}"),
+        "(LINE (DIRECTIVE db (OPERAND (MEM_READ { b (NAME_REF x) }))))"
+    );
+    assert_eq!(problems(" db {x"), ["6..6 expected `}`"]);
+}
+
+#[test]
+fn jumps_take_temporary_labels() {
+    // `jr 1B`, `jr 1F`, `jr nz,1B`, `jp 1B`, `call 1B` and `djnz 1B` each
+    // reached the temporary label.
+    for text in [" jr 1B", " jr 1F", " jp 1B", " call 1F", " djnz 1B"] {
+        assert!(line(text).contains("(TEMP_LABEL_REF 1"), "{text}");
+        // The lexer's complaint about `1F` as a number does not count.
+        assert!(problems(text).is_empty(), "{text}");
+    }
+    assert_eq!(
+        line(" jr nz,1B"),
+        "(LINE (INSTRUCTION jr (OPERAND (NAME_REF nz)) , (OPERAND (TEMP_LABEL_REF 1B))))"
+    );
+    // `jr 1B+1` was refused at `+1`: the jump reads the label first.
+    assert_eq!(
+        line(" jr 1B+1"),
+        "(LINE (INSTRUCTION jr (OPERAND (TEMP_LABEL_REF 1B))) (ERROR + 1))"
+    );
+    // Elsewhere `1B` is binary: `ld hl,1B` loaded 1.
+    assert_eq!(
+        line(" ld hl,1B"),
+        "(LINE (INSTRUCTION ld (OPERAND (NAME_REF hl)) , (OPERAND (LITERAL 1B))))"
+    );
+}
+
+#[test]
+fn an_underscore_makes_a_temporary_label_anywhere() {
+    // `dw 1_B+1` was the label's address plus 1.
+    assert_eq!(
+        line(" dw 1_B+1"),
+        "(LINE (DIRECTIVE dw (OPERAND (BIN_EXPR (TEMP_LABEL_REF 1_B) + (LITERAL 1)))))"
+    );
+    assert!(problems(" dw 1_B+1").is_empty());
+}
+
+#[test]
+fn dollars_ask_for_pages() {
+    // `$$lbl` and `$$` assembled with a `DEVICE`.
+    assert_eq!(
+        line(" db $$lbl"),
+        "(LINE (DIRECTIVE db (OPERAND (PAGE_EXPR $ $ (NAME_REF lbl)))))"
+    );
+    assert!(problems(" db $$lbl").is_empty());
+    assert_eq!(
+        line(" db $$"),
+        "(LINE (DIRECTIVE db (OPERAND (PAGE_EXPR $ $))))"
+    );
+    assert_eq!(line(" db $"), "(LINE (DIRECTIVE db (OPERAND (LITERAL $))))");
+}
+
+#[test]
+fn a_question_mark_before_a_name_reads_the_name() {
+    // `db ?not` read the label `not`, with a deprecation warning.
+    assert_eq!(
+        line(" db ?not"),
+        "(LINE (DIRECTIVE db (OPERAND (NAME_REF ? not))))"
+    );
+}
+
+#[test]
+fn brackets_are_memory_operands_never_groups() {
+    // `ld a,[1+2]*3` read `[1+2]` as memory and refused `*3`; `db [1+2]*3`
+    // was refused; `ld a,(1+2)*3` was 9.
+    assert_eq!(
+        line(" ld a,[1+2]*3"),
+        "(LINE (INSTRUCTION ld (OPERAND (NAME_REF a)) , (OPERAND (INDIRECT [ (BIN_EXPR (LITERAL 1) + (LITERAL 2)) ]))) (ERROR * 3))"
+    );
+    assert!(!problems(" db [1+2]*3").is_empty());
+    assert!(problems(" ld a,(1+2)*3").is_empty());
+}
