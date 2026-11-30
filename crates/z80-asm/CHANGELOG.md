@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.7](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.6...lang198x-z80-asm-v0.3.7) - 2026-11-30
+
+### Added
+
+- run SjASMPlus repeats
+
 ## [0.3.6](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.5...lang198x-z80-asm-v0.3.6) - 2026-11-30
 
 The fourth part of SjASMPlus preprocessing: macros and `DEFARRAY`, each
