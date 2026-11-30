@@ -240,6 +240,22 @@ fn a_greater_than_after_the_indentation_marks_a_label() {
 }
 
 #[test]
+fn a_label_may_follow_line_continuations() {
+    // `\` on a line of its own, then `lbl: nop : dw lbl`, assembled
+    // `00 00 00`: the lines join before the label is read. So did lines
+    // joined after `>` or `!`.
+    for text in ["\\\nlbl: nop", ">\\\nlbl: nop", "!\\\nlbl: nop"] {
+        assert!(line(text).contains("(LABEL "), "{text:?}: {}", line(text));
+        assert!(problems(text).is_empty(), "{text:?}");
+    }
+    // With a space before the continuation, `lbl` was refused as an
+    // instruction, and with `>` after it, as a label name.
+    for text in [" \\\nlbl: nop", "\\\n>lbl: nop"] {
+        assert!(!line(text).contains("(LABEL "), "{text:?}: {}", line(text));
+    }
+}
+
+#[test]
 fn numbers_in_column_0_are_temporary_labels() {
     // `1 nop`, `1: nop` and `123 nop` defined temporary labels.
     assert_eq!(line("1 nop"), "(LINE (LABEL 1) (INSTRUCTION nop))");

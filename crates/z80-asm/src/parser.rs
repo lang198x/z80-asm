@@ -277,16 +277,27 @@ impl Parser<'_> {
     /// the label's only straight after it; one after a space separates
     /// statements.
     fn column_0_label(&mut self) -> Option<String> {
-        let marked = match self.current() {
-            Some(kinds::GT) => true,
-            Some(SyntaxKind::WHITESPACE) => self.kinds.get(self.pos + 1) == Some(&kinds::GT),
-            _ => false,
-        };
-        let start = self.pos
-            + usize::from(self.current() == Some(SyntaxKind::WHITESPACE) && marked)
-            + usize::from(marked);
+        // SjASMPlus joins continued lines before it looks for a label, so
+        // continuations may come anywhere before the name. Only spaces and
+        // tabs may come before a `>`.
+        let lead = self.after_continuations(self.pos);
+        let gt = (lead == self.pos)
+            .then(|| match self.current() {
+                Some(kinds::GT) => Some(self.pos),
+                Some(SyntaxKind::WHITESPACE) => {
+                    (self.kinds.get(self.pos + 1) == Some(&kinds::GT)).then_some(self.pos + 1)
+                }
+                _ => None,
+            })
+            .flatten();
+        let start = gt.map_or(lead, |gt| self.after_continuations(gt + 1));
         let bang = self.kinds.get(start) == Some(&kinds::BANG);
-        let named = match self.kinds.get(start + usize::from(bang)) {
+        let name = if bang {
+            self.after_continuations(start + 1)
+        } else {
+            start
+        };
+        let named = match self.kinds.get(name) {
             Some(&kinds::IDENT) => true,
             Some(&kinds::NUMBER) => self.profile.grammar.temporary_labels && !bang,
             _ => false,
@@ -296,11 +307,13 @@ impl Parser<'_> {
         }
         self.trivia();
         self.builder.start_node(kinds::LABEL);
-        if marked {
+        if gt.is_some() {
             self.bump();
+            self.trivia();
         }
         if bang {
             self.bump();
+            self.trivia();
         }
         let word = self.text_at(self.pos).to_owned();
         if self.current() == Some(kinds::NUMBER) && !word.chars().all(|c| c.is_ascii_digit()) {
@@ -1160,6 +1173,16 @@ impl Parser<'_> {
     fn bump_next(&mut self) {
         self.trivia();
         self.bump();
+    }
+
+    /// The first token from `index` on that is not a line continuation.
+    fn after_continuations(&self, mut index: usize) -> usize {
+        while self.kinds.get(index) == Some(&SyntaxKind::WHITESPACE)
+            && self.text_at(index).starts_with('\\')
+        {
+            index += 1;
+        }
+        index
     }
 
     fn trivia(&mut self) {
