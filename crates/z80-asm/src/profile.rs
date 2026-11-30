@@ -194,6 +194,159 @@ const SJASMPLUS_OPERATORS: &[(&str, SyntaxKind)] = &[
     (">", kinds::GT),
 ];
 
+/// SjASMPlus 1.24.0's instructions in its default Z80 mode, from the opcode
+/// table `Z80::Init` in its `z80.cpp` fills. `exa`, `exd`, `inf` and `sli`
+/// are its own spellings, and `mulub` and `muluw` are the R800's.
+const SJASMPLUS_MNEMONICS: &[&str] = &[
+    "adc", "add", "and", "bit", "call", "ccf", "cp", "cpd", "cpdr", "cpi", "cpir", "cpl", "daa",
+    "dec", "di", "djnz", "ei", "ex", "exa", "exd", "exx", "halt", "im", "in", "inc", "ind", "indr",
+    "inf", "ini", "inir", "jp", "jr", "ld", "ldd", "lddr", "ldi", "ldir", "mulub", "muluw", "neg",
+    "nop", "or", "otdr", "otir", "out", "outd", "outi", "pop", "push", "res", "ret", "reti",
+    "retn", "rl", "rla", "rlc", "rlca", "rld", "rr", "rra", "rrc", "rrca", "rrd", "rst", "sbc",
+    "scf", "set", "sla", "sli", "sll", "sra", "srl", "sub", "xor",
+];
+
+/// The instructions SjASMPlus 1.24.0 adds for the Z80N with `--zxnext`, from
+/// `InitNextExtensions`, including CSpect's `exit`, `break`, `setbrk` and
+/// `clrbrk`. Its `ldirscale` is commented out there, so it is not one.
+const SJASMPLUS_Z80N_MNEMONICS: &[&str] = &[
+    "brlc", "bsla", "bsra", "bsrf", "bsrl", "lddrx", "lddx", "ldirx", "ldix", "ldpirx", "ldws",
+    "mirror", "mul", "nextreg", "outinb", "pixelad", "pixeldn", "setae", "swapnib", "test", "exit",
+    "break", "setbrk", "clrbrk",
+];
+
+/// SjASMPlus 1.24.0's register names, from `GetRegister`: each half of `ix`
+/// and `iy` has three spellings, so `ixh`, `xh` and `hx` are one register.
+const SJASMPLUS_REGISTERS: &[&str] = &[
+    "a", "b", "c", "d", "e", "h", "l", "i", "r", "af", "af'", "bc", "de", "hl", "sp", "ix", "iy",
+    "ixh", "ixl", "iyh", "iyl", "xh", "xl", "yh", "yl", "hx", "lx", "hy", "ly",
+];
+
+/// SjASMPlus 1.24.0's directives: every name `InsertDirectives` registers,
+/// plus `EQU` and `DEFL`, which it reads after a label. Each may also be
+/// written with a leading dot. Directives with a syntax of their own, such as
+/// `DISPLAY`'s `/D` or `MMU 0 3, 5`, keep their operands as tokens; what each
+/// means is settled when preprocessing or lowering implements it.
+const SJASMPLUS_DIRECTIVES: &[Directive] = &[
+    directive("ABYTE", Operands::Expressions),
+    directive("ABYTEC", Operands::Expressions),
+    directive("ABYTEZ", Operands::Expressions),
+    directive("ALIGN", Operands::Expressions),
+    directive("ASSERT", Operands::Expressions),
+    directive("BINARY", Operands::Tokens),
+    directive("BLOCK", Operands::Expressions),
+    directive("BPLIST", Operands::Tokens),
+    directive("BYTE", Operands::Expressions),
+    directive("CSPECTMAP", Operands::Tokens),
+    directive("D24", Operands::Expressions),
+    directive("DB", Operands::Expressions),
+    directive("DC", Operands::Expressions),
+    directive("DD", Operands::Expressions),
+    directive("DEFARRAY", Operands::Tokens),
+    directive("DEFB", Operands::Expressions),
+    directive("DEFD", Operands::Expressions),
+    directive("DEFDEVICE", Operands::Tokens),
+    directive("DEFG", Operands::Expressions),
+    directive("DEFH", Operands::Expressions),
+    directive("DEFINE", Operands::Tokens),
+    directive("DEFM", Operands::Expressions),
+    directive("DEFP", Operands::Expressions),
+    directive("DEFS", Operands::Expressions),
+    directive("DEFW", Operands::Expressions),
+    directive("DEPHASE", Operands::Expressions),
+    directive("DEVICE", Operands::Expressions),
+    directive("DG", Operands::Expressions),
+    directive("DH", Operands::Expressions),
+    directive("DISP", Operands::Expressions),
+    directive("DISPLAY", Operands::Tokens),
+    directive("DM", Operands::Expressions),
+    directive("DP", Operands::Expressions),
+    directive("DS", Operands::Expressions),
+    directive("DUP", Operands::Expressions),
+    directive("DW", Operands::Expressions),
+    directive("DWORD", Operands::Expressions),
+    directive("DZ", Operands::Expressions),
+    directive("EDUP", Operands::Expressions),
+    directive("ELSE", Operands::Expressions),
+    directive("ELSEIF", Operands::Expressions),
+    directive("EMPTYTAP", Operands::Tokens),
+    directive("EMPTYTRD", Operands::Tokens),
+    directive("ENCODING", Operands::Expressions),
+    directive("END", Operands::Expressions),
+    directive("ENDIF", Operands::Expressions),
+    directive("ENDLUA", Operands::Expressions),
+    directive("ENDM", Operands::Expressions),
+    directive("ENDMOD", Operands::Expressions),
+    directive("ENDMODULE", Operands::Expressions),
+    directive("ENDR", Operands::Expressions),
+    directive("ENDS", Operands::Expressions),
+    directive("ENDT", Operands::Expressions),
+    directive("ENDW", Operands::Expressions),
+    directive("ENT", Operands::Expressions),
+    directive("EXPORT", Operands::Expressions),
+    directive("FPOS", Operands::Expressions),
+    directive("HEX", Operands::Expressions),
+    directive("HEXEND", Operands::Expressions),
+    directive("HEXOUT", Operands::Tokens),
+    directive("IF", Operands::Expressions),
+    directive("IFDEF", Operands::Expressions),
+    directive("IFN", Operands::Expressions),
+    directive("IFNDEF", Operands::Expressions),
+    directive("IFNUSED", Operands::Expressions),
+    directive("IFUSED", Operands::Expressions),
+    directive("INCBIN", Operands::Tokens),
+    directive("INCHOB", Operands::Tokens),
+    directive("INCLUDE", Operands::Include),
+    directive("INCLUDELUA", Operands::Include),
+    directive("INCTRD", Operands::Tokens),
+    directive("INSERT", Operands::Tokens),
+    directive("LABELSLIST", Operands::Tokens),
+    directive("LUA", Operands::Tokens),
+    directive("MACRO", Operands::MacroHeader),
+    directive("MMU", Operands::Tokens),
+    directive("MODULE", Operands::Expressions),
+    directive("OPT", Operands::Tokens),
+    directive("ORG", Operands::Expressions),
+    directive("OUTEND", Operands::Expressions),
+    directive("OUTPUT", Operands::Tokens),
+    directive("PAGE", Operands::Expressions),
+    directive("PHASE", Operands::Expressions),
+    directive("RELOCATE_END", Operands::Expressions),
+    directive("RELOCATE_START", Operands::Expressions),
+    directive("RELOCATE_TABLE", Operands::Expressions),
+    directive("REPT", Operands::Expressions),
+    directive("SAVE3DOS", Operands::Tokens),
+    directive("SAVEAMSDOS", Operands::Tokens),
+    directive("SAVEBIN", Operands::Tokens),
+    directive("SAVECDT", Operands::Tokens),
+    directive("SAVECPCSNA", Operands::Tokens),
+    directive("SAVECPR", Operands::Tokens),
+    directive("SAVEDEV", Operands::Tokens),
+    directive("SAVEHEX", Operands::Tokens),
+    directive("SAVEHOB", Operands::Tokens),
+    directive("SAVENEX", Operands::Tokens),
+    directive("SAVESNA", Operands::Tokens),
+    directive("SAVETAP", Operands::Tokens),
+    directive("SAVETRD", Operands::Tokens),
+    directive("SETBP", Operands::Expressions),
+    directive("SETBREAKPOINT", Operands::Expressions),
+    directive("SHELLEXEC", Operands::Tokens),
+    directive("SIZE", Operands::Expressions),
+    directive("SLDOPT", Operands::Tokens),
+    directive("SLOT", Operands::Expressions),
+    directive("STRUCT", Operands::Expressions),
+    directive("TAPEND", Operands::Expressions),
+    directive("TAPOUT", Operands::Tokens),
+    directive("TEXTAREA", Operands::Expressions),
+    directive("UNDEFINE", Operands::Expressions),
+    directive("UNPHASE", Operands::Expressions),
+    directive("WHILE", Operands::Expressions),
+    directive("WINEXEC", Operands::Tokens),
+    directive("WORD", Operands::Expressions),
+    directive("EQU", Operands::Expressions),
+    directive("DEFL", Operands::Expressions),
+];
+
 /// How a dialect arranges tokens into lines, statements and expressions.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) struct Grammar {
@@ -237,6 +390,27 @@ pub(crate) struct Grammar {
     /// Whether names match whatever their case, as with PasmoNext's
     /// `--nocase`. A name then means its upper-case spelling.
     pub(crate) names_ignore_case: bool,
+    /// Which spellings of a keyword count: mnemonics, directives, registers,
+    /// conditions and word operators.
+    pub(crate) keyword_case: KeywordCase,
+    /// Whether every directive may also be written with a leading dot, as
+    /// `.db` for `db`.
+    pub(crate) dotted_directives: bool,
+    /// Mnemonics that are instructions only when the target is the Spectrum
+    /// Next's Z80N, and otherwise names a macro may take.
+    pub(crate) z80n_mnemonics: &'static [&'static str],
+    /// Whether the target is the Z80N, so `z80n_mnemonics` are instructions.
+    pub(crate) z80n: bool,
+}
+
+/// Which spellings of a keyword count.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) enum KeywordCase {
+    /// Any mix of upper and lower case.
+    Any,
+    /// All lower case or all upper case. A mixed spelling, such as `Ld`, is
+    /// an ordinary name.
+    LowerOrUpper,
 }
 
 /// A directive and the shape of its operands.
@@ -553,17 +727,41 @@ const PASMONEXT_DIRECTIVES: &[Directive] = &[
 ];
 
 impl Grammar {
-    /// The directive named `word`, ignoring case.
+    /// Whether `word` is a spelling of `keyword` that counts: the same
+    /// letters in any case, or, if the dialect says so, all in lower or all
+    /// in upper case.
+    pub(crate) fn spells(&self, keyword: &str, word: &str) -> bool {
+        keyword.eq_ignore_ascii_case(word)
+            && match self.keyword_case {
+                KeywordCase::Any => true,
+                KeywordCase::LowerOrUpper => {
+                    !word.chars().any(|c| c.is_ascii_lowercase())
+                        || !word.chars().any(|c| c.is_ascii_uppercase())
+                }
+            }
+    }
+
+    /// The directive named `word`, in a spelling that counts. Where the
+    /// dialect allows it, a leading dot is not part of the name.
     pub(crate) fn directive(&self, word: &str) -> Option<Directive> {
+        let name = match word.strip_prefix('.') {
+            Some(rest) if self.dotted_directives && !rest.is_empty() => rest,
+            _ => word,
+        };
         self.directives
             .iter()
-            .find(|d| d.name.eq_ignore_ascii_case(word))
+            .find(|d| self.spells(d.name, name))
             .copied()
     }
 
-    /// Whether `word` is an instruction mnemonic, ignoring case.
+    /// Whether `word` is an instruction mnemonic, in a spelling that counts,
+    /// for the target.
     pub(crate) fn is_mnemonic(&self, word: &str) -> bool {
-        self.mnemonics.iter().any(|m| m.eq_ignore_ascii_case(word))
+        let z80n: &[&str] = if self.z80n { self.z80n_mnemonics } else { &[] };
+        self.mnemonics
+            .iter()
+            .chain(z80n)
+            .any(|m| self.spells(m, word))
     }
 
     /// Whether `word` starts a statement: a mnemonic or a directive.
@@ -586,11 +784,11 @@ impl Grammar {
     /// Whether `word` is reserved without starting a statement: a register,
     /// a condition, a word operator or another word the dialect keeps.
     pub(crate) fn is_reserved(&self, word: &str) -> bool {
-        let listed = |list: &[&str]| list.iter().any(|w| w.eq_ignore_ascii_case(word));
+        let listed = |list: &[&str]| list.iter().any(|w| self.spells(w, word));
         let operators = self.levels.iter().any(|level| {
             let (Level::Binary(ops) | Level::Unary(ops)) = level;
             ops.iter()
-                .any(|op| matches!(op, Operator::Word(w) if w.eq_ignore_ascii_case(word)))
+                .any(|op| matches!(op, Operator::Word(w) if self.spells(w, word)))
         });
         listed(self.registers)
             || listed(self.conditions)
@@ -599,7 +797,7 @@ impl Grammar {
             || [self.defined, self.nul, self.getbank]
                 .into_iter()
                 .flatten()
-                .any(|w| w.eq_ignore_ascii_case(word))
+                .any(|w| self.spells(w, word))
     }
 
     /// The role of the directive named `word`, or [`Role::None`].
@@ -692,6 +890,11 @@ impl Profile {
             // `ab$c` as `ac`; that bug is not copied.
             name_ignores: Some('$'),
             names_ignore_case: false,
+            keyword_case: KeywordCase::Any,
+            dotted_directives: false,
+            // PasmoNext reserves the Z80N mnemonics whatever the target.
+            z80n_mnemonics: &[],
+            z80n: false,
         },
         warns_8080: false,
     };
@@ -699,9 +902,12 @@ impl Profile {
     /// SjASMPlus 1.24.0, z00m128's Z80 and Z80N assembler. Asm198x's
     /// `sjasmplus` verdicts were recorded with it.
     ///
-    /// Only its lexical rules are here so far. Its grammar is filled in by
-    /// step 3 of `docs/plans/2026-10-26-sjasmplus-profile.md`, and the profile
-    /// becomes public once step 4's expander runs it. The rules were measured
+    /// Its lexical rules and vocabulary are here; its line structure and
+    /// expressions follow in step 3 of
+    /// `docs/plans/2026-10-26-sjasmplus-profile.md`, and the profile becomes
+    /// public once step 4's expander runs it. The target is a plain Z80, as
+    /// Asm198x's `sjasmplus` dialect is; [`Profile::with_zxnext`] makes it
+    /// the Z80N. The rules were measured
     /// by assembling short sources with SjASMPlus 1.24.0; the measurements
     /// are in `docs/plans/2026-11-30-sjasmplus-lexer.md`:
     ///
@@ -769,24 +975,42 @@ impl Profile {
             digit_led_max: Some(0xFFFF_FFFF),
         },
         grammar: Grammar {
-            mnemonics: &[],
-            directives: &[],
+            mnemonics: SJASMPLUS_MNEMONICS,
+            directives: SJASMPLUS_DIRECTIVES,
             levels: &[],
             conditional: false,
             defined: None,
             nul: None,
-            index_registers: &[],
-            bracket_indirection: false,
-            paren_indirection: false,
-            registers: &[],
-            conditions: &[],
+            index_registers: &["ix", "iy"],
+            bracket_indirection: true,
+            paren_indirection: true,
+            registers: SJASMPLUS_REGISTERS,
+            // `s` is `m` and `ns` is `p`, as `getz80cond_Z80` reads them.
+            conditions: &["nz", "z", "nc", "c", "po", "pe", "p", "m", "s", "ns"],
             current_address_words: &[],
             getbank: None,
             name_ignores: None,
             names_ignore_case: false,
+            keyword_case: KeywordCase::LowerOrUpper,
+            dotted_directives: true,
+            z80n_mnemonics: SJASMPLUS_Z80N_MNEMONICS,
+            z80n: false,
         },
         warns_8080: false,
     };
+
+    /// The same profile targeting the Spectrum Next's Z80N, as SjASMPlus's
+    /// `--zxnext` does: the Z80N's instructions become instructions rather
+    /// than names a macro may take. PasmoNext reserves them whatever the
+    /// target, so this changes nothing there.
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "crate-private until step 4 makes it public")
+    )]
+    pub(crate) const fn with_zxnext(mut self) -> Self {
+        self.grammar.z80n = true;
+        self
+    }
 
     /// Returns the profile's identifier, such as `pasmonext-0.1.3`.
     #[must_use]

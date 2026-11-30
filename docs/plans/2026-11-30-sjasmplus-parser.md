@@ -168,14 +168,16 @@ PasmoNext's tokens, trees and diagnostics identical over the 4,056-file corpus
 used in step 2.
 
 - **3a. The reader's lexical rules.** Line continuation, `\r` line endings,
-  quotes after letters.
-- **3b. Line structure.** Statements split at `:`, column-0 labels and `>`,
+  quotes after letters. **Done 2026-11-30** (#67).
+- **3b. Vocabulary.** Mnemonics by target, registers, conditions, keyword
+  case, dotted directives, and the directives as choice B decides. It comes
+  before line structure so that line-structure tests can tell instructions
+  from macro calls.
+- **3c. Line structure.** Statements split at `:`, column-0 labels and `>`,
   temporary, local, global, `!` and offset labels, `equ`/`=`/`defl`, `@` and
-  macros before instructions, keyword case.
-- **3c. Expressions.** SjASMPlus's levels and prefix words, `exist`, `%` as
+  macros before instructions.
+- **3d. Expressions.** SjASMPlus's levels and prefix words, `exist`, `%` as
   binary, `{ }`, temporary label references, `[ ]` operands.
-- **3d. Vocabulary.** Mnemonics by target, registers, conditions, and the
-  directives as choice B decides.
 
 Each is verified by one unit test per measured case, a property test that any
 text parses into a tree of itself under the new profile, and the PasmoNext
