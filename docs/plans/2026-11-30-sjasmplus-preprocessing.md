@@ -281,7 +281,7 @@ not, as Lua is not supported yet.
   inside a segment is reported, as above. **Done 2026-11-30** (#82).
 - **4d. Macros**: definition, calls, argument forms (`<...>`, quotes,
   named) and dynamic scope, with `DEFARRAY`, whose items are read as
-  arguments. **Done 2026-11-30.**
+  arguments. **Done 2026-11-30** (#84).
 - **4e. Repeats**: `DUP`, `REPT` and `WHILE`, with the index label and the
   iteration guard.
 - **4f. Public**: `Profile::SJASMPLUS_1_24_0` and `with_zxnext` become
