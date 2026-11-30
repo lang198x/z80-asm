@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.7](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.2.6...lang198x-z80-asm-v0.2.7) - 2026-11-30
+
+### Fixed
+
+- lex each expanded line once, and split load-time diagnostics in linear time
+
 ## [0.2.6](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.2.5...lang198x-z80-asm-v0.2.6) - 2026-11-05
 
 Two fixes found by fuzzing and by Asm198x's pattern-library measurements.
