@@ -154,7 +154,7 @@ segment, since the reader would have split there.
 ## Pull requests
 
 - **4a. Reader**: segments, colons, comments, continuation and runtime
-  includes. **Done 2026-11-30.**
+  includes. **Done 2026-11-30** (#78).
 - **4b. Substitution**: defines, arrays, the counters, and macro arguments
   as text.
 - **4c. Runner and conditionals**: the segment loop, the `IF` family,
