@@ -4,10 +4,17 @@ use proptest::prelude::*;
 
 use super::*;
 
+mod sjasmplus;
+
 /// The tokens of `text` as `KIND text`, skipping whitespace, so tests read
 /// like the source.
 fn tokens(text: &str) -> Vec<String> {
-    let lexed = lex(text, Profile::PASMONEXT_0_1_3);
+    tokens_in(Profile::PASMONEXT_0_1_3, text)
+}
+
+/// [`tokens`], under `profile`.
+fn tokens_in(profile: Profile, text: &str) -> Vec<String> {
+    let lexed = lex(text, profile);
     let mut pos = 0;
     let mut out = Vec::new();
     for token in lexed.tokens() {
@@ -25,7 +32,12 @@ fn tokens(text: &str) -> Vec<String> {
 
 /// The diagnostics of `text` as `start..end message`.
 fn problems(text: &str) -> Vec<String> {
-    lex(text, Profile::PASMONEXT_0_1_3)
+    problems_in(Profile::PASMONEXT_0_1_3, text)
+}
+
+/// [`problems`], under `profile`.
+fn problems_in(profile: Profile, text: &str) -> Vec<String> {
+    lex(text, profile)
         .diagnostics()
         .iter()
         .map(|d| format!("{} {}", d.range(), d.message()))
