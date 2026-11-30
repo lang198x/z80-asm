@@ -158,6 +158,29 @@ where
     I: IntoIterator<Item = S>,
     S: Into<String>,
 {
+    let mut known = Known {
+        macros: macros.into_iter().map(Into::into).collect(),
+        structs: HashSet::new(),
+    };
+    parse_known(text, profile, &mut known)
+}
+
+/// The macro and structure names a text may use without defining them. A
+/// SjASMPlus run parses one segment at a time, so it carries these from
+/// segment to segment.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct Known {
+    pub(crate) macros: HashSet<String>,
+    pub(crate) structs: HashSet<String>,
+}
+
+/// Parses `text` knowing the names in `known`, and adds to `known` the
+/// macros and structures `text` defines.
+pub(crate) fn parse_known(
+    text: &str,
+    profile: Profile,
+    known: &mut Known,
+) -> Result<SplitParse, BuildError> {
     let lexed = lex(text, profile);
     let mut starts = Vec::with_capacity(lexed.tokens().len() + 1);
     let mut offset = 0;
@@ -176,18 +199,22 @@ where
         diagnostics: Vec::new(),
         raw: Vec::new(),
         profile,
-        macros: macros.into_iter().map(Into::into).collect(),
+        macros: std::mem::take(&mut known.macros),
         after_include: false,
         jump: false,
-        structs: HashSet::new(),
+        structs: std::mem::take(&mut known.structs),
     };
     parser.source_file();
     let Parser {
         builder,
         diagnostics: mut syntax,
         raw,
+        macros,
+        structs,
         ..
     } = parser;
+    known.macros = macros;
+    known.structs = structs;
     let tree = builder.finish()?;
     // Raw text is read as characters, not tokens, so the lexer's complaints
     // about it do not count.

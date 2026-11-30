@@ -175,9 +175,9 @@ checksum = "331e786259043ed1af59cc66ea1efd941879b8781fb8f0f90234dd8918224b6b"
 
 [[package]]
 name = "lang198x-syntax"
-version = "0.1.4"
+version = "0.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5780994ca02456eaf367db1ad2b150715f2cfbf8f33bd43c627daf0ebe8f3be4"
+checksum = "f6dfc509f8f68d839e7bd6f095b2d02751926b922c409729033d0c7f4820af33"
 
 [[package]]
 name = "lang198x-z80-asm"

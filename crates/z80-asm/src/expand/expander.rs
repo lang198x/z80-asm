@@ -153,6 +153,22 @@ impl Drop for Running {
 }
 
 impl ActiveLine {
+    /// A line outside any macro, repeat or structure, at `offset` in `text`.
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "crate-private until step 4 makes it public")
+    )]
+    pub(crate) fn plain(line: Line, text: TextId, offset: TextSize, label_only: bool) -> Self {
+        Self {
+            line,
+            text,
+            offset,
+            label_only,
+            running: None,
+            in_struct: false,
+        }
+    }
+
     /// Returns the line.
     #[must_use]
     pub fn line(&self) -> &Line {

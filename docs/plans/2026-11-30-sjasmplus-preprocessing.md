@@ -194,6 +194,45 @@ A name made of many parts is tried run by run, as SjASMPlus does. Runs
 longer than any defined name are not looked up, which keeps a define that
 doubles itself to the 31-pass limit to about a second in a debug build.
 
+## What 4c measured
+
+The runner follows `dirIfInternal`, `ReadFile`, `SkipFile`, `dirDEFINE`,
+`dirUNDEFINE`, `dirINCLUDE` and `dirEND`. Measured on SjASMPlus 1.24.0:
+
+| Source | SjASMPlus 1.24.0 |
+|---|---|
+| `IF`/`ELSE`, `IFN`, an `ELSEIF` chain | the first true branch runs |
+| `ELSEIF )(` after a true branch | not read; when it is read, refused, and no later branch runs |
+| `lbl: ENDIF` in a branch that runs | refused as an ENDIF with no IF: the word must start the line |
+| `lbl: ENDIF` in a skipped branch | ends the block: a label is skipped first |
+| `ENDIF`, `.endif` or `IF` in column 0 of a skipped branch | not seen: the word reads as that label |
+| `EndIf` | no word, in either kind of branch |
+| `ENDIF;c` | seen: a comment may follow straight away |
+| `IF 1 : db 1 : ELSE : db 2 : ENDIF` | `01` |
+| two `ELSE`s; no `ENDIF`; `ENDIF` alone | refused |
+| `ENDIF junk` | refused; text after `IF`, `ELSE` or `ELSEIF` is ignored |
+| `END` inside an `IF`, or in an included file | stops everything, with no complaint about the open block |
+| `IFDEF __COUNTER__`, `IFDEF X junk` | defined; the text after the name is ignored |
+| `x: IF 1` | `x` is defined before the condition is read |
+| an `ENDIF` inside `LUA` ... `ENDLUA` in a skipped branch | not seen |
+| `DEFINE X 1` twice | refused, but the value is replaced; `DEFINE+` replaces quietly |
+| `DEFINE X 1   ; c`, `DEFINE X  1`, `DEFINE X` | trailing spaces trimmed only with a comment; one blank skipped; an empty value |
+| `UNDEFINE *`, `UNDEFINE Y`, `UNDEFINE X junk` | all removed; a warning; refused |
+| `__SJASMPLUS__`, `__VERSION__`, `__FILE__` | `0x00011800`, `"1.24.0"`, the bare file name |
+| a structure instance whose `{` stays open | the next lines are read on until it closes |
+
+The runner also reports a statement colon inside a segment, as 4a planned.
+`MACRO`, the repeats, `DEFARRAY` and Lua are reported as unsupported, with
+their bodies skipped, until 4d and 4e. Over Asm198x's 1,376 SjASMPlus
+verdict sources, the runner refuses none of the 1,357 that SjASMPlus
+accepts: 826 instruction forms, 200 generated programs, 170 probes and 161
+curriculum programs. What remains unsupported is in 22 probes: 23 macros,
+22 macro calls and 6 repeats. No curriculum program uses them.
+
+Chaining substitution passes found a bug in `lang198x-syntax`:
+`Provenance::sites` lost a span's place when it followed a copy of several
+pieces. It is fixed in `lang198x-syntax` 0.1.5.
+
 ## Pull requests
 
 - **4a. Reader**: segments, colons, comments, continuation and runtime
@@ -202,7 +241,7 @@ doubles itself to the 31-pass limit to about a second in a debug build.
   as text. **Done 2026-11-30** (#80).
 - **4c. Runner and conditionals**: the segment loop, the `IF` family,
   `END`, and problems counted only on segments that run. A statement colon
-  inside a segment is reported, as above.
+  inside a segment is reported, as above. **Done 2026-11-30.**
 - **4d. Macros**: definition, calls, argument forms (`<...>`, quotes,
   named) and dynamic scope.
 - **4e. Repeats**: `DUP`, `REPT` and `WHILE`, with the index label and the
@@ -210,7 +249,10 @@ doubles itself to the 31-pass limit to about a second in a debug build.
 - **4f. Public**: `Profile::SJASMPLUS_1_24_0` and `with_zxnext` become
   public. The fuzz targets run both profiles, and the corpus check this
   plan describes becomes a standing test. A replay of Asm198x's verdict
-  sources proves every accepted source parses and runs.
+  sources proves every accepted source parses and runs. It counts every
+  accepted outcome, `bytes` and `digest` alike, and fails if the number of
+  accepted sources drops, so a filter cannot quietly leave the curriculum
+  programs out.
 
 Each is verified by unit tests of measured cases, citing the probe or the
 source line, and by PasmoNext's unchanged corpus.

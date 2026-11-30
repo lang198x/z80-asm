@@ -55,7 +55,11 @@ fn run_with(
                 .map(|value| (value, skipped + len))
         },
     };
-    let (out, problems) = substituter.substitute(&traced_in(0, line));
+    let Substituted {
+        text: out,
+        problems,
+        ..
+    } = substituter.substitute(&traced_in(0, line));
     (
         out.text().to_owned(),
         problems.into_iter().map(|p| p.message).collect(),
@@ -268,6 +272,33 @@ fn an_underscore_between_blanks_glues_a_substitution_on() {
 }
 
 #[test]
+fn a_dropped_line_comment_is_reported() {
+    let mut defines = Defines::default();
+    let mut comments = 0;
+    let mut provenance = Provenance::new();
+    let mut substituter = Substituter {
+        provenance: &mut provenance,
+        defines: &mut defines,
+        args: None,
+        line: 1,
+        comments: &mut comments,
+        evaluate: |_: &str| None,
+    };
+    for (line, comment) in [
+        (" nop ; c", true),
+        (" nop // c", true),
+        (" nop", false),
+        (" db \";\"", false),
+    ] {
+        assert_eq!(
+            substituter.substitute(&traced_in(0, line)).line_comment,
+            comment,
+            "{line:?}"
+        );
+    }
+}
+
+#[test]
 fn a_blank_line_becomes_empty() {
     assert_eq!(text(&[], "   "), "");
     assert_eq!(text(&[], " ; only a comment"), "");
@@ -315,7 +346,7 @@ fn each_pass_that_changes_the_line_is_an_expansion() {
         comments: &mut comments,
         evaluate: |_: &str| None,
     };
-    let (out, _) = substituter.substitute(&traced_in(0, " db X,1"));
+    let out = substituter.substitute(&traced_in(0, " db X,1")).text;
     assert_eq!(out.text(), " db 55,1");
     // The first pass changed the line, so it is an expansion; the second
     // changed nothing and copies it.
@@ -367,7 +398,7 @@ fn each_pass_that_changes_the_line_is_an_expansion() {
         comments: &mut comments,
         evaluate: |_: &str| None,
     };
-    let (out, _) = substituter.substitute(&traced_in(0, " nop"));
+    let out = substituter.substitute(&traced_in(0, " nop")).text;
     assert_eq!(
         out.pieces(),
         [(
@@ -400,7 +431,7 @@ fn a_value_inside_a_value_keeps_every_step() {
         comments: &mut comments,
         evaluate: |_: &str| None,
     };
-    let (out, _) = substituter.substitute(&traced_in(0, " db A"));
+    let out = substituter.substitute(&traced_in(0, " db A")).text;
     assert_eq!(out.text(), " db 3");
     let three = out.anchor(4, 5).expect("written somewhere");
     // The `3` was written as `B`'s value, and brought in where `B` stood,
@@ -427,7 +458,7 @@ fn a_glueing_underscore_shows_as_itself_in_each_pass() {
         comments: &mut comments,
         evaluate: |_: &str| None,
     };
-    let (out, _) = substituter.substitute(&traced_in(0, " db X _ Y"));
+    let out = substituter.substitute(&traced_in(0, " db X _ Y")).text;
     assert_eq!(out.text(), " db 56");
     let first = provenance
         .get(lang198x_syntax::ExpansionId::new(0))
@@ -462,7 +493,7 @@ proptest::proptest! {
             comments: &mut comments,
             evaluate: |_: &str| Some((0, 0)),
         };
-        let (traced, _) = substituter.substitute(&traced_in(0, &text));
+        let traced = substituter.substitute(&traced_in(0, &text)).text;
         proptest::prop_assert!(out.len() <= LINE_MAX + 8);
         let mut covered = 0;
         for (range, origin) in traced.pieces() {
