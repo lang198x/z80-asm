@@ -501,9 +501,10 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
         );
         self.report_parse_problems(&parsed, handled);
         if !handled {
-            let ended = directive == "end";
             self.hand_over(&parsed, false);
-            self.ended |= ended;
+            if directive == "end" {
+                self.end();
+            }
             return;
         }
         // A label on a `MACRO` line names the macro instead.
@@ -552,7 +553,8 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             "macro" => self.define_macro(&parsed, host),
             "lua" => {
                 self.unsupported(&parsed, "Lua is not supported yet");
-                self.lua = true;
+                // After `END` it reads no lines.
+                self.lua = !self.ended;
             }
             _ => self.unsupported(&parsed, "Lua is not supported yet"),
         }

@@ -15,6 +15,10 @@
 //!   `ELSEIF` is ignored.
 //! - A block still open at the end of its file is refused, unless `END`
 //!   stopped the program first.
+//! - After `END`, a block reads no more lines: those open end without
+//!   complaint, and an `IF` evaluates its condition but opens none. The
+//!   rest of a macro body then runs as plain lines, so a skipped branch
+//!   runs, and its `ELSE` and `ENDIF` are refused.
 
 use lang198x_syntax::Span;
 
@@ -258,6 +262,9 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
                 used == (kind == Kind::Ifused)
             }
         };
+        if self.ended {
+            return;
+        }
         let site = self.whole(parsed);
         if let Some(frame) = self.frames.last_mut() {
             frame.blocks.push(Block {
@@ -268,6 +275,16 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
                 elses: 0,
                 nested: 0,
             });
+        }
+    }
+
+    /// Runs `END`. SjASMPlus's `ReadFile` and `SkipFile` read no more lines
+    /// after it, so every block open ends. No Lua block is open: `END` in
+    /// one is skipped.
+    pub(super) fn end(&mut self) {
+        self.ended = true;
+        for frame in &mut self.frames {
+            frame.blocks.clear();
         }
     }
 

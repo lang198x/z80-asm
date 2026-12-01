@@ -289,6 +289,16 @@ fn copies_still_run_after_end() {
         lines(" .2 IF 1\n db 1\n END\n ENDIF\n db 2\n"),
         ["db 1", "END"]
     );
+    // In a macro, the rest of the body then runs: "ENDIF without IF", and
+    // 01 02.
+    let run = assemble(" MACRO m\n .2 IF 1\n db 1\n END\n ENDIF\n db 2\n ENDM\n m\n");
+    assert_eq!(run.lines, ["db 1", "END", "db 2"]);
+    assert_eq!(run.problems, ["this ENDIF has no IF before it"]);
+    // Nor does a copy's Lua block: "Unexpected end of lua script" twice,
+    // "End of lua script without script", and 04 05.
+    let run = assemble(" MACRO m\n END\n .2 LUA\n db 4\n ENDLUA\n db 5\n ENDM\n m\n");
+    assert_eq!(run.lines, ["END", "db 4", "ENDLUA", "db 5"]);
+    assert_eq!(run.unsupported.len(), 2, "{:?}", run.unsupported);
 }
 
 #[test]
