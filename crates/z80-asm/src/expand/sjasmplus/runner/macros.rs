@@ -33,6 +33,7 @@ use super::super::words::{identifier, is_blank, skip_blanks, word_at};
 use super::{Frame, Host, Parsed, Pending, Runner, Source};
 use crate::Profile;
 use crate::ast::{SourceFile, Statement, View};
+use crate::expand::Running;
 use crate::parser::{Known, parse_known};
 
 /// How deeply macro calls may nest.
@@ -51,6 +52,8 @@ pub(super) struct BodyLine {
 pub(super) struct Macro {
     params: Vec<String>,
     pub(super) body: Vec<BodyLine>,
+    /// The `MACRO` line.
+    defined: Span,
 }
 
 /// A macro call, running.
@@ -104,7 +107,15 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
         }
         let body = self.read_body(parsed, host);
         self.known.macros.insert(name.clone());
-        self.macros.insert(name, Rc::new(Macro { params, body }));
+        let defined = self.whole(parsed);
+        self.macros.insert(
+            name,
+            Rc::new(Macro {
+                params,
+                body,
+                defined,
+            }),
+        );
     }
 
     /// Reads a macro's parameter names from byte `at` of `parsed`.
@@ -242,10 +253,17 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
     /// Starts running `call`'s body.
     pub(super) fn enter(&mut self, call: Call, host: &mut dyn Host) {
         host.enter_macro(&call.name);
+        let running = Rc::new(Running {
+            name: call.name.clone(),
+            site: call.site,
+            defined: Some(call.macro_.defined),
+            outer: self.running(),
+        });
         self.frames.push(Frame {
             source: Source::Macro(call),
             blocks: Vec::new(),
             dots: Vec::new(),
+            running: Some(running),
         });
     }
 

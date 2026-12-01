@@ -84,20 +84,28 @@ impl Expander {
     }
 
     fn calls_from(&self, running: Option<&super::Running>) -> Vec<Call> {
-        let mut calls = Vec::new();
-        let mut running = running;
-        while let Some(call) = running {
-            if let Some(at) = self.locate(call.site) {
-                calls.push(Call {
-                    name: call.name.clone(),
-                    at,
-                    defined: call.defined.and_then(|span| self.locate(span)),
-                });
-            }
-            running = call.outer.as_deref();
-        }
-        calls
+        calls_from(running, &|span| self.locate(span))
     }
+}
+
+/// The calls in the chain from `running` outwards, each placed by `locate`.
+pub(crate) fn calls_from(
+    running: Option<&super::Running>,
+    locate: &dyn Fn(Span) -> Option<Location>,
+) -> Vec<Call> {
+    let mut calls = Vec::new();
+    let mut running = running;
+    while let Some(call) = running {
+        if let Some(at) = locate(call.site) {
+            calls.push(Call {
+                name: call.name.clone(),
+                at,
+                defined: call.defined.and_then(locate),
+            });
+        }
+        running = call.outer.as_deref();
+    }
+    calls
 }
 
 #[cfg(test)]

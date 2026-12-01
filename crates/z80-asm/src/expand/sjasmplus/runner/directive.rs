@@ -97,10 +97,12 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
     /// defines.
     fn blocks_for_new_file(&mut self, depth: usize) {
         if self.reader.depth() > depth {
+            let running = self.running();
             self.frames.push(Frame {
                 source: Source::File,
                 blocks: Vec::new(),
                 dots: Vec::new(),
+                running,
             });
             self.set_file_defines(false);
         }

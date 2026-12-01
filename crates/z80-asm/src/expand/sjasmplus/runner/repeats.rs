@@ -37,6 +37,7 @@ use super::super::words::{identifier, is_label_char, skip_blanks};
 use super::macros::BodyLine;
 use super::{Frame, Host, Parsed, RawLine, Runner, Source};
 use crate::ast::{Expr, Statement, View};
+use crate::expand::Running;
 
 /// How many lines repeats may run in one pass, counting one for each time
 /// through a body. SjASMPlus sets no limit.
@@ -267,6 +268,12 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
                     return;
                 };
                 // After `END` the frame is dropped before it runs.
+                let running = Rc::new(Running {
+                    name: collecting.start.name.to_owned(),
+                    site: collecting.start.site,
+                    defined: None,
+                    outer: self.running(),
+                });
                 self.frames.push(Frame {
                     source: Source::Repeat(Repeat {
                         start: collecting.start,
@@ -276,6 +283,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
                     }),
                     blocks: Vec::new(),
                     dots: Vec::new(),
+                    running: Some(running),
                 });
                 return;
             }
