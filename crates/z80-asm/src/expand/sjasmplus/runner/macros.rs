@@ -212,9 +212,19 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             self.report_as(DiagnosticKind::Unsupported, site, message);
             return;
         }
+        // An argument shadows an outer one of the same name, since the
+        // first match wins, so the outer one is left out. A macro calling
+        // itself then keeps one scope's worth of arguments, not one for
+        // every level.
         let mut scope = args;
         if let Some(outer) = self.arguments() {
-            scope.extend(outer.iter().cloned());
+            let own: HashSet<String> = scope.iter().map(|(name, _)| name.clone()).collect();
+            scope.extend(
+                outer
+                    .iter()
+                    .filter(|(name, _)| !own.contains(name))
+                    .cloned(),
+            );
         }
         let call = Call {
             name,
