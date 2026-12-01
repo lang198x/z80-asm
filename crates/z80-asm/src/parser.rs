@@ -61,6 +61,16 @@ pub enum ParseError {
     Build(BuildError),
     /// A diagnostic did not fit the text. This is a bug in this crate.
     Diagnostic(DiagnosticOutsideText),
+    /// What was asked does not support the profile yet, or the profile's
+    /// programs run another way: SjASMPlus's with
+    /// [`crate::expand::sjasmplus::Runner`], and PasmoNext's with
+    /// [`crate::expand::Expander`].
+    Unsupported {
+        /// The profile's tool, as [`Profile::tool`] gives it.
+        tool: &'static str,
+        /// The tool's version, as [`Profile::version`] gives it.
+        version: &'static str,
+    },
 }
 
 impl fmt::Display for ParseError {
@@ -68,11 +78,24 @@ impl fmt::Display for ParseError {
         match self {
             Self::Build(error) => write!(f, "the syntax tree could not be built: {error}"),
             Self::Diagnostic(error) => write!(f, "a diagnostic did not fit the text: {error:?}"),
+            Self::Unsupported { tool, version } => {
+                write!(f, "{tool} {version} is not supported here")
+            }
         }
     }
 }
 
 impl std::error::Error for ParseError {}
+
+impl ParseError {
+    /// The error for something that does not support `profile`.
+    pub(crate) fn unsupported(profile: Profile) -> Self {
+        Self::Unsupported {
+            tool: profile.tool(),
+            version: profile.version(),
+        }
+    }
+}
 
 /// Parses `text` as source for `profile`'s dialect.
 ///

@@ -45,10 +45,17 @@ const COMMENT_COLUMN: usize = 32;
 /// );
 /// ```
 ///
+/// SjASMPlus's profile is not supported yet: its colons, block comments and
+/// macros need rules of their own.
+///
 /// # Errors
 ///
-/// A [`ParseError`] if `text` is too long to parse.
+/// A [`ParseError`] if `text` is too long to parse, or
+/// [`ParseError::Unsupported`] for SjASMPlus's profile.
 pub fn format(text: &str, profile: Profile) -> Result<String, ParseError> {
+    if profile.is_sjasmplus() {
+        return Err(ParseError::unsupported(profile));
+    }
     let parse = parse(text, profile)?;
     let mut out = String::with_capacity(text.len());
     let Some(file) = SourceFile::cast(parse.tree().root()) else {

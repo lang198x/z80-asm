@@ -56,3 +56,8 @@ fn pasmonext_refuses_anything_else_with_its_own_messages() {
         assert_eq!(predefine(text, PROFILE), Err(message.to_owned()), "{text}");
     }
 }
+
+#[test]
+fn sjasmplus_defines_text_instead() {
+    assert!(predefine("size=10", Profile::SJASMPLUS_1_24_0).is_err());
+}

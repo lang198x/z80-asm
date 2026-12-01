@@ -1,12 +1,24 @@
 //! Any text lexes into tokens that cover it exactly and build a valid tree,
-//! with every diagnostic inside the text. Nothing panics.
+//! with every diagnostic inside the text, for every profile. Nothing panics.
 #![no_main]
 
 use lang198x_syntax::TreeBuilder;
 use lang198x_z80_asm::{Profile, kinds, lex};
 
+const PROFILES: [Profile; 3] = [
+    Profile::PASMONEXT_0_1_3,
+    Profile::SJASMPLUS_1_24_0,
+    Profile::SJASMPLUS_1_24_0.with_zxnext(),
+];
+
 libfuzzer_sys::fuzz_target!(|text: &str| {
-    let lexed = lex(text, Profile::PASMONEXT_0_1_3);
+    for profile in PROFILES {
+        check(text, profile);
+    }
+});
+
+fn check(text: &str, profile: Profile) {
+    let lexed = lex(text, profile);
     let mut builder = TreeBuilder::new(text);
     builder.start_node(kinds::SOURCE_FILE);
     for token in lexed.tokens() {
@@ -28,4 +40,4 @@ libfuzzer_sys::fuzz_target!(|text: &str| {
             "a diagnostic outside the text"
         );
     }
-});
+}

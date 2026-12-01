@@ -1014,14 +1014,26 @@ impl Profile {
     /// SjASMPlus 1.24.0, z00m128's Z80 and Z80N assembler. Asm198x's
     /// `sjasmplus` verdicts were recorded with it.
     ///
-    /// Its lexical rules and vocabulary are here; its line structure and
-    /// expressions follow in step 3 of
-    /// `docs/plans/2026-10-26-sjasmplus-profile.md`, and the profile becomes
-    /// public once step 4's expander runs it. The target is a plain Z80, as
+    /// Lex and parse with it as with any profile, and run a program with
+    /// [`crate::expand::sjasmplus::Runner`]: SjASMPlus preprocesses as it
+    /// reads, which the PasmoNext [`crate::expand::Expander`] does not, so
+    /// the `Expander` refuses this profile. [`crate::format`] and
+    /// [`crate::predefine`] refuse it too. The target is a plain Z80, as
     /// Asm198x's `sjasmplus` dialect is; [`Profile::with_zxnext`] makes it
-    /// the Z80N. The rules were measured
-    /// by assembling short sources with SjASMPlus 1.24.0; the measurements
-    /// are in `docs/plans/2026-11-30-sjasmplus-lexer.md`:
+    /// the Z80N.
+    ///
+    /// ```
+    /// use lang198x_z80_asm::{Profile, parse};
+    ///
+    /// let profile = Profile::SJASMPLUS_1_24_0;
+    /// assert_eq!(profile.tool(), "SjASMPlus");
+    /// let parse = parse(" ld a,%101 // five\n", profile).expect("parses");
+    /// assert!(parse.diagnostics().is_empty());
+    /// ```
+    ///
+    /// The rules were measured by assembling short sources with SjASMPlus
+    /// 1.24.0; the measurements are in
+    /// `docs/plans/2026-11-30-sjasmplus-lexer.md`:
     ///
     /// - `;` and `//` start line comments. `/* */` comments nest, may span
     ///   lines, and run to the end of the text if left open.
@@ -1041,11 +1053,7 @@ impl Profile {
     /// - Every number is limited to 32 bits.
     /// - Names continue with `_ . ? ! @ #`, but not `$`.
     /// - Strings are read as PasmoNext's are.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "crate-private until step 4 makes it public")
-    )]
-    pub(crate) const SJASMPLUS_1_24_0: Self = Self {
+    pub const SJASMPLUS_1_24_0: Self = Self {
         id: "sjasmplus-1.24.0",
         tool: "SjASMPlus",
         version: "1.24.0",
@@ -1127,13 +1135,32 @@ impl Profile {
     /// `--zxnext` does: the Z80N's instructions become instructions rather
     /// than names a macro may take. PasmoNext reserves them whatever the
     /// target, so this changes nothing there.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "crate-private until step 4 makes it public")
-    )]
-    pub(crate) const fn with_zxnext(mut self) -> Self {
+    ///
+    /// ```
+    /// use lang198x_z80_asm::{Profile, parse};
+    ///
+    /// let profile = Profile::SJASMPLUS_1_24_0.with_zxnext();
+    /// assert!(profile.zxnext());
+    /// let parse = parse(" swapnib\n", profile).expect("parses");
+    /// assert!(parse.diagnostics().is_empty());
+    /// ```
+    #[must_use]
+    pub const fn with_zxnext(mut self) -> Self {
         self.grammar.z80n = true;
         self
+    }
+
+    /// Returns whether the profile targets the Z80N, as
+    /// [`Profile::with_zxnext`] makes it.
+    #[must_use]
+    pub const fn zxnext(self) -> bool {
+        self.grammar.z80n
+    }
+
+    /// Whether this is SjASMPlus's profile, which the SjASMPlus runner runs
+    /// rather than the PasmoNext expander.
+    pub(crate) fn is_sjasmplus(self) -> bool {
+        self.tool == "SjASMPlus"
     }
 
     /// Returns the profile's identifier, such as `pasmonext-0.1.3`.

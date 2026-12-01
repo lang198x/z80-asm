@@ -1,11 +1,24 @@
 //! Any text parses into a tree that gives the text back, with every
-//! diagnostic inside the text. Nothing panics or overflows the stack.
+//! diagnostic inside the text, for every profile. Nothing panics or
+//! overflows the stack.
 #![no_main]
 
 use lang198x_z80_asm::{Profile, parse};
 
+const PROFILES: [Profile; 3] = [
+    Profile::PASMONEXT_0_1_3,
+    Profile::SJASMPLUS_1_24_0,
+    Profile::SJASMPLUS_1_24_0.with_zxnext(),
+];
+
 libfuzzer_sys::fuzz_target!(|text: &str| {
-    let parse = parse(text, Profile::PASMONEXT_0_1_3).expect("text under 4 GiB always parses");
+    for profile in PROFILES {
+        check(text, profile);
+    }
+});
+
+fn check(text: &str, profile: Profile) {
+    let parse = parse(text, profile).expect("text under 4 GiB always parses");
     assert_eq!(parse.tree().text(), text);
     let root = parse.tree().root();
     let joined: String = root
@@ -20,4 +33,4 @@ libfuzzer_sys::fuzz_target!(|text: &str| {
             "a diagnostic outside the text"
         );
     }
-});
+}

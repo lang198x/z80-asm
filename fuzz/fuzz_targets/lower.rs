@@ -1,7 +1,7 @@
 //! Any text lowers line by line without panicking: every line the expander
 //! hands over is lowered for both CPUs, located and given its calls. The
 //! names it knows are a few small ones, so both folded and symbolic paths
-//! run.
+//! run. Lowering is PasmoNext's; SjASMPlus's walk is Asm198x's step 5.
 #![no_main]
 
 use lang198x_z80_asm::Profile;

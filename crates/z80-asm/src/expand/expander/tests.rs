@@ -1195,3 +1195,17 @@ fn the_host_hears_each_macro_as_it_is_defined() {
         assert_eq!(host.0, expected);
     }
 }
+
+#[test]
+fn sjasmpluss_profile_is_run_by_its_own_runner() {
+    for profile in [
+        Profile::SJASMPLUS_1_24_0,
+        Profile::SJASMPLUS_1_24_0.with_zxnext(),
+    ] {
+        let program = Program::load("t.asm", " nop\n", profile, |_| None).expect("loads");
+        assert_eq!(
+            Expander::new(program, profile).err(),
+            Some(ParseError::unsupported(profile))
+        );
+    }
+}
