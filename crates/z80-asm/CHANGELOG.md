@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.9](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.8...lang198x-z80-asm-v0.3.9) - 2026-12-01
+
+### Added
+
+- make the SjASMPlus 1.24.0 profile and runner public
+
+### Fixed
+
+- keep one scope of arguments when a SjASMPlus macro calls itself
+
 ## [0.3.8](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.7...lang198x-z80-asm-v0.3.8) - 2026-12-01
 
 Two fixes to SjASMPlus preprocessing, each measured on SjASMPlus 1.24.0.
