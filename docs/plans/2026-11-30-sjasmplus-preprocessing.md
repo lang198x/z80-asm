@@ -374,7 +374,7 @@ proof still waits on Asm198x's byte gate.
   accepted outcome, `bytes` and `digest` alike, and fails if the number of
   accepted sources drops, so a filter cannot quietly leave the curriculum
   programs out. It also compares the runner's output with SjASMPlus's
-  listing, as below. **Added 2026-11-30.**
+  listing, as below. **Added 2026-11-30. Done 2026-12-01** (#92, #94).
 
 ### 4f: comparing the runner's lines with SjASMPlus's listing
 
