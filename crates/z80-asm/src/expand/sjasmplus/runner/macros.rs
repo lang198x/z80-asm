@@ -235,6 +235,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
         self.frames.push(Frame {
             source: Source::Macro(call),
             blocks: Vec::new(),
+            dots: Vec::new(),
         });
     }
 

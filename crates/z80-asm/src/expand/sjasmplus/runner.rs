@@ -9,8 +9,9 @@
 //! Lines come from a stack of frames: the files open, and the macro and
 //! repeat bodies running, innermost last. Each keeps its own conditional
 //! blocks, as SjASMPlus's `ReadFile` and `SkipFile` read from whichever is
-//! innermost. While a repeat's body is read, every line goes into it,
-//! whichever frame it comes from.
+//! innermost, and the copies its dot repeaters have still to run. While a
+//! repeat's body is read, every line goes into it, whichever frame it comes
+//! from.
 //!
 //! The runner makes one pass. SjASMPlus makes three, so the host makes a
 //! runner for each and keeps its labels between them.
@@ -39,6 +40,7 @@ use crate::expand::ActiveLine;
 use crate::parser::{Known, parse_known};
 
 use conditional::{Block, Kind};
+use dot::Dot;
 use macros::{BodyLine, Call, Macro};
 use repeats::{Collecting, MAX_REPEATED, Repeat};
 
@@ -113,6 +115,9 @@ struct RawLine {
     size_tag: bool,
     /// Where it is, for reporting.
     site: Span,
+    /// Whether it is a dot repeater's copy, which runs whatever block it
+    /// is in.
+    copy: bool,
 }
 
 /// A line substituted, registered and parsed.
@@ -138,10 +143,13 @@ enum Source {
     Repeat(Repeat),
 }
 
-/// A file open or a macro running, with its conditional blocks.
+/// A file open or a macro or repeat running, with its conditional blocks
+/// and dot repeaters.
 struct Frame {
     source: Source,
     blocks: Vec<Block>,
+    /// The dot repeaters with copies still to run, innermost last.
+    dots: Vec<Dot>,
 }
 
 /// What runs once the host has seen a line's label.
@@ -210,6 +218,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             frames: vec![Frame {
                 source: Source::File,
                 blocks: Vec::new(),
+                dots: Vec::new(),
             }],
             lua: false,
             collecting: None,
@@ -274,17 +283,20 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             if self.repeated > self.max_repeated {
                 self.halt(host);
             }
+            // A dot repeater's copies still run after `END`, as
+            // `ParseDirective` does not stop for it.
+            let stopped = self.ended && !self.has_copies();
             match self.frames.last().map(|frame| &frame.source) {
                 None => {
                     self.finish_collecting();
                     return None;
                 }
-                Some(Source::File) if self.ended => {
+                Some(Source::File) if stopped => {
                     self.finish_collecting();
                     return None;
                 }
                 // `END` stops a repeat, as `dirEDUP` checks `IsRunning`.
-                Some(Source::Repeat(_)) if self.ended => {
+                Some(Source::Repeat(_)) if stopped => {
                     self.frames.pop();
                     continue;
                 }
@@ -303,9 +315,12 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
         }
     }
 
-    /// Reads the next line of the innermost frame, or returns `None` if it
-    /// has no more.
+    /// Reads the next line of the innermost frame, a dot repeater's copy
+    /// first, or returns `None` if it has no more.
     fn next_raw(&mut self) -> Option<RawLine> {
+        if let Some(copy) = self.next_copy() {
+            return Some(copy);
+        }
         let frame = self.frames.last_mut()?;
         match &mut frame.source {
             Source::Macro(call) => {
@@ -344,14 +359,16 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             line,
             size_tag: segment.size_tag,
             site,
+            copy: false,
         })
     }
 
     /// The innermost frame has no more lines. Blocks still open in it are
     /// refused, as SjASMPlus's `ReadFile` and `SkipFile` find no `ENDIF`.
-    /// A repeat may go round again instead.
+    /// A dot repeater's copy may run first, and a repeat may go round again
+    /// instead.
     fn frame_ended(&mut self, host: &mut dyn Host) {
-        if self.repeat_again(host) {
+        if self.release_copy() || self.repeat_again(host) {
             return;
         }
         let Some(frame) = self.frames.pop() else {
@@ -379,6 +396,11 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
     fn process(&mut self, raw: RawLine, host: &mut dyn Host) {
         if self.collecting.is_some() {
             self.collect(raw);
+            return;
+        }
+        // SjASMPlus parses a copy as it stands, not through `ReadFile`.
+        if raw.copy {
+            self.run(&raw, host);
             return;
         }
         if self.lua {
@@ -420,7 +442,12 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             return;
         }
         let line_comment = substituted.line_comment;
-        let text = self.join_braces(substituted.text, host);
+        // A copy is only its own text, so it reads no further lines.
+        let text = if raw.copy {
+            substituted.text
+        } else {
+            self.join_braces(substituted.text, host)
+        };
         let Some(parsed) = self.parse(text) else {
             return;
         };
@@ -845,6 +872,7 @@ fn brought_in(body_line: &BodyLine, site: Span) -> RawLine {
         line: body_line.line,
         size_tag: body_line.size_tag,
         site: at,
+        copy: false,
     }
 }
 
