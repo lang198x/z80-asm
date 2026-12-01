@@ -1,0 +1,10 @@
+# file opened: 0065.asm
+1     0000                      org $8000
+2     8000 29                   ADD HL,HL
+3     8001 3E 0D                LD A,$0D
+4     8003 CB 70                BIT 6,B
+5     8005 DD 21 99 85          LD IX,$8599
+6     8009 A4                   AND H
+7     800A CB 20                SLA B
+8     800C
+# file closed: 0065.asm

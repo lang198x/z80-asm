@@ -1,0 +1,4 @@
+# file opened: 0125.asm
+1     0000 12 34         db HIGH 1234h, LOW 1234h
+2     0002
+# file closed: 0125.asm

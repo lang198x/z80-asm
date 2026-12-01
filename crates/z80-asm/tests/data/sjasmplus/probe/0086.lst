@@ -1,0 +1,6 @@
+# file opened: 0086.asm
+1     0000               IF 1
+1     0000 3E 01          ld a,1
+1     0002                ENDIF
+2     0002
+# file closed: 0086.asm

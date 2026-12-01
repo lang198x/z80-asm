@@ -1,0 +1,16 @@
+# file opened: border.asm
+ 1    0000              ; Meet the Machine - Unit 1: Assemble and Run
+ 2    0000              ; Assemble with: asm198x --dialect pasmonext --tapbas border.asm -o primer.tap
+ 3    0000
+ 4    0000                          org     32768
+ 5    8000
+ 6    8000              start:
+ 7    8000 3E 02                    ld      a, 2            ; 2 is red
+ 8    8002 D3 FE                    out     ($FE), a        ; $FE is the border
+ 9    8004
+10    8004              .loop:
+11    8004 76                       halt                    ; wait for the next interrupt
+12    8005 18 FD                    jr      .loop           ; then wait for the one after
+13    8007
+14    8007                          end     start
+# file closed: border.asm

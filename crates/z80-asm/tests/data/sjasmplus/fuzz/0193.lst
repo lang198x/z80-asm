@@ -1,0 +1,10 @@
+# file opened: 0193.asm
+1     0000                      org $8000
+2     8000 DD BE 3C             CP (IX+$3C)
+3     8003 CB B7                RES 6,A
+4     8005 CB 90                RES 2,B
+5     8007 68                   LD L,B
+6     8008 FD 9D                SBC A,IYL
+7     800A FA EB 6F             JP M,$6FEB
+8     800D
+# file closed: 0193.asm

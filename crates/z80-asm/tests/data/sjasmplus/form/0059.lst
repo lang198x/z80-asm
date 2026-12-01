@@ -1,0 +1,5 @@
+# file opened: 0059.asm
+1     0000                      org $8000
+2     8000 FD A5                AND IYL
+3     8002
+# file closed: 0059.asm

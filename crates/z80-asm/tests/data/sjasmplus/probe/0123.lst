@@ -1,0 +1,6 @@
+# file opened: 0123.asm
+1     0000 11 22        	dh 11,22
+2     0002 33 44        	hex 3344
+3     0004 11 22        	defh 1122
+4     0006
+# file closed: 0123.asm

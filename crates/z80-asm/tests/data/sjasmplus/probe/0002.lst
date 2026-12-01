@@ -1,0 +1,6 @@
+# file opened: 0002.asm
+0002.asm(1): warning: value 0x3FFFFFFC is truncated to 16bit value: 0xFFFC
+1     0000 FC FF FC FF   dw -16>>2, -16>>>2, -1>>>28
+1     0004 0F 00
+2     0006
+# file closed: 0002.asm

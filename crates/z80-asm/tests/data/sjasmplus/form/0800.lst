@@ -1,0 +1,5 @@
+# file opened: 0800.asm
+1     0000                      org $8000
+2     8000 ED 36 34 12          ADD BC,$1234
+3     8004
+# file closed: 0800.asm

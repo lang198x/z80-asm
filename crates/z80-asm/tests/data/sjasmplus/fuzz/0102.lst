@@ -1,0 +1,10 @@
+# file opened: 0102.asm
+1     0000                      org $8000
+2     8000 C7                   RST $00
+3     8001 58                   LD E,B
+4     8002 CB 40                BIT 0,B
+5     8004 DD 68                LD IXL,B
+6     8006 DD AD                XOR IXL
+7     8008 DD 95                SUB IXL
+8     800A
+# file closed: 0102.asm

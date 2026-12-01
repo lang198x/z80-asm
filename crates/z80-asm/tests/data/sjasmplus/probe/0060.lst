@@ -1,0 +1,7 @@
+# file opened: 0060.asm
+1     0000 62 6B        lab ld hl,de
+2     0002 18 FC         jr lab
+3     0004 62 6B        1 ld hl,de
+4     0006 18 FC         jr 1B
+5     0008
+# file closed: 0060.asm

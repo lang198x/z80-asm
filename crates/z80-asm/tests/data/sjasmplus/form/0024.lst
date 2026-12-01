@@ -1,0 +1,5 @@
+# file opened: 0024.asm
+1     0000                      org $8000
+2     8000 80                   ADD A,B
+3     8001
+# file closed: 0024.asm

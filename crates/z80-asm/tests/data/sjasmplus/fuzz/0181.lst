@@ -1,0 +1,10 @@
+# file opened: 0181.asm
+1     0000                      org $8000
+2     8000 CB 14                RL H
+3     8002 67                   LD H,A
+4     8003 CF                   RST $08
+5     8004 CB 67                BIT 4,A
+6     8006 CB 70                BIT 6,B
+7     8008 FD 55                LD D,IYL
+8     800A
+# file closed: 0181.asm

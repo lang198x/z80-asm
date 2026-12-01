@@ -1,0 +1,5 @@
+# file opened: 0821.asm
+1     0000                      org $8000
+2     8000 ED 92 12             NEXTREG $12,A
+3     8003
+# file closed: 0821.asm

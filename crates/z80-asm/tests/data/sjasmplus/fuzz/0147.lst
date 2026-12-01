@@ -1,0 +1,10 @@
+# file opened: 0147.asm
+1     0000                      org $8000
+2     8000 EC 44 09             CALL PE,$0944
+3     8003 FD 96 AE             SUB (IY-$52)
+4     8006 CB 0C                RRC H
+5     8008 EB                   EX DE,HL
+6     8009 DD CB 4F 5E          BIT 3,(IX+$4F)
+7     800D FA FD 48             JP M,$48FD
+8     8010
+# file closed: 0147.asm

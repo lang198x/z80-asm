@@ -1,0 +1,10 @@
+# file opened: 0185.asm
+1     0000                      org $8000
+2     8000 AD                   XOR L
+3     8001 29                   ADD HL,HL
+4     8002 CB EA                SET 5,D
+5     8004 CB 07                RLC A
+6     8006 CB 9F                RES 3,A
+7     8008 28 5F                JR Z,$8069
+8     800A
+# file closed: 0185.asm

@@ -1,0 +1,10 @@
+# file opened: 0139.asm
+1     0000                      org $8000
+2     8000 FD CB 00 A6          RES 4,(IY+$00)
+3     8004 DD B5                OR IXL
+4     8006 CB A1                RES 4,C
+5     8008 FD 62                LD IYH,D
+6     800A FD 46 45             LD B,(IY+$45)
+7     800D CB 28                SRA B
+8     800F
+# file closed: 0139.asm

@@ -1,0 +1,6 @@
+# file opened: 0092.asm
+1     0000 01 02 03      db 1,2,3
+2     0003 34 12         dw $1234
+3     0005 04            defb 4
+4     0006
+# file closed: 0092.asm

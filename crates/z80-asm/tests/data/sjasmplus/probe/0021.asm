@@ -1,0 +1,5 @@
+ DUP 2
+ DUP 2
+ nop
+ EDUP
+ EDUP

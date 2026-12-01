@@ -1,0 +1,5 @@
+# file opened: 0081.asm
+1     0000 AA AA AA     	block 3,$AA
+2     0003 00 00        	block 2
+3     0005
+# file closed: 0081.asm

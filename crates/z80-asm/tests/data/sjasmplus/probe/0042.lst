@@ -1,0 +1,8 @@
+# file opened: 0042.asm
+1     0000               STRUCT Pt
+2     0000 ~            x DS N
+3     0000               ENDS
+4     0000 04            DB Pt
+5     0001              N EQU 4
+6     0001
+# file closed: 0042.asm

@@ -1,0 +1,10 @@
+# file opened: 0003.asm
+1     0000                      org $8000
+2     8000 ED 50                IN D,(C)
+3     8002 CB 40                BIT 0,B
+4     8004 DD 24                INC IXH
+5     8006 FD BD                CP IYL
+6     8008 ED B0                LDIR
+7     800A 43                   LD B,E
+8     800B
+# file closed: 0003.asm

@@ -1,0 +1,10 @@
+# file opened: 0194.asm
+1     0000                      org $8000
+2     8000 ED 44                NEG
+3     8002 CB 94                RES 2,H
+4     8004 DD 66 F3             LD H,(IX-$0D)
+5     8007 ED B4                LDIRX
+6     8009 FD 86 23             ADD A,(IY+$23)
+7     800C B3                   OR E
+8     800D
+# file closed: 0194.asm

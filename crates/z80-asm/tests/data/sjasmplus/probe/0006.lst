@@ -1,0 +1,8 @@
+# file opened: 0006.asm
+1     0000 19            add hl,de
+2     0001 ED 5A         adc hl,de
+3     0003 ED 52         sbc hl,de
+4     0005 DD 09         add ix,bc
+5     0007 86            add a,(hl)
+6     0008
+# file closed: 0006.asm

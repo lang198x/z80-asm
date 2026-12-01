@@ -1,0 +1,10 @@
+# file opened: 0100.asm
+1     0000                      org $8000
+2     8000 DD 9E 93             SBC A,(IX-$6D)
+3     8003 DD CB 66 D6          SET 2,(IX+$66)
+4     8007 FD 66 28             LD H,(IY+$28)
+5     800A DD 75 55             LD (IX+$55),L
+6     800D AC                   XOR H
+7     800E 19                   ADD HL,DE
+8     800F
+# file closed: 0100.asm

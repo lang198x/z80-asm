@@ -1,0 +1,5 @@
+# file opened: 0356.asm
+1     0000                      org $8000
+2     8000 11 34 12             LD DE,$1234
+3     8003
+# file closed: 0356.asm

@@ -1,0 +1,5 @@
+# file opened: 0365.asm
+1     0000                      org $8000
+2     8000 5C                   LD E,H
+3     8001
+# file closed: 0365.asm

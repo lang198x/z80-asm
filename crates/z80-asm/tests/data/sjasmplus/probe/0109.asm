@@ -1,0 +1,8 @@
+ ld bc,(hl)
+ ld bc,(ix+5)
+ ld bc,(iy+5)
+ ld de,(hl)
+ ld de,(ix+5)
+ ld de,(iy+5)
+ ld hl,(ix+5)
+ ld hl,(iy+5)

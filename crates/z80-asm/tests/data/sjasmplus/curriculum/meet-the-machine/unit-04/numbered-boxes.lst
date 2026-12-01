@@ -1,0 +1,43 @@
+# file opened: numbered-boxes.asm
+ 1    0000              ; ============================================================================
+ 2    0000              ; PRIMER — Beat 4: A Street of Numbered Boxes
+ 3    0000              ; ============================================================================
+ 4    0000              ; Memory is one long street of numbered boxes. Every box has an address (just
+ 5    0000              ; a number) and holds one byte. There are 65536 of them, and they're yours.
+ 6    0000              ;
+ 7    0000              ; Two new instructions, and they're mirror images:
+ 8    0000              ;
+ 9    0000              ;   ld ($9000), a   -- STORE: put A's byte into the box at address $9000
+10    0000              ;   ld a, ($9000)   -- READ:  fetch the box at $9000 back into A
+11    0000              ;
+12    0000              ; (The brackets mean "the box AT this address", not the address itself.)
+13    0000              ;
+14    0000              ; We prove a byte really lives in memory the same way we proved registers in
+15    0000              ; Beat 2 — a round trip. But this time it travels out to address $9000 and
+16    0000              ; back, not just into register B:
+17    0000              ;
+18    0000              ;   1. Put 4 into A.            (4 = green)
+19    0000              ;   2. Store A at $9000.        (the box at $9000 now holds 4)
+20    0000              ;   3. Wipe A to 0.             (A = 0; the 4 is out in memory)
+21    0000              ;   4. Read $9000 back into A.  (A = 4 again, fetched from the box)
+22    0000              ;   5. Show A on the border.    (green proves the box kept our 4)
+23    0000              ;
+24    0000              ; $9000 is just a free patch of RAM, well clear of our program at $8000. Open
+25    0000              ; the memory view in Emu198x and watch $9000 fill with 4.
+26    0000              ; ============================================================================
+27    0000
+28    0000                          org     32768
+29    8000
+30    8000              start:
+31    8000 3E 04                    ld      a, 4             ; a byte to store        (4 = green)
+32    8002 32 00 90                 ld      ($9000), a       ; STORE it at $9000       (POKE)
+33    8005 3E 00                    ld      a, 0             ; wipe A                  (the 4 is in memory now)
+34    8007 3A 00 90                 ld      a, ($9000)       ; READ it back from $9000 (PEEK)
+35    800A D3 FE                    out     ($FE), a         ; show A — green proves the box kept it
+36    800C
+37    800C              .loop:
+38    800C 76                       halt
+39    800D 18 FD                    jr      .loop
+40    800F
+41    800F                          end     start
+# file closed: numbered-boxes.asm

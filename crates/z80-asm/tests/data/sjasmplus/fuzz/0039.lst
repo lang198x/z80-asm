@@ -1,0 +1,10 @@
+# file opened: 0039.asm
+1     0000                      org $8000
+2     8000 FD AC                XOR IYH
+3     8002 CB DC                SET 3,H
+4     8004 DD 64                LD IXH,IXH
+5     8006 66                   LD H,(HL)
+6     8007 A7                   AND A
+7     8008 21 65 45             LD HL,$4565
+8     800B
+# file closed: 0039.asm

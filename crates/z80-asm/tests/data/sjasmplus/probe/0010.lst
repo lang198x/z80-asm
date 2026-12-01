@@ -1,0 +1,9 @@
+# file opened: 0010.asm
+1     0000               DEFINE X 5
+2     0000 3E 05         ld a,5
+3     0002               DEFINE Y ld b,2
+4     0002 06 02         ld b,2
+5     0004               DEFINE N 3
+6     0004 03 06 4E      db 3,3*2,"N"
+7     0007
+# file closed: 0010.asm

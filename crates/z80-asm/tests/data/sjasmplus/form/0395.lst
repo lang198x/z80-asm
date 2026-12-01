@@ -1,0 +1,5 @@
+# file opened: 0395.asm
+1     0000                      org $8000
+2     8000 DD 26 12             LD IXH,$12
+3     8003
+# file closed: 0395.asm

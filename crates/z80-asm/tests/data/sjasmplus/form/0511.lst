@@ -1,0 +1,5 @@
+# file opened: 0511.asm
+1     0000                      org $8000
+2     8000 CB 93                RES 2,E
+3     8002
+# file closed: 0511.asm

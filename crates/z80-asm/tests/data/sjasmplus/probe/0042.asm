@@ -1,0 +1,5 @@
+ STRUCT Pt
+x DS N
+ ENDS
+ DB Pt
+N EQU 4

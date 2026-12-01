@@ -1,0 +1,6 @@
+# file opened: 0061.asm
+1     0000 3E 01        lbl: ld a,1
+1     0002 06 02          ld b,2
+2     0004 10 FA         djnz lbl
+3     0006
+# file closed: 0061.asm

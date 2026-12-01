@@ -1,0 +1,7 @@
+# file opened: 0053.asm
+1     0000 3A            db ":"
+1     0001 01             db 1
+2     0002 3A            db ':'
+2     0003 02             db 2
+3     0004
+# file closed: 0053.asm

@@ -1,0 +1,5 @@
+# file opened: 0118.asm
+1     0000 62 6B         ld hl,de
+1     0002 44 4D          ld bc,hl
+2     0004
+# file closed: 0118.asm

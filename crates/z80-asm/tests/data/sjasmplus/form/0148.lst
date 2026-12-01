@@ -1,0 +1,5 @@
+# file opened: 0148.asm
+1     0000                      org $8000
+2     8000 E4 34 12             CALL PO,$1234
+3     8003
+# file closed: 0148.asm

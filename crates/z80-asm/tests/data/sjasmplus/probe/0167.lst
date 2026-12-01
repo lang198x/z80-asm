@@ -1,0 +1,7 @@
+# file opened: 0167.asm
+1     0000               DEVICE ZXSPECTRUMNEXT
+2     0000               SLOT 7
+3     0000               PAGE 223
+4     0000 01            db 1
+5     0001
+# file closed: 0167.asm

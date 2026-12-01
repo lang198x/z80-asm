@@ -1,0 +1,5 @@
+# file opened: 0293.asm
+1     0000                      org $8000
+2     8000 3A 34 12             LD A,($1234)
+3     8003
+# file closed: 0293.asm

@@ -1,0 +1,4 @@
+delay: EQU 0x0000802B
+delay.wait: EQU 0x0000802E
+loop: EQU 0x0000801B
+start: EQU 0x00008000

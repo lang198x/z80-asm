@@ -1,0 +1,5 @@
+# file opened: 0403.asm
+1     0000                      org $8000
+2     8000 DD 2E 12             LD IXL,$12
+3     8003
+# file closed: 0403.asm

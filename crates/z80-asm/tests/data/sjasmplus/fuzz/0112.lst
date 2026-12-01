@@ -1,0 +1,10 @@
+# file opened: 0112.asm
+1     0000                      org $8000
+2     8000 ED 31                ADD HL,A
+3     8002 FD CB 9C 7E          BIT 7,(IY-$64)
+4     8006 ED 32                ADD DE,A
+5     8008 CB 4C                BIT 1,H
+6     800A D4 3B AA             CALL NC,$AA3B
+7     800D FD CB 9D A6          RES 4,(IY-$63)
+8     8011
+# file closed: 0112.asm

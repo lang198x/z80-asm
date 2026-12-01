@@ -1,0 +1,10 @@
+# file opened: 0082.asm
+1     0000                      org $8000
+2     8000 35                   DEC (HL)
+3     8001 FD 44                LD B,IYH
+4     8003 CB 2B                SRA E
+5     8005 CE 25                ADC A,$25
+6     8007 CB A7                RES 4,A
+7     8009 3C                   INC A
+8     800A
+# file closed: 0082.asm

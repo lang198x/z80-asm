@@ -1,0 +1,10 @@
+# file opened: 0176.asm
+1     0000                      org $8000
+2     8000 CB 30                SLL B
+3     8002 B8                   CP B
+4     8003 ED 35 32 1C          ADD DE,$1C32
+5     8007 FD 34 C4             INC (IY-$3C)
+6     800A DD CB 22 FE          SET 7,(IX+$22)
+7     800E 7A                   LD A,D
+8     800F
+# file closed: 0176.asm

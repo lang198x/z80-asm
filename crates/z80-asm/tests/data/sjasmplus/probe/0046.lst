@@ -1,0 +1,11 @@
+# file opened: 0046.asm
+1     0000               MODULE m
+2     0000               STRUCT S
+3     0000 ~            f BYTE 0
+4     0000 ~            g WORD 0
+5     0000               ENDS
+6     0000 03 01         db S, S.g
+7     0002               ENDMODULE
+8     0002 03 01         db m.S, m.S.g
+9     0004
+# file closed: 0046.asm

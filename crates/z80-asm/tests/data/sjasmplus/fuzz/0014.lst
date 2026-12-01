@@ -1,0 +1,10 @@
+# file opened: 0014.asm
+1     0000                      org $8000
+2     8000 D2 CD 8A             JP NC,$8ACD
+3     8003 1F                   RRA
+4     8004 A6                   AND (HL)
+5     8005 AB                   XOR E
+6     8006 DD 25                DEC IXH
+7     8008 CB BF                RES 7,A
+8     800A
+# file closed: 0014.asm

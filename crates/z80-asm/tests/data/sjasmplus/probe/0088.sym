@@ -1,0 +1,2 @@
+top: EQU 0x00000000
+top.end: EQU 0x00000001

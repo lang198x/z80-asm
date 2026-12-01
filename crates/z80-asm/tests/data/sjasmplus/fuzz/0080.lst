@@ -1,0 +1,10 @@
+# file opened: 0080.asm
+1     0000                      org $8000
+2     8000 67                   LD H,A
+3     8001 CB 83                RES 0,E
+4     8003 F3                   DI
+5     8004 B0                   OR B
+6     8005 DD 8E 67             ADC A,(IX+$67)
+7     8008 22 41 73             LD ($7341),HL
+8     800B
+# file closed: 0080.asm

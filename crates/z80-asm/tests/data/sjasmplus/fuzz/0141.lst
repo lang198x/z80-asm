@@ -1,0 +1,10 @@
+# file opened: 0141.asm
+1     0000                      org $8000
+2     8000 ED 57                LD A,I
+3     8002 12                   LD (DE),A
+4     8003 7E                   LD A,(HL)
+5     8004 FD CB AB C6          SET 0,(IY-$55)
+6     8008 DD E9                JP (IX)
+7     800A 71                   LD (HL),C
+8     800B
+# file closed: 0141.asm

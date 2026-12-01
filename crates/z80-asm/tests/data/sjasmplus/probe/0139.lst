@@ -1,0 +1,10 @@
+# file opened: 0139.asm
+1     0000               MACRO nop2
+2     0000 ~             nop
+3     0000 ~             nop
+4     0000               ENDM
+5     0000               nop2
+5     0000 00          > nop
+5     0001 00          > nop
+6     0002
+# file closed: 0139.asm

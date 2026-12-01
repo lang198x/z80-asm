@@ -1,0 +1,10 @@
+# file opened: 0104.asm
+1     0000               IF 1
+2     0000              BITN equ 5
+3     0000              PAD equ 2
+4     0000               ENDIF
+5     0000 CB 6F         bit BITN,a
+6     0002 00 00         ds PAD
+7     0004 3E 01         ld a,1
+8     0006
+# file closed: 0104.asm

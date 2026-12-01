@@ -1,0 +1,10 @@
+# file opened: 0071.asm
+1     0000                      org $8000
+2     8000 45                   LD B,L
+3     8001 DD CB F6 5E          BIT 3,(IX-$0A)
+4     8005 CB 3E                SRL (HL)
+5     8007 CB 97                RES 2,A
+6     8009 2F                   CPL
+7     800A DD 95                SUB IXL
+8     800C
+# file closed: 0071.asm

@@ -1,0 +1,5 @@
+# file opened: 0474.asm
+1     0000                      org $8000
+2     8000 D1                   POP DE
+3     8001
+# file closed: 0474.asm

@@ -1,0 +1,5 @@
+# file opened: 0102.asm
+1     0000                      org $8000
+2     8000 CB 66                BIT 4,(HL)
+3     8002
+# file closed: 0102.asm

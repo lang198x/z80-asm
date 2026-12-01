@@ -1,0 +1,10 @@
+# file opened: 0072.asm
+1     0000                      org $8000
+2     8000 F4 95 05             CALL P,$0595
+3     8003 DD 94                SUB IXH
+4     8005 FD CB CF E6          SET 4,(IY-$31)
+5     8009 FD 63                LD IYH,E
+6     800B FD 25                DEC IYH
+7     800D 15                   DEC D
+8     800E
+# file closed: 0072.asm

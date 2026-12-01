@@ -1,0 +1,10 @@
+# file opened: 0001.asm
+1     0000                      org $8000
+2     8000 60                   LD H,B
+3     8001 FD AD                XOR IYL
+4     8003 CB 0B                RRC E
+5     8005 82                   ADD A,D
+6     8006 CB 2D                SRA L
+7     8008 DD CB 1C BE          RES 7,(IX+$1C)
+8     800C
+# file closed: 0001.asm

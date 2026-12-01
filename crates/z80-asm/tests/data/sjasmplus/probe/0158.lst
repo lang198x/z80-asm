@@ -1,0 +1,8 @@
+# file opened: 0158.asm
+1     0000              x equ $AA
+2     0000               MODULE foo
+3     0000              x equ $BB
+4     0000 BB            db x
+5     0001               ENDMODULE
+6     0001
+# file closed: 0158.asm

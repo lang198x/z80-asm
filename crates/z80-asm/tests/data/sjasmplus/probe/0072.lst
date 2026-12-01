@@ -1,0 +1,6 @@
+# file opened: 0072.asm
+1     0000 01 02 03 04   db 1,2,3,4
+2     0004               align 4
+3     0004 09            db 9
+4     0005
+# file closed: 0072.asm

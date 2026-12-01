@@ -1,0 +1,5 @@
+# file opened: 0731.asm
+1     0000                      org $8000
+2     8000 FD CB 05 26          SLA (IY+$05)
+3     8004
+# file closed: 0731.asm

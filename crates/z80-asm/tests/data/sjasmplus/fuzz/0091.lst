@@ -1,0 +1,10 @@
+# file opened: 0091.asm
+1     0000                      org $8000
+2     8000 23                   INC HL
+3     8001 CB E2                SET 4,D
+4     8003 CB 14                RL H
+5     8005 CB B8                RES 7,B
+6     8007 CB FA                SET 7,D
+7     8009 CB 26                SLA (HL)
+8     800B
+# file closed: 0091.asm

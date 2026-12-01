@@ -1,0 +1,5 @@
+# file opened: 0161.asm
+1     0000 CB 31         sli c
+2     0002 CB 30         SLI b
+3     0004
+# file closed: 0161.asm

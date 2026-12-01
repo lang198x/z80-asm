@@ -1,0 +1,5 @@
+# file opened: 0470.asm
+1     0000                      org $8000
+2     8000 ED AB                OUTD
+3     8002
+# file closed: 0470.asm

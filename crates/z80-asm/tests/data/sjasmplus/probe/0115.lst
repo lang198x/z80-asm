@@ -1,0 +1,23 @@
+# file opened: 0115.asm
+1     0000 71 23 70 23   ldi (hl),bc
+2     0004 73 23 72 23   ldi (hl),de
+3     0008 DD 71 05 DD   ldi (ix+5),bc
+3     000C 23 DD 70 05
+3     0010 DD 23
+4     0012 DD 73 05 DD   ldi (ix+5),de
+4     0016 23 DD 72 05
+4     001A DD 23
+5     001C DD 75 05 DD   ldi (ix+5),hl
+5     0020 23 DD 74 05
+5     0024 DD 23
+6     0026 FD 71 05 FD   ldi (iy+5),bc
+6     002A 23 FD 70 05
+6     002E FD 23
+7     0030 FD 73 05 FD   ldi (iy+5),de
+7     0034 23 FD 72 05
+7     0038 FD 23
+8     003A FD 75 05 FD   ldi (iy+5),hl
+8     003E 23 FD 74 05
+8     0042 FD 23
+9     0044
+# file closed: 0115.asm

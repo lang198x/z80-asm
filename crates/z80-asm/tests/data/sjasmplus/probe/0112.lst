@@ -1,0 +1,45 @@
+# file opened: 0112.asm
+ 1    0000 02 0B         ldd (bc),a
+ 2    0002 12 1B         ldd (de),a
+ 3    0004 77 2B         ldd (hl),a
+ 4    0006 70 2B         ldd (hl),b
+ 5    0008 71 2B         ldd (hl),c
+ 6    000A 72 2B         ldd (hl),d
+ 7    000C 73 2B         ldd (hl),e
+ 8    000E 74 2B         ldd (hl),h
+ 9    0010 75 2B         ldd (hl),l
+10    0012 DD 77 05 DD   ldd (ix+5),a
+10    0016 2B
+11    0017 DD 70 05 DD   ldd (ix+5),b
+11    001B 2B
+12    001C DD 71 05 DD   ldd (ix+5),c
+12    0020 2B
+13    0021 DD 72 05 DD   ldd (ix+5),d
+13    0025 2B
+14    0026 DD 73 05 DD   ldd (ix+5),e
+14    002A 2B
+15    002B DD 74 05 DD   ldd (ix+5),h
+15    002F 2B
+16    0030 DD 75 05 DD   ldd (ix+5),l
+16    0034 2B
+17    0035 FD 77 05 FD   ldd (iy+5),a
+17    0039 2B
+18    003A FD 70 05 FD   ldd (iy+5),b
+18    003E 2B
+19    003F FD 71 05 FD   ldd (iy+5),c
+19    0043 2B
+20    0044 FD 72 05 FD   ldd (iy+5),d
+20    0048 2B
+21    0049 FD 73 05 FD   ldd (iy+5),e
+21    004D 2B
+22    004E FD 74 05 FD   ldd (iy+5),h
+22    0052 2B
+23    0053 FD 75 05 FD   ldd (iy+5),l
+23    0057 2B
+24    0058 36 07 2B      ldd (hl),7
+25    005B DD 36 05 07   ldd (ix+5),7
+25    005F DD 2B
+26    0061 FD 36 05 07   ldd (iy+5),7
+26    0065 FD 2B
+27    0067
+# file closed: 0112.asm

@@ -1,0 +1,9 @@
+# file opened: 0019.asm
+1     0000              n equ 2
+2     0000               DUP n+1
+3     0000 00          > nop
+3     0001 00          > nop
+3     0002 00          > nop
+4     0003               EDUP
+5     0003
+# file closed: 0019.asm

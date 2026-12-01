@@ -1,0 +1,10 @@
+# file opened: 0085.asm
+1     0000                      org $8000
+2     8000 07                   RLCA
+3     8001 FD CB BA 6E          BIT 5,(IY-$46)
+4     8005 C7                   RST $00
+5     8006 DD 9D                SBC A,IXL
+6     8008 56                   LD D,(HL)
+7     8009 DD 84                ADD A,IXH
+8     800B
+# file closed: 0085.asm

@@ -1,0 +1,5 @@
+# file opened: 0166.asm
+1     0000                      org $8000
+2     8000 FE 12                CP $12
+3     8002
+# file closed: 0166.asm

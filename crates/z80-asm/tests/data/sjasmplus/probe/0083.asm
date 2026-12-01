@@ -1,0 +1,3 @@
+ DEFINE A1 3
+ DEFINE B1 A1+1
+ db B1

@@ -1,0 +1,5 @@
+# file opened: 0196.asm
+1     0000                      org $8000
+2     8000 E3                   EX (SP),HL
+3     8001
+# file closed: 0196.asm

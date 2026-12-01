@@ -1,0 +1,6 @@
+# file opened: 0100.asm
+1     0000              x .equ 5
+2     0000               .define V 6
+3     0000 05 06         .db x,6
+4     0002
+# file closed: 0100.asm

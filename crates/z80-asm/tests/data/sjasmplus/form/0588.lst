@@ -1,0 +1,5 @@
+# file opened: 0588.asm
+1     0000                      org $8000
+2     8000 FD CB 05 06          RLC (IY+$05)
+3     8004
+# file closed: 0588.asm

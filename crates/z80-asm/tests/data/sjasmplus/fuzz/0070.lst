@@ -1,0 +1,10 @@
+# file opened: 0070.asm
+1     0000                      org $8000
+2     8000 DD B5                OR IXL
+3     8002 CB 1B                RR E
+4     8004 CB 32                SLL D
+5     8006 1A                   LD A,(DE)
+6     8007 91                   SUB C
+7     8008 48                   LD C,B
+8     8009
+# file closed: 0070.asm

@@ -1,0 +1,9 @@
+0058.asm(1): warning[fwdref]: forward reference of symbol: IF later = 0
+# file opened: 0058.asm
+1     0000               IF later = 0
+2     0000 3E 01         ld a,1
+3     0002               ENDIF
+0058.asm(4): warning: Label has different value in pass 3: previous value 0 not equal 2
+4     0002 00           later: nop
+5     0003
+# file closed: 0058.asm

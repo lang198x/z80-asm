@@ -1,0 +1,5 @@
+# file opened: 0187.asm
+1     0000                      org $8000
+2     8000 DD 2D                DEC IXL
+3     8002
+# file closed: 0187.asm

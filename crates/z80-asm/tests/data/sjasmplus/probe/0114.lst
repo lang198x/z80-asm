@@ -1,0 +1,40 @@
+# file opened: 0114.asm
+ 1    0000 0A 03         ldi a,(bc)
+ 2    0002 1A 13         ldi a,(de)
+ 3    0004 7E 23         ldi a,(hl)
+ 4    0006 46 23         ldi b,(hl)
+ 5    0008 4E 23         ldi c,(hl)
+ 6    000A 56 23         ldi d,(hl)
+ 7    000C 5E 23         ldi e,(hl)
+ 8    000E 66 23         ldi h,(hl)
+ 9    0010 6E 23         ldi l,(hl)
+10    0012 DD 7E 05 DD   ldi a,(ix+5)
+10    0016 23
+11    0017 DD 46 05 DD   ldi b,(ix+5)
+11    001B 23
+12    001C DD 4E 05 DD   ldi c,(ix+5)
+12    0020 23
+13    0021 DD 56 05 DD   ldi d,(ix+5)
+13    0025 23
+14    0026 DD 5E 05 DD   ldi e,(ix+5)
+14    002A 23
+15    002B DD 66 05 DD   ldi h,(ix+5)
+15    002F 23
+16    0030 DD 6E 05 DD   ldi l,(ix+5)
+16    0034 23
+17    0035 FD 7E 05 FD   ldi a,(iy+5)
+17    0039 23
+18    003A FD 46 05 FD   ldi b,(iy+5)
+18    003E 23
+19    003F FD 4E 05 FD   ldi c,(iy+5)
+19    0043 23
+20    0044 FD 56 05 FD   ldi d,(iy+5)
+20    0048 23
+21    0049 FD 5E 05 FD   ldi e,(iy+5)
+21    004D 23
+22    004E FD 66 05 FD   ldi h,(iy+5)
+22    0052 23
+23    0053 FD 6E 05 FD   ldi l,(iy+5)
+23    0057 23
+24    0058
+# file closed: 0114.asm

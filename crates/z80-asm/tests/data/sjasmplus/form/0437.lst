@@ -1,0 +1,5 @@
+# file opened: 0437.asm
+1     0000                      org $8000
+2     8000 FD F9                LD SP,IY
+3     8002
+# file closed: 0437.asm

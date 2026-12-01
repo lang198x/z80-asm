@@ -1,0 +1,9 @@
+# file opened: 0044.asm
+1     0000               STRUCT S
+2     0000 ~            a BYTE 0
+3     0000 ~            b BYTE 0
+4     0000               ENDS
+5     0000 00 00 00...  buf ds S * 3
+6     0006 09            db 9
+7     0007
+# file closed: 0044.asm

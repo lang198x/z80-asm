@@ -1,0 +1,10 @@
+# file opened: 0012.asm
+1     0000                      org $8000
+2     8000 C4 06 96             CALL NZ,$9606
+3     8003 FD 19                ADD IY,DE
+4     8005 61                   LD H,C
+5     8006 DD 4C                LD C,IXH
+6     8008 FD 7D                LD A,IYL
+7     800A 73                   LD (HL),E
+8     800B
+# file closed: 0012.asm

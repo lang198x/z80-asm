@@ -1,0 +1,7 @@
+# file opened: 0103.asm
+1     0000 61 62 00     	dz "ab"
+2     0003 61 E2 03 63  	dc "ab",3,"cd"
+2     0007 E4
+3     0008 01 02 00     	dz 1,2
+4     000B
+# file closed: 0103.asm

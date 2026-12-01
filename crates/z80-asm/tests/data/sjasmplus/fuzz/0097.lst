@@ -1,0 +1,10 @@
+# file opened: 0097.asm
+1     0000                      org $8000
+2     8000 DD CB EF 96          RES 2,(IX-$11)
+3     8004 ED A1                CPI
+4     8006 CB E3                SET 4,E
+5     8008 FF                   RST $38
+6     8009 DD 2D                DEC IXL
+7     800B 2E F0                LD L,$F0
+8     800D
+# file closed: 0097.asm

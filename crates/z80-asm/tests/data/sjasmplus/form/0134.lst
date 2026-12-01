@@ -1,0 +1,5 @@
+# file opened: 0134.asm
+1     0000                      org $8000
+2     8000 FD CB 05 7E          BIT 7,(IY+$05)
+3     8004
+# file closed: 0134.asm

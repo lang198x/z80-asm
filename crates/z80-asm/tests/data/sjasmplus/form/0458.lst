@@ -1,0 +1,5 @@
+# file opened: 0458.asm
+1     0000                      org $8000
+2     8000 B5                   OR L
+3     8001
+# file closed: 0458.asm

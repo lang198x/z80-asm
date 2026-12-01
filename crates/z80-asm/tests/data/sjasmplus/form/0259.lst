@@ -1,0 +1,5 @@
+# file opened: 0259.asm
+1     0000                      org $8000
+2     8000 71                   LD (HL),C
+3     8001
+# file closed: 0259.asm

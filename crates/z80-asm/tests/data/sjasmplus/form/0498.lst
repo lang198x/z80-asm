@@ -1,0 +1,5 @@
+# file opened: 0498.asm
+1     0000                      org $8000
+2     8000 CB 88                RES 1,B
+3     8002
+# file closed: 0498.asm

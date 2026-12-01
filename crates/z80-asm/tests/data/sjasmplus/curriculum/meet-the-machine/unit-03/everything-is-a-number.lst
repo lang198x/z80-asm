@@ -1,0 +1,35 @@
+# file opened: everything-is-a-number.asm
+ 1    0000              ; ============================================================================
+ 2    0000              ; PRIMER — Beat 3: Everything Is a Number
+ 3    0000              ; ============================================================================
+ 4    0000              ; A register holds a byte: a number from 0 to 255. That's all it holds. It
+ 5    0000              ; does NOT hold a "letter" or a "colour" or a "pixel pattern" — those are just
+ 6    0000              ; things we decide a number means. The byte has no type; meaning is whatever
+ 7    0000              ; you choose to DO with it.
+ 8    0000              ;
+ 9    0000              ; To prove the machine doesn't know a letter from a number, we load the
+10    0000              ; LETTER 'A' — and the register just fills with 65. Because that's what 'A'
+11    0000              ; is: the number 65. These four lines would ALL put the same byte in A:
+12    0000              ;
+13    0000              ;       ld a, 65            ; decimal
+14    0000              ;       ld a, $41           ; hex      ($ means hex; $41 = 65)
+15    0000              ;       ld a, 'A'           ; a letter (the machine sees its code, 65)
+16    0000              ;       ld a, %01000001     ; binary   (a row of bits — also a pixel pattern!)
+17    0000              ;
+18    0000              ; All four are the byte $41. Open the register view and you'll see A = $41
+19    0000              ; (65) however you wrote it. We use the letter here because it's the most
+20    0000              ; surprising: a "letter" was a number all along.
+21    0000              ; ============================================================================
+22    0000
+23    0000                          org     32768
+24    8000
+25    8000              start:
+26    8000 3E 41                    ld      a, 'A'           ; load the LETTER 'A' — to the CPU, just 65
+27    8002 D3 FE                    out     ($FE), a         ; show it on the border (65 -> low 3 bits = 1 = blue)
+28    8004
+29    8004              .loop:
+30    8004 76                       halt
+31    8005 18 FD                    jr      .loop
+32    8007
+33    8007                          end     start
+# file closed: everything-is-a-number.asm

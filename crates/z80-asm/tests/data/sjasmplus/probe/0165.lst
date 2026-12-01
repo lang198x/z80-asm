@@ -1,0 +1,12 @@
+# file opened: 0165.asm
+ 1    0000 30 01         jr nc,1F
+ 2    0002 00            nop
+ 3    0003 00           1 nop
+ 4    0004 18 FD         jr 1B
+ 5    0006 00           1: nop
+ 6    0007 10 FD         djnz 1b
+ 7    0009 C3 0F 00      jp 12F
+ 8    000C CD 0F 00      call 12f
+ 9    000F 00           12 nop
+10    0010
+# file closed: 0165.asm

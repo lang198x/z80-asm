@@ -1,0 +1,9 @@
+# file opened: 0096.asm
+1     0000              g1:
+2     0000 00           .l nop
+3     0001 18 FD         jr .l
+4     0003              g2:
+5     0003 00           .l nop
+6     0004 18 FA         jr g1.l
+7     0006
+# file closed: 0096.asm

@@ -1,0 +1,5 @@
+# file opened: 0082.asm
+0082.asm(1): warning: value 0x100 is truncated to 8bit value: 0x00
+1     0000 00            db 256
+2     0001
+# file closed: 0082.asm

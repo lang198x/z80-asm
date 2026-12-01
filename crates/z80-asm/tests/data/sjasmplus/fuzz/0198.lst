@@ -1,0 +1,10 @@
+# file opened: 0198.asm
+1     0000                      org $8000
+2     8000 53                   LD D,E
+3     8001 CF                   RST $08
+4     8002 FD CB BF BE          RES 7,(IY-$41)
+5     8006 CB A6                RES 4,(HL)
+6     8008 DB D3                IN A,($D3)
+7     800A C0                   RET NZ
+8     800B
+# file closed: 0198.asm

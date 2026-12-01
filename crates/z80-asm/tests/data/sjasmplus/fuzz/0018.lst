@@ -1,0 +1,10 @@
+# file opened: 0018.asm
+1     0000                      org $8000
+2     8000 CB 23                SLA E
+3     8002 63                   LD H,E
+4     8003 A5                   AND L
+5     8004 FD CB 32 8E          RES 1,(IY+$32)
+6     8008 CB 82                RES 0,D
+7     800A 33                   INC SP
+8     800B
+# file closed: 0018.asm

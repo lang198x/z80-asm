@@ -1,0 +1,15 @@
+ DEFINE DFLAG
+CONST equ 7
+LBL: nop
+ IFDEF DFLAG
+ ld a,1
+ ENDIF
+ IFDEF CONST
+ ld a,2
+ ENDIF
+ IFDEF LBL
+ ld a,3
+ ENDIF
+ IFNDEF NOPE
+ ld a,4
+ ENDIF

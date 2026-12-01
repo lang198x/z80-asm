@@ -1,0 +1,10 @@
+# file opened: 0174.asm
+1     0000                      org $8000
+2     8000 D4 8D 70             CALL NC,$708D
+3     8003 ED 6F                RLD
+4     8005 68                   LD L,B
+5     8006 4E                   LD C,(HL)
+6     8007 CB 93                RES 2,E
+7     8009 BA                   CP D
+8     800A
+# file closed: 0174.asm

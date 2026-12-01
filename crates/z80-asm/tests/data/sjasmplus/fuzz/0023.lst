@@ -1,0 +1,10 @@
+# file opened: 0023.asm
+1     0000                      org $8000
+2     8000 DC E5 C9             CALL C,$C9E5
+3     8003 CB B0                RES 6,B
+4     8005 DD CB 78 26          SLA (IX+$78)
+5     8009 CB 2F                SRA A
+6     800B CB A7                RES 4,A
+7     800D DD 67                LD IXH,A
+8     800F
+# file closed: 0023.asm

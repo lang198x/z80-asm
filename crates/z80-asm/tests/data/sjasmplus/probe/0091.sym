@@ -1,0 +1,4 @@
+first: EQU 0x00000000
+first.l: EQU 0x00000000
+second: EQU 0x00000001
+second.l: EQU 0x00000001

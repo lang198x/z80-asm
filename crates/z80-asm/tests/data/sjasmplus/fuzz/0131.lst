@@ -1,0 +1,10 @@
+# file opened: 0131.asm
+1     0000                      org $8000
+2     8000 DD 34 8F             INC (IX-$71)
+3     8003 CB B9                RES 7,C
+4     8005 DD 23                INC IX
+5     8007 DD 71 C8             LD (IX-$38),C
+6     800A CB 42                BIT 0,D
+7     800C 98                   SBC A,B
+8     800D
+# file closed: 0131.asm

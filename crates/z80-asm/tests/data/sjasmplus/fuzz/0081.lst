@@ -1,0 +1,10 @@
+# file opened: 0081.asm
+1     0000                      org $8000
+2     8000 CB B2                RES 6,D
+3     8002 88                   ADC A,B
+4     8003 FD 7D                LD A,IYL
+5     8005 97                   SUB A
+6     8006 CB 15                RL L
+7     8008 ED 41                OUT (C),B
+8     800A
+# file closed: 0081.asm

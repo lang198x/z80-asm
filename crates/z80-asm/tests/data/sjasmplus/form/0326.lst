@@ -1,0 +1,5 @@
+# file opened: 0326.asm
+1     0000                      org $8000
+2     8000 DD 4E 05             LD C,(IX+$05)
+3     8003
+# file closed: 0326.asm

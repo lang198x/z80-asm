@@ -1,0 +1,8 @@
+0026.asm(1): warning[fwdref]: forward reference of symbol: IF later
+# file opened: 0026.asm
+1     0000               IF later
+2     0000 ~             ld a,1
+3     0000               ENDIF
+4     0000 00           later: nop
+5     0001
+# file closed: 0026.asm

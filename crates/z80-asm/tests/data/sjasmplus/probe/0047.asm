@@ -1,0 +1,5 @@
+ STRUCT R
+ BYTE 9
+f BYTE 0
+ ENDS
+ db R, R.f

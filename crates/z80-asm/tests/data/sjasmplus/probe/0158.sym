@@ -1,0 +1,2 @@
+foo.x: EQU 0x000000BB
+x: EQU 0x000000AA

@@ -1,0 +1,1265 @@
+file	suite	cpu	outcome	case
+curriculum/meet-the-machine/unit-01/border.asm	curriculum	Z80	digest	meet-the-machine/unit-01
+curriculum/meet-the-machine/unit-02/longer-trip.asm	curriculum	Z80	digest	meet-the-machine/unit-02/longer-trip
+curriculum/meet-the-machine/unit-02/registers.asm	curriculum	Z80	digest	meet-the-machine/unit-02/registers
+curriculum/meet-the-machine/unit-03/everything-is-a-number.asm	curriculum	Z80	digest	meet-the-machine/unit-03
+curriculum/meet-the-machine/unit-04/numbered-boxes.asm	curriculum	Z80	digest	meet-the-machine/unit-04/numbered-boxes
+curriculum/meet-the-machine/unit-04/two-boxes.asm	curriculum	Z80	digest	meet-the-machine/unit-04/two-boxes
+curriculum/meet-the-machine/unit-05/dashed-line.asm	curriculum	Z80	digest	meet-the-machine/unit-05/dashed-line
+curriculum/meet-the-machine/unit-05/screen-is-memory.asm	curriculum	Z80	digest	meet-the-machine/unit-05/screen-is-memory
+curriculum/meet-the-machine/unit-06/colour-block.asm	curriculum	Z80	digest	meet-the-machine/unit-06/colour-block
+curriculum/meet-the-machine/unit-06/colour-map.asm	curriculum	Z80	digest	meet-the-machine/unit-06/colour-map
+curriculum/meet-the-machine/unit-07/test-and-jump.asm	curriculum	Z80	digest	meet-the-machine/unit-07/test-and-jump
+curriculum/meet-the-machine/unit-07/three-way.asm	curriculum	Z80	digest	meet-the-machine/unit-07/three-way
+curriculum/meet-the-machine/unit-08/read-a-key.asm	curriculum	Z80	digest	meet-the-machine/unit-08
+curriculum/meet-the-machine/unit-09/a-finger-on-the-boxes.asm	curriculum	Z80	digest	meet-the-machine/unit-09
+curriculum/meet-the-machine/unit-10/counting-toward-zero.asm	curriculum	Z80	digest	meet-the-machine/unit-10/counting-toward-zero
+curriculum/meet-the-machine/unit-10/fill-pixel-row.asm	curriculum	Z80	digest	meet-the-machine/unit-10/fill-pixel-row
+curriculum/meet-the-machine/unit-11/call-and-return.asm	curriculum	Z80	digest	meet-the-machine/unit-11
+curriculum/meet-the-machine/unit-12/arithmetic.asm	curriculum	Z80	digest	meet-the-machine/unit-12
+curriculum/meet-the-machine/unit-13/working-with-bits.asm	curriculum	Z80	digest	meet-the-machine/unit-13
+curriculum/meet-the-machine/unit-14/bigger-than-a-byte.asm	curriculum	Z80	digest	meet-the-machine/unit-14
+curriculum/meet-the-machine/unit-15/beeper.asm	curriculum	Z80	digest	meet-the-machine/unit-15
+curriculum/meet-the-machine/unit-16/no-safety-net.asm	curriculum	Z80	digest	meet-the-machine/unit-16
+curriculum/shadowkeep/unit-01/steps/step-01.asm	curriculum	Z80	digest	shadowkeep/unit-01/step-01
+curriculum/shadowkeep/unit-01/steps/step-02.asm	curriculum	Z80	digest	shadowkeep/unit-01/step-02
+curriculum/shadowkeep/unit-02/steps/step-00.asm	curriculum	Z80	digest	shadowkeep/unit-02/step-00
+curriculum/shadowkeep/unit-02/steps/step-01.asm	curriculum	Z80	digest	shadowkeep/unit-02/step-01
+curriculum/shadowkeep/unit-03/steps/step-00.asm	curriculum	Z80	digest	shadowkeep/unit-03/step-00
+curriculum/shadowkeep/unit-03/steps/step-01.asm	curriculum	Z80	digest	shadowkeep/unit-03/step-01
+curriculum/shadowkeep/unit-04/steps/step-00.asm	curriculum	Z80	digest	shadowkeep/unit-04/step-00
+curriculum/shadowkeep/unit-04/steps/step-01.asm	curriculum	Z80	digest	shadowkeep/unit-04/step-01
+curriculum/shadowkeep/unit-05/steps/step-00.asm	curriculum	Z80	digest	shadowkeep/unit-05/step-00
+curriculum/shadowkeep/unit-05/steps/step-01.asm	curriculum	Z80	digest	shadowkeep/unit-05/step-01
+curriculum/shadowkeep/unit-06/steps/step-00.asm	curriculum	Z80	digest	shadowkeep/unit-06/step-00
+curriculum/shadowkeep/unit-06/steps/step-01.asm	curriculum	Z80	digest	shadowkeep/unit-06/step-01
+curriculum/shadowkeep/unit-07/steps/step-00.asm	curriculum	Z80	digest	shadowkeep/unit-07/step-00
+curriculum/shadowkeep/unit-07/steps/step-01.asm	curriculum	Z80	digest	shadowkeep/unit-07/step-01
+curriculum/shadowkeep/unit-08/steps/step-00.asm	curriculum	Z80	digest	shadowkeep/unit-08/step-00
+curriculum/shadowkeep/unit-08/steps/step-01.asm	curriculum	Z80	digest	shadowkeep/unit-08/step-01
+curriculum/shadowkeep/unit-09/steps/step-00.asm	curriculum	Z80	digest	shadowkeep/unit-09/step-00
+curriculum/shadowkeep/unit-09/steps/step-01.asm	curriculum	Z80	digest	shadowkeep/unit-09/step-01
+curriculum/shadowkeep/unit-09/steps/step-02.asm	curriculum	Z80	digest	shadowkeep/unit-09/step-02
+curriculum/shadowkeep/unit-10/steps/step-00.asm	curriculum	Z80	digest	shadowkeep/unit-10/step-00
+curriculum/shadowkeep/unit-10/steps/step-01.asm	curriculum	Z80	digest	shadowkeep/unit-10/step-01
+curriculum/shadowkeep/unit-10/steps/step-02.asm	curriculum	Z80	digest	shadowkeep/unit-10/step-02
+curriculum/shadowkeep/unit-11/steps/step-00.asm	curriculum	Z80	digest	shadowkeep/unit-11/step-00
+curriculum/shadowkeep/unit-11/steps/step-01.asm	curriculum	Z80	digest	shadowkeep/unit-11/step-01
+curriculum/shadowkeep/unit-11/steps/step-02.asm	curriculum	Z80	digest	shadowkeep/unit-11/step-02
+curriculum/shadowkeep/unit-12/steps/step-00.asm	curriculum	Z80	digest	shadowkeep/unit-12/step-00
+curriculum/shadowkeep/unit-12/steps/step-01.asm	curriculum	Z80	digest	shadowkeep/unit-12/step-01
+curriculum/shadowkeep/unit-12/steps/step-02.asm	curriculum	Z80	digest	shadowkeep/unit-12/step-02
+curriculum/shadowkeep/unit-13/steps/step-00.asm	curriculum	Z80	digest	shadowkeep/unit-13/step-00
+curriculum/shadowkeep/unit-13/steps/step-01.asm	curriculum	Z80	digest	shadowkeep/unit-13/step-01
+curriculum/shadowkeep/unit-14/steps/step-00.asm	curriculum	Z80	digest	shadowkeep/unit-14/step-00
+curriculum/shadowkeep/unit-14/steps/step-01.asm	curriculum	Z80	digest	shadowkeep/unit-14/step-01
+curriculum/shadowkeep/unit-15/steps/step-00.asm	curriculum	Z80	digest	shadowkeep/unit-15/step-00
+curriculum/shadowkeep/unit-15/steps/step-01.asm	curriculum	Z80	digest	shadowkeep/unit-15/step-01
+curriculum/shadowkeep/unit-16/steps/step-00.asm	curriculum	Z80	digest	shadowkeep/unit-16/step-00
+curriculum/shadowkeep/unit-16/steps/step-01.asm	curriculum	Z80	digest	shadowkeep/unit-16/step-01
+curriculum/shadowkeep/unit-17/steps/step-00.asm	curriculum	Z80	digest	shadowkeep/unit-17/step-00
+curriculum/shadowkeep/unit-17/steps/step-01.asm	curriculum	Z80	digest	shadowkeep/unit-17/step-01
+curriculum/shadowkeep/unit-18/steps/step-00.asm	curriculum	Z80	digest	shadowkeep/unit-18/step-00
+curriculum/shadowkeep/unit-18/steps/step-01.asm	curriculum	Z80	digest	shadowkeep/unit-18/step-01
+curriculum/shadowkeep/unit-19/steps/step-00.asm	curriculum	Z80	digest	shadowkeep/unit-19/step-00
+curriculum/shadowkeep/unit-19/steps/step-01.asm	curriculum	Z80	digest	shadowkeep/unit-19/step-01
+curriculum/shadowkeep/unit-19/steps/step-02.asm	curriculum	Z80	digest	shadowkeep/unit-19/step-02
+form/0001.asm	form	Z80	bytes	ADC A,(HL)
+form/0002.asm	form	Z80	bytes	ADC A,(IX+d)
+form/0003.asm	form	Z80	bytes	ADC A,(IY+d)
+form/0004.asm	form	Z80	bytes	ADC A,A
+form/0005.asm	form	Z80	bytes	ADC A,B
+form/0006.asm	form	Z80	bytes	ADC A,C
+form/0007.asm	form	Z80	bytes	ADC A,D
+form/0008.asm	form	Z80	bytes	ADC A,E
+form/0009.asm	form	Z80	bytes	ADC A,H
+form/0010.asm	form	Z80	bytes	ADC A,IXH
+form/0011.asm	form	Z80	bytes	ADC A,IXL
+form/0012.asm	form	Z80	bytes	ADC A,IYH
+form/0013.asm	form	Z80	bytes	ADC A,IYL
+form/0014.asm	form	Z80	bytes	ADC A,L
+form/0015.asm	form	Z80	bytes	ADC A,n
+form/0016.asm	form	Z80	bytes	ADC HL,BC
+form/0017.asm	form	Z80	bytes	ADC HL,DE
+form/0018.asm	form	Z80	bytes	ADC HL,HL
+form/0019.asm	form	Z80	bytes	ADC HL,SP
+form/0020.asm	form	Z80	bytes	ADD A,(HL)
+form/0021.asm	form	Z80	bytes	ADD A,(IX+d)
+form/0022.asm	form	Z80	bytes	ADD A,(IY+d)
+form/0023.asm	form	Z80	bytes	ADD A,A
+form/0024.asm	form	Z80	bytes	ADD A,B
+form/0025.asm	form	Z80	bytes	ADD A,C
+form/0026.asm	form	Z80	bytes	ADD A,D
+form/0027.asm	form	Z80	bytes	ADD A,E
+form/0028.asm	form	Z80	bytes	ADD A,H
+form/0029.asm	form	Z80	bytes	ADD A,IXH
+form/0030.asm	form	Z80	bytes	ADD A,IXL
+form/0031.asm	form	Z80	bytes	ADD A,IYH
+form/0032.asm	form	Z80	bytes	ADD A,IYL
+form/0033.asm	form	Z80	bytes	ADD A,L
+form/0034.asm	form	Z80	bytes	ADD A,n
+form/0035.asm	form	Z80	bytes	ADD HL,BC
+form/0036.asm	form	Z80	bytes	ADD HL,DE
+form/0037.asm	form	Z80	bytes	ADD HL,HL
+form/0038.asm	form	Z80	bytes	ADD HL,SP
+form/0039.asm	form	Z80	bytes	ADD IX,BC
+form/0040.asm	form	Z80	bytes	ADD IX,DE
+form/0041.asm	form	Z80	bytes	ADD IX,IX
+form/0042.asm	form	Z80	bytes	ADD IX,SP
+form/0043.asm	form	Z80	bytes	ADD IY,BC
+form/0044.asm	form	Z80	bytes	ADD IY,DE
+form/0045.asm	form	Z80	bytes	ADD IY,IY
+form/0046.asm	form	Z80	bytes	ADD IY,SP
+form/0047.asm	form	Z80	bytes	AND (HL)
+form/0048.asm	form	Z80	bytes	AND (IX+d)
+form/0049.asm	form	Z80	bytes	AND (IY+d)
+form/0050.asm	form	Z80	bytes	AND A
+form/0051.asm	form	Z80	bytes	AND B
+form/0052.asm	form	Z80	bytes	AND C
+form/0053.asm	form	Z80	bytes	AND D
+form/0054.asm	form	Z80	bytes	AND E
+form/0055.asm	form	Z80	bytes	AND H
+form/0056.asm	form	Z80	bytes	AND IXH
+form/0057.asm	form	Z80	bytes	AND IXL
+form/0058.asm	form	Z80	bytes	AND IYH
+form/0059.asm	form	Z80	bytes	AND IYL
+form/0060.asm	form	Z80	bytes	AND L
+form/0061.asm	form	Z80	bytes	AND n
+form/0062.asm	form	Z80	bytes	BIT 0,(HL)
+form/0063.asm	form	Z80	bytes	BIT 0,(IX+d)
+form/0064.asm	form	Z80	bytes	BIT 0,(IY+d)
+form/0065.asm	form	Z80	bytes	BIT 0,A
+form/0066.asm	form	Z80	bytes	BIT 0,B
+form/0067.asm	form	Z80	bytes	BIT 0,C
+form/0068.asm	form	Z80	bytes	BIT 0,D
+form/0069.asm	form	Z80	bytes	BIT 0,E
+form/0070.asm	form	Z80	bytes	BIT 0,H
+form/0071.asm	form	Z80	bytes	BIT 0,L
+form/0072.asm	form	Z80	bytes	BIT 1,(HL)
+form/0073.asm	form	Z80	bytes	BIT 1,(IX+d)
+form/0074.asm	form	Z80	bytes	BIT 1,(IY+d)
+form/0075.asm	form	Z80	bytes	BIT 1,A
+form/0076.asm	form	Z80	bytes	BIT 1,B
+form/0077.asm	form	Z80	bytes	BIT 1,C
+form/0078.asm	form	Z80	bytes	BIT 1,D
+form/0079.asm	form	Z80	bytes	BIT 1,E
+form/0080.asm	form	Z80	bytes	BIT 1,H
+form/0081.asm	form	Z80	bytes	BIT 1,L
+form/0082.asm	form	Z80	bytes	BIT 2,(HL)
+form/0083.asm	form	Z80	bytes	BIT 2,(IX+d)
+form/0084.asm	form	Z80	bytes	BIT 2,(IY+d)
+form/0085.asm	form	Z80	bytes	BIT 2,A
+form/0086.asm	form	Z80	bytes	BIT 2,B
+form/0087.asm	form	Z80	bytes	BIT 2,C
+form/0088.asm	form	Z80	bytes	BIT 2,D
+form/0089.asm	form	Z80	bytes	BIT 2,E
+form/0090.asm	form	Z80	bytes	BIT 2,H
+form/0091.asm	form	Z80	bytes	BIT 2,L
+form/0092.asm	form	Z80	bytes	BIT 3,(HL)
+form/0093.asm	form	Z80	bytes	BIT 3,(IX+d)
+form/0094.asm	form	Z80	bytes	BIT 3,(IY+d)
+form/0095.asm	form	Z80	bytes	BIT 3,A
+form/0096.asm	form	Z80	bytes	BIT 3,B
+form/0097.asm	form	Z80	bytes	BIT 3,C
+form/0098.asm	form	Z80	bytes	BIT 3,D
+form/0099.asm	form	Z80	bytes	BIT 3,E
+form/0100.asm	form	Z80	bytes	BIT 3,H
+form/0101.asm	form	Z80	bytes	BIT 3,L
+form/0102.asm	form	Z80	bytes	BIT 4,(HL)
+form/0103.asm	form	Z80	bytes	BIT 4,(IX+d)
+form/0104.asm	form	Z80	bytes	BIT 4,(IY+d)
+form/0105.asm	form	Z80	bytes	BIT 4,A
+form/0106.asm	form	Z80	bytes	BIT 4,B
+form/0107.asm	form	Z80	bytes	BIT 4,C
+form/0108.asm	form	Z80	bytes	BIT 4,D
+form/0109.asm	form	Z80	bytes	BIT 4,E
+form/0110.asm	form	Z80	bytes	BIT 4,H
+form/0111.asm	form	Z80	bytes	BIT 4,L
+form/0112.asm	form	Z80	bytes	BIT 5,(HL)
+form/0113.asm	form	Z80	bytes	BIT 5,(IX+d)
+form/0114.asm	form	Z80	bytes	BIT 5,(IY+d)
+form/0115.asm	form	Z80	bytes	BIT 5,A
+form/0116.asm	form	Z80	bytes	BIT 5,B
+form/0117.asm	form	Z80	bytes	BIT 5,C
+form/0118.asm	form	Z80	bytes	BIT 5,D
+form/0119.asm	form	Z80	bytes	BIT 5,E
+form/0120.asm	form	Z80	bytes	BIT 5,H
+form/0121.asm	form	Z80	bytes	BIT 5,L
+form/0122.asm	form	Z80	bytes	BIT 6,(HL)
+form/0123.asm	form	Z80	bytes	BIT 6,(IX+d)
+form/0124.asm	form	Z80	bytes	BIT 6,(IY+d)
+form/0125.asm	form	Z80	bytes	BIT 6,A
+form/0126.asm	form	Z80	bytes	BIT 6,B
+form/0127.asm	form	Z80	bytes	BIT 6,C
+form/0128.asm	form	Z80	bytes	BIT 6,D
+form/0129.asm	form	Z80	bytes	BIT 6,E
+form/0130.asm	form	Z80	bytes	BIT 6,H
+form/0131.asm	form	Z80	bytes	BIT 6,L
+form/0132.asm	form	Z80	bytes	BIT 7,(HL)
+form/0133.asm	form	Z80	bytes	BIT 7,(IX+d)
+form/0134.asm	form	Z80	bytes	BIT 7,(IY+d)
+form/0135.asm	form	Z80	bytes	BIT 7,A
+form/0136.asm	form	Z80	bytes	BIT 7,B
+form/0137.asm	form	Z80	bytes	BIT 7,C
+form/0138.asm	form	Z80	bytes	BIT 7,D
+form/0139.asm	form	Z80	bytes	BIT 7,E
+form/0140.asm	form	Z80	bytes	BIT 7,H
+form/0141.asm	form	Z80	bytes	BIT 7,L
+form/0142.asm	form	Z80	bytes	CALL C,nn
+form/0143.asm	form	Z80	bytes	CALL M,nn
+form/0144.asm	form	Z80	bytes	CALL NC,nn
+form/0145.asm	form	Z80	bytes	CALL NZ,nn
+form/0146.asm	form	Z80	bytes	CALL P,nn
+form/0147.asm	form	Z80	bytes	CALL PE,nn
+form/0148.asm	form	Z80	bytes	CALL PO,nn
+form/0149.asm	form	Z80	bytes	CALL Z,nn
+form/0150.asm	form	Z80	bytes	CALL nn
+form/0151.asm	form	Z80	bytes	CCF 
+form/0152.asm	form	Z80	bytes	CP (HL)
+form/0153.asm	form	Z80	bytes	CP (IX+d)
+form/0154.asm	form	Z80	bytes	CP (IY+d)
+form/0155.asm	form	Z80	bytes	CP A
+form/0156.asm	form	Z80	bytes	CP B
+form/0157.asm	form	Z80	bytes	CP C
+form/0158.asm	form	Z80	bytes	CP D
+form/0159.asm	form	Z80	bytes	CP E
+form/0160.asm	form	Z80	bytes	CP H
+form/0161.asm	form	Z80	bytes	CP IXH
+form/0162.asm	form	Z80	bytes	CP IXL
+form/0163.asm	form	Z80	bytes	CP IYH
+form/0164.asm	form	Z80	bytes	CP IYL
+form/0165.asm	form	Z80	bytes	CP L
+form/0166.asm	form	Z80	bytes	CP n
+form/0167.asm	form	Z80	bytes	CPD 
+form/0168.asm	form	Z80	bytes	CPDR 
+form/0169.asm	form	Z80	bytes	CPI 
+form/0170.asm	form	Z80	bytes	CPIR 
+form/0171.asm	form	Z80	bytes	CPL 
+form/0172.asm	form	Z80	bytes	DAA 
+form/0173.asm	form	Z80	bytes	DEC (HL)
+form/0174.asm	form	Z80	bytes	DEC (IX+d)
+form/0175.asm	form	Z80	bytes	DEC (IY+d)
+form/0176.asm	form	Z80	bytes	DEC A
+form/0177.asm	form	Z80	bytes	DEC B
+form/0178.asm	form	Z80	bytes	DEC BC
+form/0179.asm	form	Z80	bytes	DEC C
+form/0180.asm	form	Z80	bytes	DEC D
+form/0181.asm	form	Z80	bytes	DEC DE
+form/0182.asm	form	Z80	bytes	DEC E
+form/0183.asm	form	Z80	bytes	DEC H
+form/0184.asm	form	Z80	bytes	DEC HL
+form/0185.asm	form	Z80	bytes	DEC IX
+form/0186.asm	form	Z80	bytes	DEC IXH
+form/0187.asm	form	Z80	bytes	DEC IXL
+form/0188.asm	form	Z80	bytes	DEC IY
+form/0189.asm	form	Z80	bytes	DEC IYH
+form/0190.asm	form	Z80	bytes	DEC IYL
+form/0191.asm	form	Z80	bytes	DEC L
+form/0192.asm	form	Z80	bytes	DEC SP
+form/0193.asm	form	Z80	bytes	DI 
+form/0194.asm	form	Z80	bytes	DJNZ e
+form/0195.asm	form	Z80	bytes	EI 
+form/0196.asm	form	Z80	bytes	EX (SP),HL
+form/0197.asm	form	Z80	bytes	EX (SP),IX
+form/0198.asm	form	Z80	bytes	EX (SP),IY
+form/0199.asm	form	Z80	bytes	EX AF,AF'
+form/0200.asm	form	Z80	bytes	EX DE,HL
+form/0201.asm	form	Z80	bytes	EXX 
+form/0202.asm	form	Z80	bytes	HALT 
+form/0203.asm	form	Z80	bytes	IM 0
+form/0204.asm	form	Z80	bytes	IM 1
+form/0205.asm	form	Z80	bytes	IM 2
+form/0206.asm	form	Z80	bytes	IN A,(C)
+form/0207.asm	form	Z80	bytes	IN A,(n)
+form/0208.asm	form	Z80	bytes	IN B,(C)
+form/0209.asm	form	Z80	bytes	IN C,(C)
+form/0210.asm	form	Z80	bytes	IN D,(C)
+form/0211.asm	form	Z80	bytes	IN E,(C)
+form/0212.asm	form	Z80	bytes	IN H,(C)
+form/0213.asm	form	Z80	bytes	IN L,(C)
+form/0214.asm	form	Z80	bytes	INC (HL)
+form/0215.asm	form	Z80	bytes	INC (IX+d)
+form/0216.asm	form	Z80	bytes	INC (IY+d)
+form/0217.asm	form	Z80	bytes	INC A
+form/0218.asm	form	Z80	bytes	INC B
+form/0219.asm	form	Z80	bytes	INC BC
+form/0220.asm	form	Z80	bytes	INC C
+form/0221.asm	form	Z80	bytes	INC D
+form/0222.asm	form	Z80	bytes	INC DE
+form/0223.asm	form	Z80	bytes	INC E
+form/0224.asm	form	Z80	bytes	INC H
+form/0225.asm	form	Z80	bytes	INC HL
+form/0226.asm	form	Z80	bytes	INC IX
+form/0227.asm	form	Z80	bytes	INC IXH
+form/0228.asm	form	Z80	bytes	INC IXL
+form/0229.asm	form	Z80	bytes	INC IY
+form/0230.asm	form	Z80	bytes	INC IYH
+form/0231.asm	form	Z80	bytes	INC IYL
+form/0232.asm	form	Z80	bytes	INC L
+form/0233.asm	form	Z80	bytes	INC SP
+form/0234.asm	form	Z80	bytes	IND 
+form/0235.asm	form	Z80	bytes	INDR 
+form/0236.asm	form	Z80	bytes	INI 
+form/0237.asm	form	Z80	bytes	INIR 
+form/0238.asm	form	Z80	bytes	JP (HL)
+form/0239.asm	form	Z80	bytes	JP (IX)
+form/0240.asm	form	Z80	bytes	JP (IY)
+form/0241.asm	form	Z80	bytes	JP C,nn
+form/0242.asm	form	Z80	bytes	JP M,nn
+form/0243.asm	form	Z80	bytes	JP NC,nn
+form/0244.asm	form	Z80	bytes	JP NZ,nn
+form/0245.asm	form	Z80	bytes	JP P,nn
+form/0246.asm	form	Z80	bytes	JP PE,nn
+form/0247.asm	form	Z80	bytes	JP PO,nn
+form/0248.asm	form	Z80	bytes	JP Z,nn
+form/0249.asm	form	Z80	bytes	JP nn
+form/0250.asm	form	Z80	bytes	JR C,e
+form/0251.asm	form	Z80	bytes	JR NC,e
+form/0252.asm	form	Z80	bytes	JR NZ,e
+form/0253.asm	form	Z80	bytes	JR Z,e
+form/0254.asm	form	Z80	bytes	JR e
+form/0255.asm	form	Z80	bytes	LD (BC),A
+form/0256.asm	form	Z80	bytes	LD (DE),A
+form/0257.asm	form	Z80	bytes	LD (HL),A
+form/0258.asm	form	Z80	bytes	LD (HL),B
+form/0259.asm	form	Z80	bytes	LD (HL),C
+form/0260.asm	form	Z80	bytes	LD (HL),D
+form/0261.asm	form	Z80	bytes	LD (HL),E
+form/0262.asm	form	Z80	bytes	LD (HL),H
+form/0263.asm	form	Z80	bytes	LD (HL),L
+form/0264.asm	form	Z80	bytes	LD (HL),n
+form/0265.asm	form	Z80	bytes	LD (IX+d),A
+form/0266.asm	form	Z80	bytes	LD (IX+d),B
+form/0267.asm	form	Z80	bytes	LD (IX+d),C
+form/0268.asm	form	Z80	bytes	LD (IX+d),D
+form/0269.asm	form	Z80	bytes	LD (IX+d),E
+form/0270.asm	form	Z80	bytes	LD (IX+d),H
+form/0271.asm	form	Z80	bytes	LD (IX+d),L
+form/0272.asm	form	Z80	bytes	LD (IX+d),n
+form/0273.asm	form	Z80	bytes	LD (IY+d),A
+form/0274.asm	form	Z80	bytes	LD (IY+d),B
+form/0275.asm	form	Z80	bytes	LD (IY+d),C
+form/0276.asm	form	Z80	bytes	LD (IY+d),D
+form/0277.asm	form	Z80	bytes	LD (IY+d),E
+form/0278.asm	form	Z80	bytes	LD (IY+d),H
+form/0279.asm	form	Z80	bytes	LD (IY+d),L
+form/0280.asm	form	Z80	bytes	LD (IY+d),n
+form/0281.asm	form	Z80	bytes	LD (nn),A
+form/0282.asm	form	Z80	bytes	LD (nn),BC
+form/0283.asm	form	Z80	bytes	LD (nn),DE
+form/0284.asm	form	Z80	bytes	LD (nn),HL
+form/0285.asm	form	Z80	bytes	LD (nn),IX
+form/0286.asm	form	Z80	bytes	LD (nn),IY
+form/0287.asm	form	Z80	bytes	LD (nn),SP
+form/0288.asm	form	Z80	bytes	LD A,(BC)
+form/0289.asm	form	Z80	bytes	LD A,(DE)
+form/0290.asm	form	Z80	bytes	LD A,(HL)
+form/0291.asm	form	Z80	bytes	LD A,(IX+d)
+form/0292.asm	form	Z80	bytes	LD A,(IY+d)
+form/0293.asm	form	Z80	bytes	LD A,(nn)
+form/0294.asm	form	Z80	bytes	LD A,A
+form/0295.asm	form	Z80	bytes	LD A,B
+form/0296.asm	form	Z80	bytes	LD A,C
+form/0297.asm	form	Z80	bytes	LD A,D
+form/0298.asm	form	Z80	bytes	LD A,E
+form/0299.asm	form	Z80	bytes	LD A,H
+form/0300.asm	form	Z80	bytes	LD A,I
+form/0301.asm	form	Z80	bytes	LD A,IXH
+form/0302.asm	form	Z80	bytes	LD A,IXL
+form/0303.asm	form	Z80	bytes	LD A,IYH
+form/0304.asm	form	Z80	bytes	LD A,IYL
+form/0305.asm	form	Z80	bytes	LD A,L
+form/0306.asm	form	Z80	bytes	LD A,R
+form/0307.asm	form	Z80	bytes	LD A,n
+form/0308.asm	form	Z80	bytes	LD B,(HL)
+form/0309.asm	form	Z80	bytes	LD B,(IX+d)
+form/0310.asm	form	Z80	bytes	LD B,(IY+d)
+form/0311.asm	form	Z80	bytes	LD B,A
+form/0312.asm	form	Z80	bytes	LD B,B
+form/0313.asm	form	Z80	bytes	LD B,C
+form/0314.asm	form	Z80	bytes	LD B,D
+form/0315.asm	form	Z80	bytes	LD B,E
+form/0316.asm	form	Z80	bytes	LD B,H
+form/0317.asm	form	Z80	bytes	LD B,IXH
+form/0318.asm	form	Z80	bytes	LD B,IXL
+form/0319.asm	form	Z80	bytes	LD B,IYH
+form/0320.asm	form	Z80	bytes	LD B,IYL
+form/0321.asm	form	Z80	bytes	LD B,L
+form/0322.asm	form	Z80	bytes	LD B,n
+form/0323.asm	form	Z80	bytes	LD BC,(nn)
+form/0324.asm	form	Z80	bytes	LD BC,nn
+form/0325.asm	form	Z80	bytes	LD C,(HL)
+form/0326.asm	form	Z80	bytes	LD C,(IX+d)
+form/0327.asm	form	Z80	bytes	LD C,(IY+d)
+form/0328.asm	form	Z80	bytes	LD C,A
+form/0329.asm	form	Z80	bytes	LD C,B
+form/0330.asm	form	Z80	bytes	LD C,C
+form/0331.asm	form	Z80	bytes	LD C,D
+form/0332.asm	form	Z80	bytes	LD C,E
+form/0333.asm	form	Z80	bytes	LD C,H
+form/0334.asm	form	Z80	bytes	LD C,IXH
+form/0335.asm	form	Z80	bytes	LD C,IXL
+form/0336.asm	form	Z80	bytes	LD C,IYH
+form/0337.asm	form	Z80	bytes	LD C,IYL
+form/0338.asm	form	Z80	bytes	LD C,L
+form/0339.asm	form	Z80	bytes	LD C,n
+form/0340.asm	form	Z80	bytes	LD D,(HL)
+form/0341.asm	form	Z80	bytes	LD D,(IX+d)
+form/0342.asm	form	Z80	bytes	LD D,(IY+d)
+form/0343.asm	form	Z80	bytes	LD D,A
+form/0344.asm	form	Z80	bytes	LD D,B
+form/0345.asm	form	Z80	bytes	LD D,C
+form/0346.asm	form	Z80	bytes	LD D,D
+form/0347.asm	form	Z80	bytes	LD D,E
+form/0348.asm	form	Z80	bytes	LD D,H
+form/0349.asm	form	Z80	bytes	LD D,IXH
+form/0350.asm	form	Z80	bytes	LD D,IXL
+form/0351.asm	form	Z80	bytes	LD D,IYH
+form/0352.asm	form	Z80	bytes	LD D,IYL
+form/0353.asm	form	Z80	bytes	LD D,L
+form/0354.asm	form	Z80	bytes	LD D,n
+form/0355.asm	form	Z80	bytes	LD DE,(nn)
+form/0356.asm	form	Z80	bytes	LD DE,nn
+form/0357.asm	form	Z80	bytes	LD E,(HL)
+form/0358.asm	form	Z80	bytes	LD E,(IX+d)
+form/0359.asm	form	Z80	bytes	LD E,(IY+d)
+form/0360.asm	form	Z80	bytes	LD E,A
+form/0361.asm	form	Z80	bytes	LD E,B
+form/0362.asm	form	Z80	bytes	LD E,C
+form/0363.asm	form	Z80	bytes	LD E,D
+form/0364.asm	form	Z80	bytes	LD E,E
+form/0365.asm	form	Z80	bytes	LD E,H
+form/0366.asm	form	Z80	bytes	LD E,IXH
+form/0367.asm	form	Z80	bytes	LD E,IXL
+form/0368.asm	form	Z80	bytes	LD E,IYH
+form/0369.asm	form	Z80	bytes	LD E,IYL
+form/0370.asm	form	Z80	bytes	LD E,L
+form/0371.asm	form	Z80	bytes	LD E,n
+form/0372.asm	form	Z80	bytes	LD H,(HL)
+form/0373.asm	form	Z80	bytes	LD H,(IX+d)
+form/0374.asm	form	Z80	bytes	LD H,(IY+d)
+form/0375.asm	form	Z80	bytes	LD H,A
+form/0376.asm	form	Z80	bytes	LD H,B
+form/0377.asm	form	Z80	bytes	LD H,C
+form/0378.asm	form	Z80	bytes	LD H,D
+form/0379.asm	form	Z80	bytes	LD H,E
+form/0380.asm	form	Z80	bytes	LD H,H
+form/0381.asm	form	Z80	bytes	LD H,L
+form/0382.asm	form	Z80	bytes	LD H,n
+form/0383.asm	form	Z80	bytes	LD HL,(nn)
+form/0384.asm	form	Z80	bytes	LD HL,nn
+form/0385.asm	form	Z80	bytes	LD I,A
+form/0386.asm	form	Z80	bytes	LD IX,(nn)
+form/0387.asm	form	Z80	bytes	LD IX,nn
+form/0388.asm	form	Z80	bytes	LD IXH,A
+form/0389.asm	form	Z80	bytes	LD IXH,B
+form/0390.asm	form	Z80	bytes	LD IXH,C
+form/0391.asm	form	Z80	bytes	LD IXH,D
+form/0392.asm	form	Z80	bytes	LD IXH,E
+form/0393.asm	form	Z80	bytes	LD IXH,IXH
+form/0394.asm	form	Z80	bytes	LD IXH,IXL
+form/0395.asm	form	Z80	bytes	LD IXH,n
+form/0396.asm	form	Z80	bytes	LD IXL,A
+form/0397.asm	form	Z80	bytes	LD IXL,B
+form/0398.asm	form	Z80	bytes	LD IXL,C
+form/0399.asm	form	Z80	bytes	LD IXL,D
+form/0400.asm	form	Z80	bytes	LD IXL,E
+form/0401.asm	form	Z80	bytes	LD IXL,IXH
+form/0402.asm	form	Z80	bytes	LD IXL,IXL
+form/0403.asm	form	Z80	bytes	LD IXL,n
+form/0404.asm	form	Z80	bytes	LD IY,(nn)
+form/0405.asm	form	Z80	bytes	LD IY,nn
+form/0406.asm	form	Z80	bytes	LD IYH,A
+form/0407.asm	form	Z80	bytes	LD IYH,B
+form/0408.asm	form	Z80	bytes	LD IYH,C
+form/0409.asm	form	Z80	bytes	LD IYH,D
+form/0410.asm	form	Z80	bytes	LD IYH,E
+form/0411.asm	form	Z80	bytes	LD IYH,IYH
+form/0412.asm	form	Z80	bytes	LD IYH,IYL
+form/0413.asm	form	Z80	bytes	LD IYH,n
+form/0414.asm	form	Z80	bytes	LD IYL,A
+form/0415.asm	form	Z80	bytes	LD IYL,B
+form/0416.asm	form	Z80	bytes	LD IYL,C
+form/0417.asm	form	Z80	bytes	LD IYL,D
+form/0418.asm	form	Z80	bytes	LD IYL,E
+form/0419.asm	form	Z80	bytes	LD IYL,IYH
+form/0420.asm	form	Z80	bytes	LD IYL,IYL
+form/0421.asm	form	Z80	bytes	LD IYL,n
+form/0422.asm	form	Z80	bytes	LD L,(HL)
+form/0423.asm	form	Z80	bytes	LD L,(IX+d)
+form/0424.asm	form	Z80	bytes	LD L,(IY+d)
+form/0425.asm	form	Z80	bytes	LD L,A
+form/0426.asm	form	Z80	bytes	LD L,B
+form/0427.asm	form	Z80	bytes	LD L,C
+form/0428.asm	form	Z80	bytes	LD L,D
+form/0429.asm	form	Z80	bytes	LD L,E
+form/0430.asm	form	Z80	bytes	LD L,H
+form/0431.asm	form	Z80	bytes	LD L,L
+form/0432.asm	form	Z80	bytes	LD L,n
+form/0433.asm	form	Z80	bytes	LD R,A
+form/0434.asm	form	Z80	bytes	LD SP,(nn)
+form/0435.asm	form	Z80	bytes	LD SP,HL
+form/0436.asm	form	Z80	bytes	LD SP,IX
+form/0437.asm	form	Z80	bytes	LD SP,IY
+form/0438.asm	form	Z80	bytes	LD SP,nn
+form/0439.asm	form	Z80	bytes	LDD 
+form/0440.asm	form	Z80	bytes	LDDR 
+form/0441.asm	form	Z80	bytes	LDI 
+form/0442.asm	form	Z80	bytes	LDIR 
+form/0443.asm	form	Z80	bytes	NEG 
+form/0444.asm	form	Z80	bytes	NOP 
+form/0445.asm	form	Z80	bytes	OR (HL)
+form/0446.asm	form	Z80	bytes	OR (IX+d)
+form/0447.asm	form	Z80	bytes	OR (IY+d)
+form/0448.asm	form	Z80	bytes	OR A
+form/0449.asm	form	Z80	bytes	OR B
+form/0450.asm	form	Z80	bytes	OR C
+form/0451.asm	form	Z80	bytes	OR D
+form/0452.asm	form	Z80	bytes	OR E
+form/0453.asm	form	Z80	bytes	OR H
+form/0454.asm	form	Z80	bytes	OR IXH
+form/0455.asm	form	Z80	bytes	OR IXL
+form/0456.asm	form	Z80	bytes	OR IYH
+form/0457.asm	form	Z80	bytes	OR IYL
+form/0458.asm	form	Z80	bytes	OR L
+form/0459.asm	form	Z80	bytes	OR n
+form/0460.asm	form	Z80	bytes	OTDR 
+form/0461.asm	form	Z80	bytes	OTIR 
+form/0462.asm	form	Z80	bytes	OUT (C),A
+form/0463.asm	form	Z80	bytes	OUT (C),B
+form/0464.asm	form	Z80	bytes	OUT (C),C
+form/0465.asm	form	Z80	bytes	OUT (C),D
+form/0466.asm	form	Z80	bytes	OUT (C),E
+form/0467.asm	form	Z80	bytes	OUT (C),H
+form/0468.asm	form	Z80	bytes	OUT (C),L
+form/0469.asm	form	Z80	bytes	OUT (n),A
+form/0470.asm	form	Z80	bytes	OUTD 
+form/0471.asm	form	Z80	bytes	OUTI 
+form/0472.asm	form	Z80	bytes	POP AF
+form/0473.asm	form	Z80	bytes	POP BC
+form/0474.asm	form	Z80	bytes	POP DE
+form/0475.asm	form	Z80	bytes	POP HL
+form/0476.asm	form	Z80	bytes	POP IX
+form/0477.asm	form	Z80	bytes	POP IY
+form/0478.asm	form	Z80	bytes	PUSH AF
+form/0479.asm	form	Z80	bytes	PUSH BC
+form/0480.asm	form	Z80	bytes	PUSH DE
+form/0481.asm	form	Z80	bytes	PUSH HL
+form/0482.asm	form	Z80	bytes	PUSH IX
+form/0483.asm	form	Z80	bytes	PUSH IY
+form/0484.asm	form	Z80	bytes	RES 0,(HL)
+form/0485.asm	form	Z80	bytes	RES 0,(IX+d)
+form/0486.asm	form	Z80	bytes	RES 0,(IY+d)
+form/0487.asm	form	Z80	bytes	RES 0,A
+form/0488.asm	form	Z80	bytes	RES 0,B
+form/0489.asm	form	Z80	bytes	RES 0,C
+form/0490.asm	form	Z80	bytes	RES 0,D
+form/0491.asm	form	Z80	bytes	RES 0,E
+form/0492.asm	form	Z80	bytes	RES 0,H
+form/0493.asm	form	Z80	bytes	RES 0,L
+form/0494.asm	form	Z80	bytes	RES 1,(HL)
+form/0495.asm	form	Z80	bytes	RES 1,(IX+d)
+form/0496.asm	form	Z80	bytes	RES 1,(IY+d)
+form/0497.asm	form	Z80	bytes	RES 1,A
+form/0498.asm	form	Z80	bytes	RES 1,B
+form/0499.asm	form	Z80	bytes	RES 1,C
+form/0500.asm	form	Z80	bytes	RES 1,D
+form/0501.asm	form	Z80	bytes	RES 1,E
+form/0502.asm	form	Z80	bytes	RES 1,H
+form/0503.asm	form	Z80	bytes	RES 1,L
+form/0504.asm	form	Z80	bytes	RES 2,(HL)
+form/0505.asm	form	Z80	bytes	RES 2,(IX+d)
+form/0506.asm	form	Z80	bytes	RES 2,(IY+d)
+form/0507.asm	form	Z80	bytes	RES 2,A
+form/0508.asm	form	Z80	bytes	RES 2,B
+form/0509.asm	form	Z80	bytes	RES 2,C
+form/0510.asm	form	Z80	bytes	RES 2,D
+form/0511.asm	form	Z80	bytes	RES 2,E
+form/0512.asm	form	Z80	bytes	RES 2,H
+form/0513.asm	form	Z80	bytes	RES 2,L
+form/0514.asm	form	Z80	bytes	RES 3,(HL)
+form/0515.asm	form	Z80	bytes	RES 3,(IX+d)
+form/0516.asm	form	Z80	bytes	RES 3,(IY+d)
+form/0517.asm	form	Z80	bytes	RES 3,A
+form/0518.asm	form	Z80	bytes	RES 3,B
+form/0519.asm	form	Z80	bytes	RES 3,C
+form/0520.asm	form	Z80	bytes	RES 3,D
+form/0521.asm	form	Z80	bytes	RES 3,E
+form/0522.asm	form	Z80	bytes	RES 3,H
+form/0523.asm	form	Z80	bytes	RES 3,L
+form/0524.asm	form	Z80	bytes	RES 4,(HL)
+form/0525.asm	form	Z80	bytes	RES 4,(IX+d)
+form/0526.asm	form	Z80	bytes	RES 4,(IY+d)
+form/0527.asm	form	Z80	bytes	RES 4,A
+form/0528.asm	form	Z80	bytes	RES 4,B
+form/0529.asm	form	Z80	bytes	RES 4,C
+form/0530.asm	form	Z80	bytes	RES 4,D
+form/0531.asm	form	Z80	bytes	RES 4,E
+form/0532.asm	form	Z80	bytes	RES 4,H
+form/0533.asm	form	Z80	bytes	RES 4,L
+form/0534.asm	form	Z80	bytes	RES 5,(HL)
+form/0535.asm	form	Z80	bytes	RES 5,(IX+d)
+form/0536.asm	form	Z80	bytes	RES 5,(IY+d)
+form/0537.asm	form	Z80	bytes	RES 5,A
+form/0538.asm	form	Z80	bytes	RES 5,B
+form/0539.asm	form	Z80	bytes	RES 5,C
+form/0540.asm	form	Z80	bytes	RES 5,D
+form/0541.asm	form	Z80	bytes	RES 5,E
+form/0542.asm	form	Z80	bytes	RES 5,H
+form/0543.asm	form	Z80	bytes	RES 5,L
+form/0544.asm	form	Z80	bytes	RES 6,(HL)
+form/0545.asm	form	Z80	bytes	RES 6,(IX+d)
+form/0546.asm	form	Z80	bytes	RES 6,(IY+d)
+form/0547.asm	form	Z80	bytes	RES 6,A
+form/0548.asm	form	Z80	bytes	RES 6,B
+form/0549.asm	form	Z80	bytes	RES 6,C
+form/0550.asm	form	Z80	bytes	RES 6,D
+form/0551.asm	form	Z80	bytes	RES 6,E
+form/0552.asm	form	Z80	bytes	RES 6,H
+form/0553.asm	form	Z80	bytes	RES 6,L
+form/0554.asm	form	Z80	bytes	RES 7,(HL)
+form/0555.asm	form	Z80	bytes	RES 7,(IX+d)
+form/0556.asm	form	Z80	bytes	RES 7,(IY+d)
+form/0557.asm	form	Z80	bytes	RES 7,A
+form/0558.asm	form	Z80	bytes	RES 7,B
+form/0559.asm	form	Z80	bytes	RES 7,C
+form/0560.asm	form	Z80	bytes	RES 7,D
+form/0561.asm	form	Z80	bytes	RES 7,E
+form/0562.asm	form	Z80	bytes	RES 7,H
+form/0563.asm	form	Z80	bytes	RES 7,L
+form/0564.asm	form	Z80	bytes	RET 
+form/0565.asm	form	Z80	bytes	RET C
+form/0566.asm	form	Z80	bytes	RET M
+form/0567.asm	form	Z80	bytes	RET NC
+form/0568.asm	form	Z80	bytes	RET NZ
+form/0569.asm	form	Z80	bytes	RET P
+form/0570.asm	form	Z80	bytes	RET PE
+form/0571.asm	form	Z80	bytes	RET PO
+form/0572.asm	form	Z80	bytes	RET Z
+form/0573.asm	form	Z80	bytes	RETI 
+form/0574.asm	form	Z80	bytes	RETN 
+form/0575.asm	form	Z80	bytes	RL (HL)
+form/0576.asm	form	Z80	bytes	RL (IX+d)
+form/0577.asm	form	Z80	bytes	RL (IY+d)
+form/0578.asm	form	Z80	bytes	RL A
+form/0579.asm	form	Z80	bytes	RL B
+form/0580.asm	form	Z80	bytes	RL C
+form/0581.asm	form	Z80	bytes	RL D
+form/0582.asm	form	Z80	bytes	RL E
+form/0583.asm	form	Z80	bytes	RL H
+form/0584.asm	form	Z80	bytes	RL L
+form/0585.asm	form	Z80	bytes	RLA 
+form/0586.asm	form	Z80	bytes	RLC (HL)
+form/0587.asm	form	Z80	bytes	RLC (IX+d)
+form/0588.asm	form	Z80	bytes	RLC (IY+d)
+form/0589.asm	form	Z80	bytes	RLC A
+form/0590.asm	form	Z80	bytes	RLC B
+form/0591.asm	form	Z80	bytes	RLC C
+form/0592.asm	form	Z80	bytes	RLC D
+form/0593.asm	form	Z80	bytes	RLC E
+form/0594.asm	form	Z80	bytes	RLC H
+form/0595.asm	form	Z80	bytes	RLC L
+form/0596.asm	form	Z80	bytes	RLCA 
+form/0597.asm	form	Z80	bytes	RLD 
+form/0598.asm	form	Z80	bytes	RR (HL)
+form/0599.asm	form	Z80	bytes	RR (IX+d)
+form/0600.asm	form	Z80	bytes	RR (IY+d)
+form/0601.asm	form	Z80	bytes	RR A
+form/0602.asm	form	Z80	bytes	RR B
+form/0603.asm	form	Z80	bytes	RR C
+form/0604.asm	form	Z80	bytes	RR D
+form/0605.asm	form	Z80	bytes	RR E
+form/0606.asm	form	Z80	bytes	RR H
+form/0607.asm	form	Z80	bytes	RR L
+form/0608.asm	form	Z80	bytes	RRA 
+form/0609.asm	form	Z80	bytes	RRC (HL)
+form/0610.asm	form	Z80	bytes	RRC (IX+d)
+form/0611.asm	form	Z80	bytes	RRC (IY+d)
+form/0612.asm	form	Z80	bytes	RRC A
+form/0613.asm	form	Z80	bytes	RRC B
+form/0614.asm	form	Z80	bytes	RRC C
+form/0615.asm	form	Z80	bytes	RRC D
+form/0616.asm	form	Z80	bytes	RRC E
+form/0617.asm	form	Z80	bytes	RRC H
+form/0618.asm	form	Z80	bytes	RRC L
+form/0619.asm	form	Z80	bytes	RRCA 
+form/0620.asm	form	Z80	bytes	RRD 
+form/0621.asm	form	Z80	bytes	RST 00
+form/0622.asm	form	Z80	bytes	RST 08
+form/0623.asm	form	Z80	bytes	RST 10
+form/0624.asm	form	Z80	bytes	RST 18
+form/0625.asm	form	Z80	bytes	RST 20
+form/0626.asm	form	Z80	bytes	RST 28
+form/0627.asm	form	Z80	bytes	RST 30
+form/0628.asm	form	Z80	bytes	RST 38
+form/0629.asm	form	Z80	bytes	SBC A,(HL)
+form/0630.asm	form	Z80	bytes	SBC A,(IX+d)
+form/0631.asm	form	Z80	bytes	SBC A,(IY+d)
+form/0632.asm	form	Z80	bytes	SBC A,A
+form/0633.asm	form	Z80	bytes	SBC A,B
+form/0634.asm	form	Z80	bytes	SBC A,C
+form/0635.asm	form	Z80	bytes	SBC A,D
+form/0636.asm	form	Z80	bytes	SBC A,E
+form/0637.asm	form	Z80	bytes	SBC A,H
+form/0638.asm	form	Z80	bytes	SBC A,IXH
+form/0639.asm	form	Z80	bytes	SBC A,IXL
+form/0640.asm	form	Z80	bytes	SBC A,IYH
+form/0641.asm	form	Z80	bytes	SBC A,IYL
+form/0642.asm	form	Z80	bytes	SBC A,L
+form/0643.asm	form	Z80	bytes	SBC A,n
+form/0644.asm	form	Z80	bytes	SBC HL,BC
+form/0645.asm	form	Z80	bytes	SBC HL,DE
+form/0646.asm	form	Z80	bytes	SBC HL,HL
+form/0647.asm	form	Z80	bytes	SBC HL,SP
+form/0648.asm	form	Z80	bytes	SCF 
+form/0649.asm	form	Z80	bytes	SET 0,(HL)
+form/0650.asm	form	Z80	bytes	SET 0,(IX+d)
+form/0651.asm	form	Z80	bytes	SET 0,(IY+d)
+form/0652.asm	form	Z80	bytes	SET 0,A
+form/0653.asm	form	Z80	bytes	SET 0,B
+form/0654.asm	form	Z80	bytes	SET 0,C
+form/0655.asm	form	Z80	bytes	SET 0,D
+form/0656.asm	form	Z80	bytes	SET 0,E
+form/0657.asm	form	Z80	bytes	SET 0,H
+form/0658.asm	form	Z80	bytes	SET 0,L
+form/0659.asm	form	Z80	bytes	SET 1,(HL)
+form/0660.asm	form	Z80	bytes	SET 1,(IX+d)
+form/0661.asm	form	Z80	bytes	SET 1,(IY+d)
+form/0662.asm	form	Z80	bytes	SET 1,A
+form/0663.asm	form	Z80	bytes	SET 1,B
+form/0664.asm	form	Z80	bytes	SET 1,C
+form/0665.asm	form	Z80	bytes	SET 1,D
+form/0666.asm	form	Z80	bytes	SET 1,E
+form/0667.asm	form	Z80	bytes	SET 1,H
+form/0668.asm	form	Z80	bytes	SET 1,L
+form/0669.asm	form	Z80	bytes	SET 2,(HL)
+form/0670.asm	form	Z80	bytes	SET 2,(IX+d)
+form/0671.asm	form	Z80	bytes	SET 2,(IY+d)
+form/0672.asm	form	Z80	bytes	SET 2,A
+form/0673.asm	form	Z80	bytes	SET 2,B
+form/0674.asm	form	Z80	bytes	SET 2,C
+form/0675.asm	form	Z80	bytes	SET 2,D
+form/0676.asm	form	Z80	bytes	SET 2,E
+form/0677.asm	form	Z80	bytes	SET 2,H
+form/0678.asm	form	Z80	bytes	SET 2,L
+form/0679.asm	form	Z80	bytes	SET 3,(HL)
+form/0680.asm	form	Z80	bytes	SET 3,(IX+d)
+form/0681.asm	form	Z80	bytes	SET 3,(IY+d)
+form/0682.asm	form	Z80	bytes	SET 3,A
+form/0683.asm	form	Z80	bytes	SET 3,B
+form/0684.asm	form	Z80	bytes	SET 3,C
+form/0685.asm	form	Z80	bytes	SET 3,D
+form/0686.asm	form	Z80	bytes	SET 3,E
+form/0687.asm	form	Z80	bytes	SET 3,H
+form/0688.asm	form	Z80	bytes	SET 3,L
+form/0689.asm	form	Z80	bytes	SET 4,(HL)
+form/0690.asm	form	Z80	bytes	SET 4,(IX+d)
+form/0691.asm	form	Z80	bytes	SET 4,(IY+d)
+form/0692.asm	form	Z80	bytes	SET 4,A
+form/0693.asm	form	Z80	bytes	SET 4,B
+form/0694.asm	form	Z80	bytes	SET 4,C
+form/0695.asm	form	Z80	bytes	SET 4,D
+form/0696.asm	form	Z80	bytes	SET 4,E
+form/0697.asm	form	Z80	bytes	SET 4,H
+form/0698.asm	form	Z80	bytes	SET 4,L
+form/0699.asm	form	Z80	bytes	SET 5,(HL)
+form/0700.asm	form	Z80	bytes	SET 5,(IX+d)
+form/0701.asm	form	Z80	bytes	SET 5,(IY+d)
+form/0702.asm	form	Z80	bytes	SET 5,A
+form/0703.asm	form	Z80	bytes	SET 5,B
+form/0704.asm	form	Z80	bytes	SET 5,C
+form/0705.asm	form	Z80	bytes	SET 5,D
+form/0706.asm	form	Z80	bytes	SET 5,E
+form/0707.asm	form	Z80	bytes	SET 5,H
+form/0708.asm	form	Z80	bytes	SET 5,L
+form/0709.asm	form	Z80	bytes	SET 6,(HL)
+form/0710.asm	form	Z80	bytes	SET 6,(IX+d)
+form/0711.asm	form	Z80	bytes	SET 6,(IY+d)
+form/0712.asm	form	Z80	bytes	SET 6,A
+form/0713.asm	form	Z80	bytes	SET 6,B
+form/0714.asm	form	Z80	bytes	SET 6,C
+form/0715.asm	form	Z80	bytes	SET 6,D
+form/0716.asm	form	Z80	bytes	SET 6,E
+form/0717.asm	form	Z80	bytes	SET 6,H
+form/0718.asm	form	Z80	bytes	SET 6,L
+form/0719.asm	form	Z80	bytes	SET 7,(HL)
+form/0720.asm	form	Z80	bytes	SET 7,(IX+d)
+form/0721.asm	form	Z80	bytes	SET 7,(IY+d)
+form/0722.asm	form	Z80	bytes	SET 7,A
+form/0723.asm	form	Z80	bytes	SET 7,B
+form/0724.asm	form	Z80	bytes	SET 7,C
+form/0725.asm	form	Z80	bytes	SET 7,D
+form/0726.asm	form	Z80	bytes	SET 7,E
+form/0727.asm	form	Z80	bytes	SET 7,H
+form/0728.asm	form	Z80	bytes	SET 7,L
+form/0729.asm	form	Z80	bytes	SLA (HL)
+form/0730.asm	form	Z80	bytes	SLA (IX+d)
+form/0731.asm	form	Z80	bytes	SLA (IY+d)
+form/0732.asm	form	Z80	bytes	SLA A
+form/0733.asm	form	Z80	bytes	SLA B
+form/0734.asm	form	Z80	bytes	SLA C
+form/0735.asm	form	Z80	bytes	SLA D
+form/0736.asm	form	Z80	bytes	SLA E
+form/0737.asm	form	Z80	bytes	SLA H
+form/0738.asm	form	Z80	bytes	SLA L
+form/0739.asm	form	Z80	bytes	SLL (HL)
+form/0740.asm	form	Z80	bytes	SLL (IX+d)
+form/0741.asm	form	Z80	bytes	SLL (IY+d)
+form/0742.asm	form	Z80	bytes	SLL A
+form/0743.asm	form	Z80	bytes	SLL B
+form/0744.asm	form	Z80	bytes	SLL C
+form/0745.asm	form	Z80	bytes	SLL D
+form/0746.asm	form	Z80	bytes	SLL E
+form/0747.asm	form	Z80	bytes	SLL H
+form/0748.asm	form	Z80	bytes	SLL L
+form/0749.asm	form	Z80	bytes	SRA (HL)
+form/0750.asm	form	Z80	bytes	SRA (IX+d)
+form/0751.asm	form	Z80	bytes	SRA (IY+d)
+form/0752.asm	form	Z80	bytes	SRA A
+form/0753.asm	form	Z80	bytes	SRA B
+form/0754.asm	form	Z80	bytes	SRA C
+form/0755.asm	form	Z80	bytes	SRA D
+form/0756.asm	form	Z80	bytes	SRA E
+form/0757.asm	form	Z80	bytes	SRA H
+form/0758.asm	form	Z80	bytes	SRA L
+form/0759.asm	form	Z80	bytes	SRL (HL)
+form/0760.asm	form	Z80	bytes	SRL (IX+d)
+form/0761.asm	form	Z80	bytes	SRL (IY+d)
+form/0762.asm	form	Z80	bytes	SRL A
+form/0763.asm	form	Z80	bytes	SRL B
+form/0764.asm	form	Z80	bytes	SRL C
+form/0765.asm	form	Z80	bytes	SRL D
+form/0766.asm	form	Z80	bytes	SRL E
+form/0767.asm	form	Z80	bytes	SRL H
+form/0768.asm	form	Z80	bytes	SRL L
+form/0769.asm	form	Z80	bytes	SUB (HL)
+form/0770.asm	form	Z80	bytes	SUB (IX+d)
+form/0771.asm	form	Z80	bytes	SUB (IY+d)
+form/0772.asm	form	Z80	bytes	SUB A
+form/0773.asm	form	Z80	bytes	SUB B
+form/0774.asm	form	Z80	bytes	SUB C
+form/0775.asm	form	Z80	bytes	SUB D
+form/0776.asm	form	Z80	bytes	SUB E
+form/0777.asm	form	Z80	bytes	SUB H
+form/0778.asm	form	Z80	bytes	SUB IXH
+form/0779.asm	form	Z80	bytes	SUB IXL
+form/0780.asm	form	Z80	bytes	SUB IYH
+form/0781.asm	form	Z80	bytes	SUB IYL
+form/0782.asm	form	Z80	bytes	SUB L
+form/0783.asm	form	Z80	bytes	SUB n
+form/0784.asm	form	Z80	bytes	XOR (HL)
+form/0785.asm	form	Z80	bytes	XOR (IX+d)
+form/0786.asm	form	Z80	bytes	XOR (IY+d)
+form/0787.asm	form	Z80	bytes	XOR A
+form/0788.asm	form	Z80	bytes	XOR B
+form/0789.asm	form	Z80	bytes	XOR C
+form/0790.asm	form	Z80	bytes	XOR D
+form/0791.asm	form	Z80	bytes	XOR E
+form/0792.asm	form	Z80	bytes	XOR H
+form/0793.asm	form	Z80	bytes	XOR IXH
+form/0794.asm	form	Z80	bytes	XOR IXL
+form/0795.asm	form	Z80	bytes	XOR IYH
+form/0796.asm	form	Z80	bytes	XOR IYL
+form/0797.asm	form	Z80	bytes	XOR L
+form/0798.asm	form	Z80	bytes	XOR n
+form/0799.asm	form	Z80N	bytes	ADD BC,A
+form/0800.asm	form	Z80N	bytes	ADD BC,nn
+form/0801.asm	form	Z80N	bytes	ADD DE,A
+form/0802.asm	form	Z80N	bytes	ADD DE,nn
+form/0803.asm	form	Z80N	bytes	ADD HL,A
+form/0804.asm	form	Z80N	bytes	ADD HL,nn
+form/0805.asm	form	Z80N	bytes	BRLC DE,B
+form/0806.asm	form	Z80N	bytes	BSLA DE,B
+form/0807.asm	form	Z80N	bytes	BSRA DE,B
+form/0808.asm	form	Z80N	bytes	BSRF DE,B
+form/0809.asm	form	Z80N	bytes	BSRL DE,B
+form/0810.asm	form	Z80N	bytes	JP (C)
+form/0811.asm	form	Z80N	bytes	LDDRX 
+form/0812.asm	form	Z80N	bytes	LDDX 
+form/0813.asm	form	Z80N	bytes	LDIRX 
+form/0814.asm	form	Z80N	bytes	LDIX 
+form/0815.asm	form	Z80N	bytes	LDPIRX 
+form/0816.asm	form	Z80N	bytes	LDWS 
+form/0817.asm	form	Z80N	bytes	MIRROR A
+form/0818.asm	form	Z80N	bytes	MUL 
+form/0819.asm	form	Z80N	bytes	MUL D,E
+form/0820.asm	form	Z80N	bytes	MUL DE
+form/0821.asm	form	Z80N	bytes	NEXTREG n,A
+form/0822.asm	form	Z80N	bytes	NEXTREG n,n
+form/0823.asm	form	Z80N	bytes	OUTINB 
+form/0824.asm	form	Z80N	bytes	PIXELAD 
+form/0825.asm	form	Z80N	bytes	PIXELDN 
+form/0826.asm	form	Z80N	bytes	PUSH nn
+form/0827.asm	form	Z80N	bytes	SETAE 
+form/0828.asm	form	Z80N	bytes	SWAPNIB 
+form/0829.asm	form	Z80N	bytes	TEST n
+fuzz/0001.asm	fuzz	Z80	bytes	fuzz program 0
+fuzz/0002.asm	fuzz	Z80	bytes	fuzz program 1
+fuzz/0003.asm	fuzz	Z80	bytes	fuzz program 10
+fuzz/0004.asm	fuzz	Z80	bytes	fuzz program 11
+fuzz/0005.asm	fuzz	Z80	bytes	fuzz program 12
+fuzz/0006.asm	fuzz	Z80	bytes	fuzz program 13
+fuzz/0007.asm	fuzz	Z80	bytes	fuzz program 14
+fuzz/0008.asm	fuzz	Z80	bytes	fuzz program 15
+fuzz/0009.asm	fuzz	Z80	bytes	fuzz program 16
+fuzz/0010.asm	fuzz	Z80	bytes	fuzz program 17
+fuzz/0011.asm	fuzz	Z80	bytes	fuzz program 18
+fuzz/0012.asm	fuzz	Z80	bytes	fuzz program 19
+fuzz/0013.asm	fuzz	Z80	bytes	fuzz program 2
+fuzz/0014.asm	fuzz	Z80	bytes	fuzz program 20
+fuzz/0015.asm	fuzz	Z80	bytes	fuzz program 21
+fuzz/0016.asm	fuzz	Z80	bytes	fuzz program 22
+fuzz/0017.asm	fuzz	Z80	bytes	fuzz program 23
+fuzz/0018.asm	fuzz	Z80	bytes	fuzz program 24
+fuzz/0019.asm	fuzz	Z80	bytes	fuzz program 25
+fuzz/0020.asm	fuzz	Z80	bytes	fuzz program 26
+fuzz/0021.asm	fuzz	Z80	bytes	fuzz program 27
+fuzz/0022.asm	fuzz	Z80	bytes	fuzz program 28
+fuzz/0023.asm	fuzz	Z80	bytes	fuzz program 29
+fuzz/0024.asm	fuzz	Z80	bytes	fuzz program 3
+fuzz/0025.asm	fuzz	Z80	bytes	fuzz program 30
+fuzz/0026.asm	fuzz	Z80	bytes	fuzz program 31
+fuzz/0027.asm	fuzz	Z80	bytes	fuzz program 32
+fuzz/0028.asm	fuzz	Z80	bytes	fuzz program 33
+fuzz/0029.asm	fuzz	Z80	bytes	fuzz program 34
+fuzz/0030.asm	fuzz	Z80	bytes	fuzz program 35
+fuzz/0031.asm	fuzz	Z80	bytes	fuzz program 36
+fuzz/0032.asm	fuzz	Z80	bytes	fuzz program 37
+fuzz/0033.asm	fuzz	Z80	bytes	fuzz program 38
+fuzz/0034.asm	fuzz	Z80	bytes	fuzz program 39
+fuzz/0035.asm	fuzz	Z80	bytes	fuzz program 4
+fuzz/0036.asm	fuzz	Z80	bytes	fuzz program 40
+fuzz/0037.asm	fuzz	Z80	bytes	fuzz program 41
+fuzz/0038.asm	fuzz	Z80	bytes	fuzz program 42
+fuzz/0039.asm	fuzz	Z80	bytes	fuzz program 43
+fuzz/0040.asm	fuzz	Z80	bytes	fuzz program 44
+fuzz/0041.asm	fuzz	Z80	bytes	fuzz program 45
+fuzz/0042.asm	fuzz	Z80	bytes	fuzz program 46
+fuzz/0043.asm	fuzz	Z80	bytes	fuzz program 47
+fuzz/0044.asm	fuzz	Z80	bytes	fuzz program 48
+fuzz/0045.asm	fuzz	Z80	bytes	fuzz program 49
+fuzz/0046.asm	fuzz	Z80	bytes	fuzz program 5
+fuzz/0047.asm	fuzz	Z80	bytes	fuzz program 50
+fuzz/0048.asm	fuzz	Z80	bytes	fuzz program 51
+fuzz/0049.asm	fuzz	Z80	bytes	fuzz program 52
+fuzz/0050.asm	fuzz	Z80	bytes	fuzz program 53
+fuzz/0051.asm	fuzz	Z80	bytes	fuzz program 54
+fuzz/0052.asm	fuzz	Z80	bytes	fuzz program 55
+fuzz/0053.asm	fuzz	Z80	bytes	fuzz program 56
+fuzz/0054.asm	fuzz	Z80	bytes	fuzz program 57
+fuzz/0055.asm	fuzz	Z80	bytes	fuzz program 58
+fuzz/0056.asm	fuzz	Z80	bytes	fuzz program 59
+fuzz/0057.asm	fuzz	Z80	bytes	fuzz program 6
+fuzz/0058.asm	fuzz	Z80	bytes	fuzz program 60
+fuzz/0059.asm	fuzz	Z80	bytes	fuzz program 61
+fuzz/0060.asm	fuzz	Z80	bytes	fuzz program 62
+fuzz/0061.asm	fuzz	Z80	bytes	fuzz program 63
+fuzz/0062.asm	fuzz	Z80	bytes	fuzz program 64
+fuzz/0063.asm	fuzz	Z80	bytes	fuzz program 65
+fuzz/0064.asm	fuzz	Z80	bytes	fuzz program 66
+fuzz/0065.asm	fuzz	Z80	bytes	fuzz program 67
+fuzz/0066.asm	fuzz	Z80	bytes	fuzz program 68
+fuzz/0067.asm	fuzz	Z80	bytes	fuzz program 69
+fuzz/0068.asm	fuzz	Z80	bytes	fuzz program 7
+fuzz/0069.asm	fuzz	Z80	bytes	fuzz program 70
+fuzz/0070.asm	fuzz	Z80	bytes	fuzz program 71
+fuzz/0071.asm	fuzz	Z80	bytes	fuzz program 72
+fuzz/0072.asm	fuzz	Z80	bytes	fuzz program 73
+fuzz/0073.asm	fuzz	Z80	bytes	fuzz program 74
+fuzz/0074.asm	fuzz	Z80	bytes	fuzz program 75
+fuzz/0075.asm	fuzz	Z80	bytes	fuzz program 76
+fuzz/0076.asm	fuzz	Z80	bytes	fuzz program 77
+fuzz/0077.asm	fuzz	Z80	bytes	fuzz program 78
+fuzz/0078.asm	fuzz	Z80	bytes	fuzz program 79
+fuzz/0079.asm	fuzz	Z80	bytes	fuzz program 8
+fuzz/0080.asm	fuzz	Z80	bytes	fuzz program 80
+fuzz/0081.asm	fuzz	Z80	bytes	fuzz program 81
+fuzz/0082.asm	fuzz	Z80	bytes	fuzz program 82
+fuzz/0083.asm	fuzz	Z80	bytes	fuzz program 83
+fuzz/0084.asm	fuzz	Z80	bytes	fuzz program 84
+fuzz/0085.asm	fuzz	Z80	bytes	fuzz program 85
+fuzz/0086.asm	fuzz	Z80	bytes	fuzz program 86
+fuzz/0087.asm	fuzz	Z80	bytes	fuzz program 87
+fuzz/0088.asm	fuzz	Z80	bytes	fuzz program 88
+fuzz/0089.asm	fuzz	Z80	bytes	fuzz program 89
+fuzz/0090.asm	fuzz	Z80	bytes	fuzz program 9
+fuzz/0091.asm	fuzz	Z80	bytes	fuzz program 90
+fuzz/0092.asm	fuzz	Z80	bytes	fuzz program 91
+fuzz/0093.asm	fuzz	Z80	bytes	fuzz program 92
+fuzz/0094.asm	fuzz	Z80	bytes	fuzz program 93
+fuzz/0095.asm	fuzz	Z80	bytes	fuzz program 94
+fuzz/0096.asm	fuzz	Z80	bytes	fuzz program 95
+fuzz/0097.asm	fuzz	Z80	bytes	fuzz program 96
+fuzz/0098.asm	fuzz	Z80	bytes	fuzz program 97
+fuzz/0099.asm	fuzz	Z80	bytes	fuzz program 98
+fuzz/0100.asm	fuzz	Z80	bytes	fuzz program 99
+fuzz/0101.asm	fuzz	Z80N	bytes	fuzz program 0
+fuzz/0102.asm	fuzz	Z80N	bytes	fuzz program 1
+fuzz/0103.asm	fuzz	Z80N	bytes	fuzz program 10
+fuzz/0104.asm	fuzz	Z80N	bytes	fuzz program 11
+fuzz/0105.asm	fuzz	Z80N	bytes	fuzz program 12
+fuzz/0106.asm	fuzz	Z80N	bytes	fuzz program 13
+fuzz/0107.asm	fuzz	Z80N	bytes	fuzz program 14
+fuzz/0108.asm	fuzz	Z80N	bytes	fuzz program 15
+fuzz/0109.asm	fuzz	Z80N	bytes	fuzz program 16
+fuzz/0110.asm	fuzz	Z80N	bytes	fuzz program 17
+fuzz/0111.asm	fuzz	Z80N	bytes	fuzz program 18
+fuzz/0112.asm	fuzz	Z80N	bytes	fuzz program 19
+fuzz/0113.asm	fuzz	Z80N	bytes	fuzz program 2
+fuzz/0114.asm	fuzz	Z80N	bytes	fuzz program 20
+fuzz/0115.asm	fuzz	Z80N	bytes	fuzz program 21
+fuzz/0116.asm	fuzz	Z80N	bytes	fuzz program 22
+fuzz/0117.asm	fuzz	Z80N	bytes	fuzz program 23
+fuzz/0118.asm	fuzz	Z80N	bytes	fuzz program 24
+fuzz/0119.asm	fuzz	Z80N	bytes	fuzz program 25
+fuzz/0120.asm	fuzz	Z80N	bytes	fuzz program 26
+fuzz/0121.asm	fuzz	Z80N	bytes	fuzz program 27
+fuzz/0122.asm	fuzz	Z80N	bytes	fuzz program 28
+fuzz/0123.asm	fuzz	Z80N	bytes	fuzz program 29
+fuzz/0124.asm	fuzz	Z80N	bytes	fuzz program 3
+fuzz/0125.asm	fuzz	Z80N	bytes	fuzz program 30
+fuzz/0126.asm	fuzz	Z80N	bytes	fuzz program 31
+fuzz/0127.asm	fuzz	Z80N	bytes	fuzz program 32
+fuzz/0128.asm	fuzz	Z80N	bytes	fuzz program 33
+fuzz/0129.asm	fuzz	Z80N	bytes	fuzz program 34
+fuzz/0130.asm	fuzz	Z80N	bytes	fuzz program 35
+fuzz/0131.asm	fuzz	Z80N	bytes	fuzz program 36
+fuzz/0132.asm	fuzz	Z80N	bytes	fuzz program 37
+fuzz/0133.asm	fuzz	Z80N	bytes	fuzz program 38
+fuzz/0134.asm	fuzz	Z80N	bytes	fuzz program 39
+fuzz/0135.asm	fuzz	Z80N	bytes	fuzz program 4
+fuzz/0136.asm	fuzz	Z80N	bytes	fuzz program 40
+fuzz/0137.asm	fuzz	Z80N	bytes	fuzz program 41
+fuzz/0138.asm	fuzz	Z80N	bytes	fuzz program 42
+fuzz/0139.asm	fuzz	Z80N	bytes	fuzz program 43
+fuzz/0140.asm	fuzz	Z80N	bytes	fuzz program 44
+fuzz/0141.asm	fuzz	Z80N	bytes	fuzz program 45
+fuzz/0142.asm	fuzz	Z80N	bytes	fuzz program 46
+fuzz/0143.asm	fuzz	Z80N	bytes	fuzz program 47
+fuzz/0144.asm	fuzz	Z80N	bytes	fuzz program 48
+fuzz/0145.asm	fuzz	Z80N	bytes	fuzz program 49
+fuzz/0146.asm	fuzz	Z80N	bytes	fuzz program 5
+fuzz/0147.asm	fuzz	Z80N	bytes	fuzz program 50
+fuzz/0148.asm	fuzz	Z80N	bytes	fuzz program 51
+fuzz/0149.asm	fuzz	Z80N	bytes	fuzz program 52
+fuzz/0150.asm	fuzz	Z80N	bytes	fuzz program 53
+fuzz/0151.asm	fuzz	Z80N	bytes	fuzz program 54
+fuzz/0152.asm	fuzz	Z80N	bytes	fuzz program 55
+fuzz/0153.asm	fuzz	Z80N	bytes	fuzz program 56
+fuzz/0154.asm	fuzz	Z80N	bytes	fuzz program 57
+fuzz/0155.asm	fuzz	Z80N	bytes	fuzz program 58
+fuzz/0156.asm	fuzz	Z80N	bytes	fuzz program 59
+fuzz/0157.asm	fuzz	Z80N	bytes	fuzz program 6
+fuzz/0158.asm	fuzz	Z80N	bytes	fuzz program 60
+fuzz/0159.asm	fuzz	Z80N	bytes	fuzz program 61
+fuzz/0160.asm	fuzz	Z80N	bytes	fuzz program 62
+fuzz/0161.asm	fuzz	Z80N	bytes	fuzz program 63
+fuzz/0162.asm	fuzz	Z80N	bytes	fuzz program 64
+fuzz/0163.asm	fuzz	Z80N	bytes	fuzz program 65
+fuzz/0164.asm	fuzz	Z80N	bytes	fuzz program 66
+fuzz/0165.asm	fuzz	Z80N	bytes	fuzz program 67
+fuzz/0166.asm	fuzz	Z80N	bytes	fuzz program 68
+fuzz/0167.asm	fuzz	Z80N	bytes	fuzz program 69
+fuzz/0168.asm	fuzz	Z80N	bytes	fuzz program 7
+fuzz/0169.asm	fuzz	Z80N	bytes	fuzz program 70
+fuzz/0170.asm	fuzz	Z80N	bytes	fuzz program 71
+fuzz/0171.asm	fuzz	Z80N	bytes	fuzz program 72
+fuzz/0172.asm	fuzz	Z80N	bytes	fuzz program 73
+fuzz/0173.asm	fuzz	Z80N	bytes	fuzz program 74
+fuzz/0174.asm	fuzz	Z80N	bytes	fuzz program 75
+fuzz/0175.asm	fuzz	Z80N	bytes	fuzz program 76
+fuzz/0176.asm	fuzz	Z80N	bytes	fuzz program 77
+fuzz/0177.asm	fuzz	Z80N	bytes	fuzz program 78
+fuzz/0178.asm	fuzz	Z80N	bytes	fuzz program 79
+fuzz/0179.asm	fuzz	Z80N	bytes	fuzz program 8
+fuzz/0180.asm	fuzz	Z80N	bytes	fuzz program 80
+fuzz/0181.asm	fuzz	Z80N	bytes	fuzz program 81
+fuzz/0182.asm	fuzz	Z80N	bytes	fuzz program 82
+fuzz/0183.asm	fuzz	Z80N	bytes	fuzz program 83
+fuzz/0184.asm	fuzz	Z80N	bytes	fuzz program 84
+fuzz/0185.asm	fuzz	Z80N	bytes	fuzz program 85
+fuzz/0186.asm	fuzz	Z80N	bytes	fuzz program 86
+fuzz/0187.asm	fuzz	Z80N	bytes	fuzz program 87
+fuzz/0188.asm	fuzz	Z80N	bytes	fuzz program 88
+fuzz/0189.asm	fuzz	Z80N	bytes	fuzz program 89
+fuzz/0190.asm	fuzz	Z80N	bytes	fuzz program 9
+fuzz/0191.asm	fuzz	Z80N	bytes	fuzz program 90
+fuzz/0192.asm	fuzz	Z80N	bytes	fuzz program 91
+fuzz/0193.asm	fuzz	Z80N	bytes	fuzz program 92
+fuzz/0194.asm	fuzz	Z80N	bytes	fuzz program 93
+fuzz/0195.asm	fuzz	Z80N	bytes	fuzz program 94
+fuzz/0196.asm	fuzz	Z80N	bytes	fuzz program 95
+fuzz/0197.asm	fuzz	Z80N	bytes	fuzz program 96
+fuzz/0198.asm	fuzz	Z80N	bytes	fuzz program 97
+fuzz/0199.asm	fuzz	Z80N	bytes	fuzz program 98
+fuzz/0200.asm	fuzz	Z80N	bytes	fuzz program 99
+probe/0001.asm	probe	Z80	bytes	+ binds tighter than <<
+probe/0002.asm	probe	Z80	bytes	>>> shifts the 32-bit value with zeros
+probe/0003.asm	probe	Z80	bytes	@ escapes the module scope
+probe/0004.asm	probe	Z80	bytes	ADD ADC SBC lone operand under abfw
+probe/0005.asm	probe	Z80	bytes	ADD ADC SBC take a lone operand as A,operand
+probe/0006.asm	probe	Z80	bytes	ADD ADC SBC two-operand forms stay 16-bit
+probe/0007.asm	probe	Z80	bytes	C comparisons and logicals
+probe/0008.asm	probe	Z80	bytes	DEFINE is not module-scoped
+probe/0009.asm	probe	Z80	bytes	DEFINE renames a label definition
+probe/0010.asm	probe	Z80	bytes	DEFINE substitutes operands + lines
+probe/0011.asm	probe	Z80	bytes	DEVICE NONE is no device
+probe/0012.asm	probe	Z80	bytes	DISPLAY emits nothing
+probe/0013.asm	probe	Z80	bytes	DS DEFS and BLOCK take a forward count and fill
+probe/0014.asm	probe	Z80	bytes	DS count in a taken branch reaches forward
+probe/0015.asm	probe	Z80	bytes	DS count on a moving label stops at pass three
+probe/0016.asm	probe	Z80	bytes	DS count reaches a later EQU
+probe/0017.asm	probe	Z80	bytes	DS count that swings between passes
+probe/0018.asm	probe	Z80	bytes	DS count uses the location counter
+probe/0019.asm	probe	Z80	bytes	DUP count is an expression
+probe/0020.asm	probe	Z80	bytes	DUP inside a macro
+probe/0021.asm	probe	Z80	bytes	DUP nests
+probe/0022.asm	probe	Z80	bytes	DUP repeats its body
+probe/0023.asm	probe	Z80	bytes	ELSEIF chain
+probe/0024.asm	probe	Z80	bytes	ENDMOD closes as well as ENDMODULE
+probe/0025.asm	probe	Z80	bytes	IF comparisons + logicals
+probe/0026.asm	probe	Z80	bytes	IF on a forward label (multi-pass)
+probe/0027.asm	probe	Z80	bytes	IF parenthesised logicals
+probe/0028.asm	probe	Z80	bytes	IF taken/untaken + ELSE
+probe/0029.asm	probe	Z80	bytes	IFDEF namespace is DEFINEs only
+probe/0030.asm	probe	Z80	bytes	REPT/ENDR is the same block
+probe/0031.asm	probe	Z80	bytes	STRUCT binds size and member offsets
+probe/0032.asm	probe	Z80	bytes	STRUCT embeds a structure and flattens its paths
+probe/0033.asm	probe	Z80	bytes	STRUCT initialiser list across lines
+probe/0034.asm	probe	Z80	bytes	STRUCT initialiser nested group for an embedded member
+probe/0035.asm	probe	Z80	bytes	STRUCT initialiser values are expressions and DS takes no slot
+probe/0036.asm	probe	Z80	bytes	STRUCT initialiser values take the member width
+probe/0037.asm	probe	Z80	bytes	STRUCT instance initialiser list
+probe/0038.asm	probe	Z80	bytes	STRUCT instance initialiser list without braces
+probe/0039.asm	probe	Z80	bytes	STRUCT instantiation emits defaults and binds addresses
+probe/0040.asm	probe	Z80	bytes	STRUCT is referenced before its definition
+probe/0041.asm	probe	Z80	bytes	STRUCT leaves the locals that follow it under the last label
+probe/0042.asm	probe	Z80	bytes	STRUCT member DS reaches a later EQU
+probe/0043.asm	probe	Z80	bytes	STRUCT member spellings DB DW DS and no-init
+probe/0044.asm	probe	Z80	bytes	STRUCT reserves via DS times count
+probe/0045.asm	probe	Z80	bytes	STRUCT sizes fold in ASSERT
+probe/0046.asm	probe	Z80	bytes	STRUCT under a module takes its prefix
+probe/0047.asm	probe	Z80	bytes	STRUCT unlabeled member reserves without a name
+probe/0048.asm	probe	Z80	bytes	STRUCT wide member types D24 and DWORD
+probe/0049.asm	probe	Z80	bytes	STRUCT with an initial offset
+probe/0050.asm	probe	Z80	bytes	a backward condition needs no pass
+probe/0051.asm	probe	Z80	bytes	a block comment after af'
+probe/0052.asm	probe	Z80	bytes	a block comment opener inside a string or a line comment
+probe/0053.asm	probe	Z80	bytes	a colon in a literal separates nothing
+probe/0054.asm	probe	Z80	bytes	a device changes no bytes
+probe/0055.asm	probe	Z80	bytes	a double-quoted value packs high byte first
+probe/0056.asm	probe	Z80	bytes	a fake index pair defaults and takes a negative displacement
+probe/0057.asm	probe	Z80	bytes	a fake through a macro parameter and a define
+probe/0058.asm	probe	Z80	bytes	a forward condition that changes the answer
+probe/0059.asm	probe	Z80	bytes	a forward condition that never settles
+probe/0060.asm	probe	Z80	bytes	a label binds to a fake's first instruction
+probe/0061.asm	probe	Z80	bytes	a label keeps its colon
+probe/0062.asm	probe	Z80	bytes	a longer string truncates to its last byte
+probe/0063.asm	probe	Z80	bytes	a macro expands into the invoking module
+probe/0064.asm	probe	Z80	bytes	a macro inside DUP
+probe/0065.asm	probe	Z80	bytes	a module may be reopened
+probe/0066.asm	probe	Z80	bytes	a parenthesised expression operand
+probe/0067.asm	probe	Z80	bytes	a statement after a colon is in the operation field
+probe/0068.asm	probe	Z80	bytes	a true assertion is silent
+probe/0069.asm	probe	Z80	bytes	abyte adds an offset, and its two suffixed forms
+probe/0070.asm	probe	Z80	bytes	align 1 pads nothing
+probe/0071.asm	probe	Z80	bytes	align defaults to 4
+probe/0072.asm	probe	Z80	bytes	align on the boundary pads nothing
+probe/0073.asm	probe	Z80	bytes	align pads to the boundary
+probe/0074.asm	probe	Z80	bytes	align takes a fill byte
+probe/0075.asm	probe	Z80	bytes	an assertion sees a later label
+probe/0076.asm	probe	Z80	bytes	an unterminated block comment runs to the end
+probe/0077.asm	probe	Z80	bytes	binary 0b / %
+probe/0078.asm	probe	Z80	bytes	bit graphics, eight characters to a byte
+probe/0079.asm	probe	Z80	bytes	block comment across lines
+probe/0080.asm	probe	Z80	bytes	block comment inside a line
+probe/0081.asm	probe	Z80	bytes	block fills, with a byte and without
+probe/0082.asm	probe	Z80	bytes	byte truncates
+probe/0083.asm	probe	Z80	bytes	chained DEFINEs expand at use
+probe/0084.asm	probe	Z80	bytes	character arithmetic
+probe/0085.asm	probe	Z80	bytes	colon between plain instructions
+probe/0086.asm	probe	Z80	bytes	colon-inline conditional
+probe/0087.asm	probe	Z80	bytes	colon-inline untaken branch
+probe/0088.asm	probe	Z80	bytes	column-0 .end is a local label, not END
+probe/0089.asm	probe	Z80	bytes	column-0 mnemonics and directives are labels
+probe/0090.asm	probe	Z80	bytes	comparisons answer $FF
+probe/0091.asm	probe	Z80	bytes	conditional keeps local scoping intact
+probe/0092.asm	probe	Z80	bytes	db / dw / defb
+probe/0093.asm	probe	Z80	bytes	digit separator
+probe/0094.asm	probe	Z80	bytes	directive byte
+probe/0095.asm	probe	Z80	bytes	division, % and mod
+probe/0096.asm	probe	Z80	bytes	dot locals and qualified references
+probe/0097.asm	probe	Z80	bytes	dotted .IF/.ENDIF spelling
+probe/0098.asm	probe	Z80	bytes	dotted chain, lower case
+probe/0099.asm	probe	Z80	bytes	dotted data and origin directives
+probe/0100.asm	probe	Z80	bytes	dotted equ and define
+probe/0101.asm	probe	Z80	bytes	dotted macro and repetition
+probe/0102.asm	probe	Z80	bytes	dotted module
+probe/0103.asm	probe	Z80	bytes	dz terminates and dc marks each string's last character
+probe/0104.asm	probe	Z80	bytes	equ in taken branch feeds bit/ds forms
+probe/0105.asm	probe	Z80	bytes	escapes in double quotes only
+probe/0106.asm	probe	Z80	bytes	fake 16-bit arithmetic on de and hl
+probe/0107.asm	probe	Z80	bytes	fake instruction ld hl,de
+probe/0108.asm	probe	Z80	bytes	fake ld between register pairs
+probe/0109.asm	probe	Z80	bytes	fake ld loads a register pair
+probe/0110.asm	probe	Z80	bytes	fake ld stores a register pair
+probe/0111.asm	probe	Z80	bytes	fake ldd loads and steps
+probe/0112.asm	probe	Z80	bytes	fake ldd stores and steps
+probe/0113.asm	probe	Z80	bytes	fake ldi loads a register pair
+probe/0114.asm	probe	Z80	bytes	fake ldi loads and steps
+probe/0115.asm	probe	Z80	bytes	fake ldi stores a register pair
+probe/0116.asm	probe	Z80	bytes	fake ldi stores and steps
+probe/0117.asm	probe	Z80	bytes	fake shifts and rotates on register pairs
+probe/0118.asm	probe	Z80	bytes	fakes between colons
+probe/0119.asm	probe	Z80	bytes	fakes take square brackets and upper case
+probe/0120.asm	probe	Z80	bytes	forward reference inside a module
+probe/0121.asm	probe	Z80	bytes	hex # prefix
+probe/0122.asm	probe	Z80	bytes	hex $ / 0x / h
+probe/0123.asm	probe	Z80	bytes	hex digit pairs, with commas and without
+probe/0124.asm	probe	Z80	bytes	high and low
+probe/0125.asm	probe	Z80	bytes	high and low are all one case
+probe/0126.asm	probe	Z80	bytes	high and low bind tighter than arithmetic
+probe/0127.asm	probe	Z80	bytes	high, low and >>> in a condition
+probe/0128.asm	probe	Z80	bytes	index halves have four spellings
+probe/0129.asm	probe	Z80	bytes	label in front of an invocation
+probe/0130.asm	probe	Z80	bytes	label on the IF line binds
+probe/0131.asm	probe	Z80	bytes	label without a colon in front of an invocation
+probe/0132.asm	probe	Z80	bytes	local and export label colons
+probe/0133.asm	probe	Z80	bytes	locals qualify under modules
+probe/0134.asm	probe	Z80	bytes	lowercase module spelling
+probe/0135.asm	probe	Z80	bytes	macro defined in a taken IF, invoked after it
+probe/0136.asm	probe	Z80	bytes	macro defined name-first
+probe/0137.asm	probe	Z80	bytes	macro defined name-first, colon
+probe/0138.asm	probe	Z80	bytes	macro defined name-first, no params
+probe/0139.asm	probe	Z80	bytes	macro definition and invocation
+probe/0140.asm	probe	Z80	bytes	macro invokes one defined later
+probe/0141.asm	probe	Z80	bytes	macro local label with a parameter
+probe/0142.asm	probe	Z80	bytes	macro local label, invoked twice
+probe/0143.asm	probe	Z80	bytes	macro with a parameter
+probe/0144.asm	probe	Z80	bytes	mnemonics are all one case
+probe/0145.asm	probe	Z80	bytes	module qualifies its labels
+probe/0146.asm	probe	Z80	bytes	negative word
+probe/0147.asm	probe	Z80	bytes	nested conditionals, lowercase
+probe/0148.asm	probe	Z80	bytes	nested macro invocation
+probe/0149.asm	probe	Z80	bytes	nested macro passes a parameter through
+probe/0150.asm	probe	Z80	bytes	nested modules concatenate
+probe/0151.asm	probe	Z80	bytes	nesting tracked while skipping
+probe/0152.asm	probe	Z80	bytes	one character and an operator is a value in data
+probe/0153.asm	probe	Z80	bytes	operand truncates
+probe/0154.asm	probe	Z80	bytes	operator &
+probe/0155.asm	probe	Z80	bytes	operator <<
+probe/0156.asm	probe	Z80	bytes	operator ^
+probe/0157.asm	probe	Z80	bytes	operator ~ semantics
+probe/0158.asm	probe	Z80	bytes	qualified candidate shadows the global
+probe/0159.asm	probe	Z80	bytes	reference falls back to the global
+probe/0160.asm	probe	Z80	bytes	skipped branch defines nothing
+probe/0161.asm	probe	Z80	bytes	sli is sll
+probe/0162.asm	probe	Z80	bytes	square brackets address memory
+probe/0163.asm	probe	Z80	bytes	square brackets are memory, never grouping
+probe/0164.asm	probe	Z80	bytes	square brackets on every memory form
+probe/0165.asm	probe	Z80	bytes	temporary numeric labels
+probe/0166.asm	probe	Z80	bytes	the CPC Plus has 32 pages
+probe/0167.asm	probe	Z80	bytes	the Next has eight slots
+probe/0168.asm	probe	Z80	bytes	the wider data directives
+probe/0169.asm	probe	Z80	bytes	two pages at one address concatenate
+probe/0170.asm	probe	Z80	bytes	unsigned shift and bitwise mix

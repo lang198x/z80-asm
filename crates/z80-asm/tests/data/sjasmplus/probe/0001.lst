@@ -1,0 +1,4 @@
+# file opened: 0001.asm
+1     0000 08 08         db 1<<2+1, 2<<1+1
+2     0002
+# file closed: 0001.asm

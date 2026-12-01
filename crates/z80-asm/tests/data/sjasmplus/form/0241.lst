@@ -1,0 +1,5 @@
+# file opened: 0241.asm
+1     0000                      org $8000
+2     8000 DA 34 12             JP C,$1234
+3     8003
+# file closed: 0241.asm

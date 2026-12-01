@@ -1,0 +1,10 @@
+# file opened: 0025.asm
+1     0000                      org $8000
+2     8000 AE                   XOR (HL)
+3     8001 66                   LD H,(HL)
+4     8002 CB 75                BIT 6,L
+5     8004 ED 61                OUT (C),H
+6     8006 ED 4D                RETI
+7     8008 CB 6A                BIT 5,D
+8     800A
+# file closed: 0025.asm

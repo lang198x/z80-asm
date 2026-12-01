@@ -1,0 +1,10 @@
+# file opened: 0043.asm
+1     0000                      org $8000
+2     8000 ED 73 FF 8A          LD ($8AFF),SP
+3     8004 BF                   CP A
+4     8005 CB FB                SET 7,E
+5     8007 EE 82                XOR $82
+6     8009 3D                   DEC A
+7     800A C9                   RET
+8     800B
+# file closed: 0043.asm

@@ -1,0 +1,10 @@
+# file opened: 0169.asm
+1     0000               DEVICE ZXSPECTRUM128
+2     0000               SLOT 3
+3     0000               PAGE 1
+4     0000               ORG $C000
+5     C000 11            db $11
+6     C001               PAGE 2
+7     C001 22            db $22
+8     C002
+# file closed: 0169.asm

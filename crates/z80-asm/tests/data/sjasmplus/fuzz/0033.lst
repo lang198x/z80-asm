@@ -1,0 +1,10 @@
+# file opened: 0033.asm
+1     0000                      org $8000
+2     8000 CB 72                BIT 6,D
+3     8002 CB 9B                RES 3,E
+4     8004 CB 9B                RES 3,E
+5     8006 CB 06                RLC (HL)
+6     8008 CB 7C                BIT 7,H
+7     800A DD 9D                SBC A,IXL
+8     800C
+# file closed: 0033.asm

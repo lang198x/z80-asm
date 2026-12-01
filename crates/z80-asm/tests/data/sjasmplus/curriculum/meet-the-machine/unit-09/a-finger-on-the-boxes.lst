@@ -1,0 +1,39 @@
+# file opened: a-finger-on-the-boxes.asm
+ 1    0000              ; ============================================================================
+ 2    0000              ; PRIMER — Beat 9: A Finger on the Boxes
+ 3    0000              ; ============================================================================
+ 4    0000              ; Back in Beat 6 you coloured one cell with a fixed address:  ld ($5800), a.
+ 5    0000              ; To colour the NEXT cell you'd need a whole new instruction with a new
+ 6    0000              ; address baked in. That doesn't scale.
+ 7    0000              ;
+ 8    0000              ; A POINTER fixes this. HL is a 16-bit register pair you can use as a finger
+ 9    0000              ; pointing at a box on the memory street:
+10    0000              ;
+11    0000              ;   ld hl, $5800   -- point the finger at the first colour cell
+12    0000              ;   ld (hl), $17   -- write into the box the finger points at
+13    0000              ;   inc hl         -- move the finger one box along
+14    0000              ;
+15    0000              ; (We deferred this in Beat 5 -- here it is. (HL) means "the box HL points
+16    0000              ; at", just like ($5800) meant "the box at $5800" -- but now the address can
+17    0000              ; MOVE.)
+18    0000              ;
+19    0000              ; We colour three cells in a row by writing, stepping, writing, stepping.
+20    0000              ; ============================================================================
+21    0000
+22    0000                          org     32768
+23    8000
+24    8000              start:
+25    8000 21 00 58                 ld      hl, $5800        ; finger on the first colour cell (top-left)
+26    8003
+27    8003 36 17                    ld      (hl), $17        ; colour it       (PAPER red, INK white)
+28    8005 23                       inc     hl               ; step to the next cell
+29    8006 36 17                    ld      (hl), $17        ; colour it
+30    8008 23                       inc     hl               ; step again
+31    8009 36 17                    ld      (hl), $17        ; colour it
+32    800B
+33    800B              .loop:
+34    800B 76                       halt
+35    800C 18 FD                    jr      .loop
+36    800E
+37    800E                          end     start
+# file closed: a-finger-on-the-boxes.asm

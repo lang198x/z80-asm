@@ -1,0 +1,8 @@
+# file opened: 0067.asm
+1     0000 00           top	nop
+1     0001 3E 01          ld a,1
+1     0003 06 02          ld b,2
+2     0005 3A 00 00     next:	ld a,(top)
+2     0008 0E 03          ld c,3
+3     000A
+# file closed: 0067.asm

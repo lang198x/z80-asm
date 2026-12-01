@@ -1,0 +1,16 @@
+# file opened: 0039.asm
+ 1    0000               STRUCT Pt
+ 2    0000 ~            x BYTE 5
+ 3    0000 ~            w WORD $1234
+ 4    0000               ENDS
+ 5    0000               STRUCT Box
+ 6    0000 ~            tl Pt
+ 7    0000 ~            n BYTE 9
+ 8    0000               ENDS
+ 9    0000 05 34 12     p1 Pt
+10    0003 05 34 12 09  b1 Box
+11    0007 00 00 00 00   dw p1, p1.x, p1.w, b1.tl.w, b1.n
+11    000B 01 00 04 00
+11    000F 06 00
+12    0011
+# file closed: 0039.asm

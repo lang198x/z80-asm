@@ -1,0 +1,104 @@
+# file opened: step-02.asm
+  1   0000              ; Shadowkeep — Unit 1: A Hooded Figure
+  2   0000              ; Cumulative build; every step runs on its own. Narrative: the unit page.
+  3   0000              ; step-02 stands the hooded thief in the centre of the keep.
+  4   0000
+  5   0000                          org     32768
+  6   8000
+  7   8000              STONE       equ     %00001000       ; PAPER 1 (blue), INK 0 — cold blue stone
+  8   8000              THIEF       equ     %01001010       ; BRIGHT, PAPER 1 (blue), INK 2 (red) — the thief
+  9   8000              HERO_COL    equ     15              ; the middle of the keep, as in Gloaming
+ 10   8000              HERO_ROW    equ     11
+ 11   8000
+ 12   8000              ; ----------------------------------------------------------------------------
+ 13   8000              ; SETUP — the keep is dark, and a figure stands in it.
+ 14   8000              ; ----------------------------------------------------------------------------
+ 15   8000              start:
+ 16   8000 3E 00                    ld      a, 0
+ 17   8002 D3 FE                    out     ($FE), a        ; black border — the keep wants the dark
+ 18   8004
+ 19   8004 21 00 58                 ld      hl, $5800       ; wash all 768 attribute cells in stone
+ 20   8007 11 01 58                 ld      de, $5801
+ 21   800A 36 08                    ld      (hl), STONE
+ 22   800C 01 FF 02                 ld      bc, 767
+ 23   800F ED B0                    ldir
+ 24   8011
+ 25   8011 CD 1A 80                 call    draw_thief
+ 26   8014
+ 27   8014 ED 56                    im      1
+ 28   8016 FB                       ei
+ 29   8017              .loop:
+ 30   8017 76                       halt
+ 31   8018 18 FD                    jr      .loop
+ 32   801A
+ 33   801A              ; ----------------------------------------------------------------------------
+ 34   801A              ; draw_thief — colour his cell, then lay his eight rows into the bitmap.
+ 35   801A              ; Exactly Gloaming's draw_lamp, pointed at a different eight bytes.
+ 36   801A              ; ----------------------------------------------------------------------------
+ 37   801A              draw_thief:
+ 38   801A 06 0B                    ld      b, HERO_ROW
+ 39   801C 0E 0F                    ld      c, HERO_COL
+ 40   801E CD 41 80                 call    attr_addr_cr
+ 41   8021 36 4A                    ld      (hl), THIEF
+ 42   8023 CD 32 80                 call    scr_addr_cr     ; B,C still hold the row and column
+ 43   8026 11 54 80                 ld      de, thief
+ 44   8029 06 08                    ld      b, 8
+ 45   802B              .dt:
+ 46   802B 1A                       ld      a, (de)
+ 47   802C 77                       ld      (hl), a
+ 48   802D 13                       inc     de
+ 49   802E 24                       inc     h               ; next pixel row is one cell-third down: +256
+ 50   802F 10 FA                    djnz    .dt
+ 51   8031 C9                       ret
+ 52   8032
+ 53   8032              ; ----------------------------------------------------------------------------
+ 54   8032              ; scr_addr_cr / attr_addr_cr — row in B, column in C, address out in HL.
+ 55   8032              ; Carried verbatim from Gloaming.
+ 56   8032              ; ----------------------------------------------------------------------------
+ 57   8032              scr_addr_cr:
+ 58   8032 78                       ld      a, b
+ 59   8033 E6 18                    and     %00011000
+ 60   8035 F6 40                    or      %01000000
+ 61   8037 67                       ld      h, a
+ 62   8038 78                       ld      a, b
+ 63   8039 E6 07                    and     %00000111
+ 64   803B 0F                       rrca
+ 65   803C 0F                       rrca
+ 66   803D 0F                       rrca
+ 67   803E B1                       or      c
+ 68   803F 6F                       ld      l, a
+ 69   8040 C9                       ret
+ 70   8041
+ 71   8041              attr_addr_cr:
+ 72   8041 78                       ld      a, b
+ 73   8042 6F                       ld      l, a
+ 74   8043 26 00                    ld      h, 0
+ 75   8045 29                       add     hl, hl
+ 76   8046 29                       add     hl, hl
+ 77   8047 29                       add     hl, hl
+ 78   8048 29                       add     hl, hl
+ 79   8049 29                       add     hl, hl
+ 80   804A 11 00 58                 ld      de, $5800
+ 81   804D 19                       add     hl, de
+ 82   804E 79                       ld      a, c
+ 83   804F 5F                       ld      e, a
+ 84   8050 16 00                    ld      d, 0
+ 85   8052 19                       add     hl, de
+ 86   8053 C9                       ret
+ 87   8054
+ 88   8054              ; ----------------------------------------------------------------------------
+ 89   8054              ; The hooded thief — eight bytes, drawn here so you can read the figure in the
+ 90   8054              ; ones and zeros: a pointed hood, a cloaked body, two feet at the hem.
+ 91   8054              ; ----------------------------------------------------------------------------
+ 92   8054              thief:
+ 93   8054 18                       defb    %00011000       ; ...XX...   the hood's peak
+ 94   8055 3C                       defb    %00111100       ; ..XXXX..   the hood
+ 95   8056 7E                       defb    %01111110       ; .XXXXXX.   hood meets shoulders
+ 96   8057 7E                       defb    %01111110       ; .XXXXXX.   the cloak
+ 97   8058 7E                       defb    %01111110       ; .XXXXXX.   the cloak
+ 98   8059 7E                       defb    %01111110       ; .XXXXXX.   the cloak
+ 99   805A 3C                       defb    %00111100       ; ..XXXX..   the cloak narrows
+100   805B 24                       defb    %00100100       ; ..X..X..   two feet at the hem
+101   805C
+102   805C                          end     start
+# file closed: step-02.asm

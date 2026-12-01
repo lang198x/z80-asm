@@ -1,0 +1,10 @@
+# file opened: 0038.asm
+1     0000                      org $8000
+2     8000 33                   INC SP
+3     8001 CB AE                RES 5,(HL)
+4     8003 CB A5                RES 4,L
+5     8005 93                   SUB E
+6     8006 DD 5D                LD E,IXL
+7     8008 CB 18                RR B
+8     800A
+# file closed: 0038.asm

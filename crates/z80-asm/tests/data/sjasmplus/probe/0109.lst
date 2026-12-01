@@ -1,0 +1,17 @@
+# file opened: 0109.asm
+1     0000 4E 23 46 2B   ld bc,(hl)
+2     0004 DD 4E 05 DD   ld bc,(ix+5)
+2     0008 46 06
+3     000A FD 4E 05 FD   ld bc,(iy+5)
+3     000E 46 06
+4     0010 5E 23 56 2B   ld de,(hl)
+5     0014 DD 5E 05 DD   ld de,(ix+5)
+5     0018 56 06
+6     001A FD 5E 05 FD   ld de,(iy+5)
+6     001E 56 06
+7     0020 DD 6E 05 DD   ld hl,(ix+5)
+7     0024 66 06
+8     0026 FD 6E 05 FD   ld hl,(iy+5)
+8     002A 66 06
+9     002C
+# file closed: 0109.asm

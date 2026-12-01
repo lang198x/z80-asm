@@ -1,0 +1,10 @@
+# file opened: 0157.asm
+1     0000                      org $8000
+2     8000 CB FB                SET 7,E
+3     8002 21 5C DA             LD HL,$DA5C
+4     8005 CB D7                SET 2,A
+5     8007 ED 7B A1 1F          LD SP,($1FA1)
+6     800B CB 7A                BIT 7,D
+7     800D CB 0D                RRC L
+8     800F
+# file closed: 0157.asm

@@ -1,0 +1,9 @@
+# file opened: 0013.asm
+1     0000 FF FF         DS COUNT, $FF
+2     0002 AA AA         DEFS 2, FILL
+3     0004 00            BLOCK 1
+4     0005 00            nop
+5     0006              COUNT EQU 2
+6     0006              FILL EQU $AA
+7     0006
+# file closed: 0013.asm

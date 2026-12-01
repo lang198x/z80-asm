@@ -1,0 +1,10 @@
+# file opened: 0073.asm
+1     0000                      org $8000
+2     8000 DD 9C                SBC A,IXH
+3     8002 C2 49 56             JP NZ,$5649
+4     8005 CB C9                SET 1,C
+5     8007 FD 35 60             DEC (IY+$60)
+6     800A 2F                   CPL
+7     800B CB C7                SET 0,A
+8     800D
+# file closed: 0073.asm

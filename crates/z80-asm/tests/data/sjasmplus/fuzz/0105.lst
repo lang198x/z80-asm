@@ -1,0 +1,10 @@
+# file opened: 0105.asm
+1     0000                      org $8000
+2     8000 E8                   RET PE
+3     8001 C4 12 59             CALL NZ,$5912
+4     8004 FD CB 54 CE          SET 1,(IY+$54)
+5     8008 CB BE                RES 7,(HL)
+6     800A ED 5A                ADC HL,DE
+7     800C DD 69                LD IXL,C
+8     800E
+# file closed: 0105.asm

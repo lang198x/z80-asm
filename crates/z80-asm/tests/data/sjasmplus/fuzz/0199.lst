@@ -1,0 +1,10 @@
+# file opened: 0199.asm
+1     0000                      org $8000
+2     8000 E4 02 26             CALL PO,$2602
+3     8003 CB 78                BIT 7,B
+4     8005 AA                   XOR D
+5     8006 FD CB 43 46          BIT 0,(IY+$43)
+6     800A FA 79 BE             JP M,$BE79
+7     800D 76                   HALT
+8     800E
+# file closed: 0199.asm

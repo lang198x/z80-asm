@@ -1,0 +1,7 @@
+# file opened: 0075.asm
+1     0000               ORG 0
+2     0000 01 02        beg: db 1,2
+3     0002              fin:
+4     0002               ASSERT fin-beg
+5     0002
+# file closed: 0075.asm

@@ -1,0 +1,13 @@
+# file opened: 0038.asm
+ 1    0000               STRUCT Hitbox
+ 2    0000 ~            x0 BYTE 0
+ 3    0000 ~            x1 BYTE 0
+ 4    0000 ~            y0 BYTE 1
+ 5    0000 ~            y1 BYTE 0
+ 6    0000               ENDS
+ 7    0000 02 0D 00 07  a Hitbox $2, $d, $0, $7
+ 8    0004 03 0D 00 07   Hitbox $3, $d, $0, $7
+ 9    0008 11 22 01 00  b Hitbox $11, $22
+10    000C 00 33 01 00  c Hitbox , $33
+11    0010
+# file closed: 0038.asm

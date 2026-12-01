@@ -1,0 +1,6 @@
+# file opened: 0016.asm
+1     0000 00 00 00...  buf DS COUNT * 2
+2     0006 00            nop
+3     0007              COUNT EQU 3
+4     0007
+# file closed: 0016.asm

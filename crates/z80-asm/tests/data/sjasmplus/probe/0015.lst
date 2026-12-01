@@ -1,0 +1,6 @@
+# file opened: 0015.asm
+1     0000 00 00 00      DS later+1
+0015.asm(2): warning: Label has different value in pass 3: previous value 2 not equal 3
+2     0003 00           later: nop
+3     0004
+# file closed: 0015.asm

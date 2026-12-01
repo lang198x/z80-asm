@@ -1,0 +1,7 @@
+# file opened: 0004.asm
+1     0000               opt --syntax=abfw
+2     0000 86            add (hl)
+3     0001 89            adc c
+4     0002 DD 9E 01      sbc (ix+1)
+5     0005
+# file closed: 0004.asm

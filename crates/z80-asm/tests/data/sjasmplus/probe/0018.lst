@@ -1,0 +1,5 @@
+# file opened: 0018.asm
+1     0000 00 00         DS $+2
+2     0002 00            nop
+3     0003
+# file closed: 0018.asm

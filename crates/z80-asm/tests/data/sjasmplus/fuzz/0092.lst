@@ -1,0 +1,10 @@
+# file opened: 0092.asm
+1     0000                      org $8000
+2     8000 DD CB C4 46          BIT 0,(IX-$3C)
+3     8004 86                   ADD A,(HL)
+4     8005 DD CB F1 C6          SET 0,(IX-$0F)
+5     8009 DD 7E 40             LD A,(IX+$40)
+6     800C 14                   INC D
+7     800D 79                   LD A,C
+8     800E
+# file closed: 0092.asm

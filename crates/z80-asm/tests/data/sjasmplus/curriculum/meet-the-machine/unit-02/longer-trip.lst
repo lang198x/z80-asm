@@ -1,0 +1,25 @@
+# file opened: longer-trip.asm
+ 1    0000              ; ============================================================================
+ 2    0000              ; PRIMER — Beat 2, "Try this: a longer trip"
+ 3    0000              ; ============================================================================
+ 4    0000              ; Send a value through THREE registers before showing it:
+ 5    0000              ;   A -> B -> C -> back to A -> border.
+ 6    0000              ; Predict A, B and C at each step, then watch them in the register view.
+ 7    0000              ; (6 is yellow.)
+ 8    0000              ; ============================================================================
+ 9    0000
+10    0000                          org     32768
+11    8000
+12    8000              start:
+13    8000 3E 06                    ld      a, 6             ; put 6 into A         (6 = yellow)
+14    8002 47                       ld      b, a             ; copy A into B
+15    8003 48                       ld      c, b             ; copy B into C
+16    8004 79                       ld      a, c             ; copy C back into A
+17    8005 D3 FE                    out     ($FE), a         ; show A on the border (only A can do OUT)
+18    8007
+19    8007              .loop:
+20    8007 76                       halt
+21    8008 18 FD                    jr      .loop
+22    800A
+23    800A                          end     start
+# file closed: longer-trip.asm

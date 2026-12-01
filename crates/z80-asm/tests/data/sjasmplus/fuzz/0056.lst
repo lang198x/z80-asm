@@ -1,0 +1,10 @@
+# file opened: 0056.asm
+1     0000                      org $8000
+2     8000 CB 63                BIT 4,E
+3     8002 CB C3                SET 0,E
+4     8004 FD 2E 4D             LD IYL,$4D
+5     8007 ED 67                RRD
+6     8009 CB 0B                RRC E
+7     800B 6C                   LD L,H
+8     800C
+# file closed: 0056.asm

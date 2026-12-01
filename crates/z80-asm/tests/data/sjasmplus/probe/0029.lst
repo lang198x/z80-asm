@@ -1,0 +1,18 @@
+# file opened: 0029.asm
+ 1    0000               DEFINE DFLAG
+ 2    0000              CONST equ 7
+ 3    0000 00           LBL: nop
+ 4    0001               IFDEF DFLAG
+ 5    0001 3E 01         ld a,1
+ 6    0003               ENDIF
+ 7    0003               IFDEF CONST
+ 8    0003 ~             ld a,2
+ 9    0003               ENDIF
+10    0003               IFDEF LBL
+11    0003 ~             ld a,3
+12    0003               ENDIF
+13    0003               IFNDEF NOPE
+14    0003 3E 04         ld a,4
+15    0005               ENDIF
+16    0005
+# file closed: 0029.asm

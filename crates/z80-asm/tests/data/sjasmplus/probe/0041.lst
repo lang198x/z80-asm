@@ -1,0 +1,9 @@
+# file opened: 0041.asm
+1     0000              glob:
+2     0000               STRUCT S
+3     0000 ~            f BYTE 0
+4     0000               ENDS
+5     0000 02           .after: db 2
+6     0001 00 00 00 00   dw glob.after,.after
+7     0005
+# file closed: 0041.asm

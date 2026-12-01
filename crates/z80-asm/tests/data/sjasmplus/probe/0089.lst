@@ -1,0 +1,9 @@
+# file opened: 0089.asm
+1     0000 00           top	nop
+2     0001 00           nop	nop
+3     0002 00           end	nop
+4     0003 00           db	nop
+5     0004 01 00 02 00  	dw nop,end,db
+5     0008 03 00
+6     000A
+# file closed: 0089.asm

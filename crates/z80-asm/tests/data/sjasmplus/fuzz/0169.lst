@@ -1,0 +1,10 @@
+# file opened: 0169.asm
+1     0000                      org $8000
+2     8000 DD 66 67             LD H,(IX+$67)
+3     8003 DD 94                SUB IXH
+4     8005 CB BB                RES 7,E
+5     8007 08                   EX AF,AF'
+6     8008 CB FA                SET 7,D
+7     800A 01 CF 85             LD BC,$85CF
+8     800D
+# file closed: 0169.asm

@@ -1,0 +1,10 @@
+# file opened: 0160.asm
+1     0000                      org $8000
+2     8000 DD A6 00             AND (IX+$00)
+3     8003 CB 49                BIT 1,C
+4     8005 ED 62                SBC HL,HL
+5     8007 CB E2                SET 4,D
+6     8009 CB 99                RES 3,C
+7     800B CB E6                SET 4,(HL)
+8     800D
+# file closed: 0160.asm

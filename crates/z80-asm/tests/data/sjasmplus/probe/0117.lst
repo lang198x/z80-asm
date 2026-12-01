@@ -1,0 +1,24 @@
+# file opened: 0117.asm
+ 1    0000 CB 11 CB 10   rl bc
+ 2    0004 CB 13 CB 12   rl de
+ 3    0008 CB 15 CB 14   rl hl
+ 4    000C CB 18 CB 19   rr bc
+ 5    0010 CB 1A CB 1B   rr de
+ 6    0014 CB 1C CB 1D   rr hl
+ 7    0018 CB 21 CB 10   sla bc
+ 8    001C CB 23 CB 12   sla de
+ 9    0020 29            sla hl
+10    0021 CB 31 CB 10   sll bc
+11    0025 CB 33 CB 12   sll de
+12    0029 CB 35 CB 14   sll hl
+13    002D CB 31 CB 10   sli bc
+14    0031 CB 33 CB 12   sli de
+15    0035 CB 35 CB 14   sli hl
+16    0039 CB 28 CB 19   sra bc
+17    003D CB 2A CB 1B   sra de
+18    0041 CB 2C CB 1D   sra hl
+19    0045 CB 38 CB 19   srl bc
+20    0049 CB 3A CB 1B   srl de
+21    004D CB 3C CB 1D   srl hl
+22    0051
+# file closed: 0117.asm

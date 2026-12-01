@@ -1,0 +1,10 @@
+# file opened: 0024.asm
+1     0000                      org $8000
+2     8000 DD 77 C1             LD (IX-$3F),A
+3     8003 FD F9                LD SP,IY
+4     8005 CA 78 B6             JP Z,$B678
+5     8008 72                   LD (HL),D
+6     8009 DD 7E FB             LD A,(IX-$05)
+7     800C 21 02 4C             LD HL,$4C02
+8     800F
+# file closed: 0024.asm

@@ -1,0 +1,8 @@
+ STRUCT V
+f BYTE 0
+g BYTE 0
+ ENDS
+ ASSERT V.f == 0
+ ASSERT V.g == 1
+ ASSERT V == 2
+ db 7

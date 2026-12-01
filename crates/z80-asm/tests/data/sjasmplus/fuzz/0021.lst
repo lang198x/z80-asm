@@ -1,0 +1,10 @@
+# file opened: 0021.asm
+1     0000                      org $8000
+2     8000 CB 56                BIT 2,(HL)
+3     8002 CB 64                BIT 4,H
+4     8004 FD 94                SUB IYH
+5     8006 DD 34 CC             INC (IX-$34)
+6     8009 CB 68                BIT 5,B
+7     800B DD 6D                LD IXL,IXL
+8     800D
+# file closed: 0021.asm

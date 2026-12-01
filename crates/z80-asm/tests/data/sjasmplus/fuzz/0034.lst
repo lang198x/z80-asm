@@ -1,0 +1,10 @@
+# file opened: 0034.asm
+1     0000                      org $8000
+2     8000 68                   LD L,B
+3     8001 CB DD                SET 3,L
+4     8003 CB 3F                SRL A
+5     8005 39                   ADD HL,SP
+6     8006 DD 5C                LD E,IXH
+7     8008 CB BA                RES 7,D
+8     800A
+# file closed: 0034.asm

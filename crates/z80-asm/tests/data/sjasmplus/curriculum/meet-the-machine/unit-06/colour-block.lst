@@ -1,0 +1,28 @@
+# file opened: colour-block.asm
+ 1    0000              ; ============================================================================
+ 2    0000              ; PRIMER — Beat 6, "Try this: a 2x2 block, one cell BRIGHT"
+ 3    0000              ; ============================================================================
+ 4    0000              ; The colour map is linear: $5800 + row*32 + col. So a 2x2 block of cells is
+ 5    0000              ;   $5800 (top-left)   $5801 (top-right)
+ 6    0000              ;   $5820 (bot-left)   $5821 (bot-right)   <- +32 is one cell row down
+ 7    0000              ; Colour all four red; set the BRIGHT bit (bit 6, +$40) on the last one to
+ 8    0000              ; see bright red against normal red.
+ 9    0000              ; ============================================================================
+10    0000
+11    0000                          org     32768
+12    8000
+13    8000              start:
+14    8000 3E 17                    ld      a, %00010111     ; PAPER red, INK white
+15    8002 32 00 58                 ld      ($5800), a       ; top-left
+16    8005 32 01 58                 ld      ($5801), a       ; top-right
+17    8008 32 20 58                 ld      ($5820), a       ; bottom-left  (one cell row down)
+18    800B
+19    800B 3E 57                    ld      a, %01010111     ; same colours, BRIGHT bit set
+20    800D 32 21 58                 ld      ($5821), a       ; bottom-right, bright red
+21    8010
+22    8010              .loop:
+23    8010 76                       halt
+24    8011 18 FD                    jr      .loop
+25    8013
+26    8013                          end     start
+# file closed: colour-block.asm

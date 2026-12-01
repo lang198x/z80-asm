@@ -1,0 +1,10 @@
+# file opened: 0013.asm
+1     0000                      org $8000
+2     8000 CB 60                BIT 4,B
+3     8002 33                   INC SP
+4     8003 CB 43                BIT 0,E
+5     8005 FD 39                ADD IY,SP
+6     8007 DD CB 8F 86          RES 0,(IX-$71)
+7     800B FD CB 0B D6          SET 2,(IY+$0B)
+8     800F
+# file closed: 0013.asm

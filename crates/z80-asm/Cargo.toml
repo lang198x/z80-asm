@@ -8,6 +8,9 @@ repository.workspace = true
 readme = "../../README.md"
 keywords = ["z80", "assembler", "parser", "retro", "zx-spectrum"]
 categories = ["parsing"]
+# SjASMPlus's recorded listings, and the test that reads them, stay in the
+# repository: they are evidence for this crate's tests, not part of it.
+exclude = ["tests/data/sjasmplus", "tests/sjasmplus_listings.rs"]
 
 [features]
 # Lowering to asm198x-ir, for the Asm198x back end. Off by default, so tools

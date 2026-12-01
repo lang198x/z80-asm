@@ -1,0 +1,10 @@
+# file opened: 0004.asm
+1     0000                      org $8000
+2     8000 FD 4E 0C             LD C,(IY+$0C)
+3     8003 ED 4F                LD R,A
+4     8005 64                   LD H,H
+5     8006 ED A1                CPI
+6     8008 CB 9C                RES 3,H
+7     800A DD CB BD 56          BIT 2,(IX-$43)
+8     800E
+# file closed: 0004.asm

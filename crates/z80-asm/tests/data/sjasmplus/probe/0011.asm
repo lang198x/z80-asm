@@ -1,0 +1,2 @@
+ DEVICE NONE
+ ld a,1

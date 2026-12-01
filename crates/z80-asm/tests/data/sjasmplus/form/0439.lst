@@ -1,0 +1,5 @@
+# file opened: 0439.asm
+1     0000                      org $8000
+2     8000 ED A8                LDD
+3     8002
+# file closed: 0439.asm

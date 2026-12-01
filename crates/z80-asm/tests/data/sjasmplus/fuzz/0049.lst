@@ -1,0 +1,10 @@
+# file opened: 0049.asm
+1     0000                      org $8000
+2     8000 CB 0F                RRC A
+3     8002 DD 21 09 D0          LD IX,$D009
+4     8006 CB 26                SLA (HL)
+5     8008 CB 7C                BIT 7,H
+6     800A ED 62                SBC HL,HL
+7     800C FD 8D                ADC A,IYL
+8     800E
+# file closed: 0049.asm

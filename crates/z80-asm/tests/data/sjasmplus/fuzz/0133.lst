@@ -1,0 +1,10 @@
+# file opened: 0133.asm
+1     0000                      org $8000
+2     8000 A1                   AND C
+3     8001 DD CB 42 0E          RRC (IX+$42)
+4     8005 DD 5E 73             LD E,(IX+$73)
+5     8008 DD 39                ADD IX,SP
+6     800A 29                   ADD HL,HL
+7     800B CB AA                RES 5,D
+8     800D
+# file closed: 0133.asm

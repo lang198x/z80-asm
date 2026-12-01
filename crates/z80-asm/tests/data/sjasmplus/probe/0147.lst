@@ -1,0 +1,13 @@
+# file opened: 0147.asm
+ 1    0000               if 1
+ 2    0000               if 0
+ 3    0000 ~             ld a,1
+ 4    0000               else
+ 5    0000 3E 02         ld a,2
+ 6    0002               endif
+ 7    0002               ifdef NOPE
+ 8    0002 ~             ld a,3
+ 9    0002               endif
+10    0002               endif
+11    0002
+# file closed: 0147.asm

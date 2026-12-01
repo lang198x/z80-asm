@@ -1,0 +1,5 @@
+# file opened: 0646.asm
+1     0000                      org $8000
+2     8000 ED 62                SBC HL,HL
+3     8002
+# file closed: 0646.asm

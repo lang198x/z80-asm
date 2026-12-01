@@ -1,0 +1,6 @@
+# file opened: 0009.asm
+1     0000               DEFINE L mylab
+2     0000 00           mylab: nop
+3     0001 18 FD         jr mylab
+4     0003
+# file closed: 0009.asm

@@ -1,0 +1,5 @@
+# file opened: 0714.asm
+1     0000                      org $8000
+2     8000 CB F1                SET 6,C
+3     8002
+# file closed: 0714.asm

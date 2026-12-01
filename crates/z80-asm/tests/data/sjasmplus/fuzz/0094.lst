@@ -1,0 +1,10 @@
+# file opened: 0094.asm
+1     0000                      org $8000
+2     8000 FD 95                SUB IYL
+3     8002 CB 6B                BIT 5,E
+4     8004 ED 78                IN A,(C)
+5     8006 B9                   CP C
+6     8007 CB 97                RES 2,A
+7     8009 DD 9E 80             SBC A,(IX-$80)
+8     800C
+# file closed: 0094.asm

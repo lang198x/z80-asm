@@ -1,0 +1,8 @@
+# file opened: 0128.asm
+1     0000 DD 44         ld b,xh
+1     0002 DD 6F          ld lx,a
+1     0004 FD 7C          ld a,HY
+2     0006 DD 44         ld b,ixh
+3     0008 DD 4C         ld c,hx
+4     000A
+# file closed: 0128.asm

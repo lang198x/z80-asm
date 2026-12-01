@@ -1,0 +1,25 @@
+# file opened: 0135.asm
+ 1    0000               IF 1
+ 2    0000               MACRO SHOW
+ 3    0000 ~             nop
+ 4    0000               ENDM
+ 5    0000               ENDIF
+ 6    0000               SHOW
+ 6    0000 00          > nop
+ 7    0001               MACRO OUTER
+ 8    0001 ~             INNER
+ 9    0001               ENDM
+10    0001
+11    0001               MACRO INNER
+12    0001 ~             ld c,3
+13    0001               ENDM
+14    0001               OUTER
+14    0001             > INNER
+14    0001 0E 03       > ld c,3
+15    0003              x: SHOW
+15    0003 00          > nop
+16    0004              y SHOW
+16    0004 00          > nop
+17    0005 03 00 04 00   dw x,y
+18    0009
+# file closed: 0135.asm

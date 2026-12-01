@@ -1,0 +1,5 @@
+# file opened: 0052.asm
+1     0000 2F 2A 01      db "/*",1 ; /* c
+2     0003 00            nop
+3     0004
+# file closed: 0052.asm

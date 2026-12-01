@@ -1,0 +1,4 @@
+ DEVICE ZXSPECTRUM48
+ ORG $8000
+ ld a,1
+ ret

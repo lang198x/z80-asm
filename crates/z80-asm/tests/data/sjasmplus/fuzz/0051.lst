@@ -1,0 +1,10 @@
+# file opened: 0051.asm
+1     0000                      org $8000
+2     8000 FD CB D5 5E          BIT 3,(IY-$2B)
+3     8004 DD 8D                ADC A,IXL
+4     8006 CB 81                RES 0,C
+5     8008 FD 7D                LD A,IYL
+6     800A DD CB 3B BE          RES 7,(IX+$3B)
+7     800E DD CB 67 E6          SET 4,(IX+$67)
+8     8012
+# file closed: 0051.asm

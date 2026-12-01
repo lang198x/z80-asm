@@ -1,0 +1,27 @@
+# file opened: 0106.asm
+ 1    0000 EB ED 4A EB   adc de,bc
+ 2    0004 EB ED 6A EB   adc de,de
+ 3    0008 EB ED 5A EB   adc de,hl
+ 4    000C EB ED 7A EB   adc de,sp
+ 5    0010 EB 09 EB      add de,bc
+ 6    0013 EB 29 EB      add de,de
+ 7    0016 EB 19 EB      add de,hl
+ 8    0019 EB 39 EB      add de,sp
+ 9    001C EB ED 42 EB   sbc de,bc
+10    0020 EB ED 62 EB   sbc de,de
+11    0024 EB ED 52 EB   sbc de,hl
+12    0028 EB ED 72 EB   sbc de,sp
+13    002C B7 EB ED 42   sub de,bc
+13    0030 EB
+14    0031 B7 EB ED 62   sub de,de
+14    0035 EB
+15    0036 B7 EB ED 52   sub de,hl
+15    003A EB
+16    003B B7 EB ED 72   sub de,sp
+16    003F EB
+17    0040 B7 ED 42      sub hl,bc
+18    0043 B7 ED 52      sub hl,de
+19    0046 B7 ED 62      sub hl,hl
+20    0049 B7 ED 72      sub hl,sp
+21    004C
+# file closed: 0106.asm

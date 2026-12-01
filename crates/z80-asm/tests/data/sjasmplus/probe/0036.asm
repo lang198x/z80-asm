@@ -1,0 +1,8 @@
+ STRUCT P
+w WORD 0
+b BYTE 0
+t D24 0
+q DWORD 0
+ ENDS
+i P { $1234, $56, $123456, $12345678 }
+j P { $1234 }

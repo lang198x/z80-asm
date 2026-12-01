@@ -1,0 +1,28 @@
+# file opened: dashed-line.asm
+ 1    0000              ; ============================================================================
+ 2    0000              ; PRIMER — Beat 5, "Try this: a dashed line across the top"
+ 3    0000              ; ============================================================================
+ 4    0000              ; Poke the dotted byte %10101010 into eight boxes in a row, $4000 to $4007,
+ 5    0000              ; and the dots run right across the top of the screen. Yes, it's eight near-
+ 6    0000              ; identical lines — Beat 9's loop will do this properly. For now, by hand.
+ 7    0000              ; ============================================================================
+ 8    0000
+ 9    0000                          org     32768
+10    8000
+11    8000              start:
+12    8000 3E AA                    ld      a, %10101010     ; the dotted pattern
+13    8002 32 00 40                 ld      ($4000), a
+14    8005 32 01 40                 ld      ($4001), a
+15    8008 32 02 40                 ld      ($4002), a
+16    800B 32 03 40                 ld      ($4003), a
+17    800E 32 04 40                 ld      ($4004), a
+18    8011 32 05 40                 ld      ($4005), a
+19    8014 32 06 40                 ld      ($4006), a
+20    8017 32 07 40                 ld      ($4007), a       ; eight cells of dots = a dashed line, top row
+21    801A
+22    801A              .loop:
+23    801A 76                       halt
+24    801B 18 FD                    jr      .loop
+25    801D
+26    801D                          end     start
+# file closed: dashed-line.asm

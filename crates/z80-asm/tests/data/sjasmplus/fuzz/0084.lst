@@ -1,0 +1,10 @@
+# file opened: 0084.asm
+1     0000                      org $8000
+2     8000 AD                   XOR L
+3     8001 CB 5A                BIT 3,D
+4     8003 FD BE B2             CP (IY-$4E)
+5     8006 ED A9                CPD
+6     8008 0D                   DEC C
+7     8009 FD A5                AND IYL
+8     800B
+# file closed: 0084.asm
