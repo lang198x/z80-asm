@@ -1,0 +1,10 @@
+# file opened: 0132.asm
+1     0000                      org $8000
+2     8000 CB 5E                BIT 3,(HL)
+3     8002 CB 72                BIT 6,D
+4     8004 79                   LD A,C
+5     8005 DD 6B                LD IXL,E
+6     8007 FD 4C                LD C,IYH
+7     8009 DD CB 46 5E          BIT 3,(IX+$46)
+8     800D
+# file closed: 0132.asm

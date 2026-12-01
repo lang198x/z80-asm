@@ -1,0 +1,10 @@
+# file opened: 0153.asm
+1     0000                      org $8000
+2     8000 CB B8                RES 7,B
+3     8002 ED 49                OUT (C),C
+4     8004 CB E1                SET 4,C
+5     8006 CB 43                BIT 0,E
+6     8008 FD CB FB 5E          BIT 3,(IY-$05)
+7     800C 7B                   LD A,E
+8     800D
+# file closed: 0153.asm

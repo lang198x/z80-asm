@@ -1,0 +1,42 @@
+# file opened: test-and-jump.asm
+ 1    0000              ; ============================================================================
+ 2    0000              ; PRIMER — Beat 7: Test, Then Jump
+ 3    0000              ; ============================================================================
+ 4    0000              ; There is no IF on the Z80. Instead the CPU does two smaller things:
+ 5    0000              ;
+ 6    0000              ;   cp 5          -- COMPARE A with 5. (It subtracts 5 from A, throws the
+ 7    0000              ;                    answer away, and just keeps the FLAGS. If A was 5, the
+ 8    0000              ;                    result was 0, so the ZERO FLAG is set.)
+ 9    0000              ;   jr z, .equal  -- JUMP if the zero flag is set. Otherwise carry straight on.
+10    0000              ;
+11    0000              ; You build the IF yourself: test, then jump. Below, A is shown on the border
+12    0000              ; as green if it equals 5, red if it doesn't. Change the value and the path
+13    0000              ; the program takes changes with it.
+14    0000              ;
+15    0000              ; .equal and .hold are labels WE name. The leading dot makes them "local" to
+16    0000              ; the routine above (start) -- that, and the rule that label spelling is
+17    0000              ; case-sensitive, are conventions of the ASSEMBLER (pasmonext), not the Z80.
+18    0000              ; See the unit text.
+19    0000              ; ============================================================================
+20    0000
+21    0000                          org     32768
+22    8000
+23    8000              start:
+24    8000 3E 05                    ld      a, 5             ; the value we're testing  (change me, re-run)
+25    8002 FE 05                    cp      5                ; compare A with 5 -> sets the zero flag if equal
+26    8004 28 06                    jr      z, .equal        ; zero flag set? (A was 5) jump to .equal
+27    8006
+28    8006 3E 02                    ld      a, 2             ; A was NOT 5 -> red
+29    8008 D3 FE                    out     ($FE), a
+30    800A 18 04                    jr      .hold
+31    800C
+32    800C              .equal:
+33    800C 3E 04                    ld      a, 4             ; A was 5 -> green
+34    800E D3 FE                    out     ($FE), a
+35    8010
+36    8010              .hold:
+37    8010 76                       halt
+38    8011 18 FD                    jr      .hold
+39    8013
+40    8013                          end     start
+# file closed: test-and-jump.asm

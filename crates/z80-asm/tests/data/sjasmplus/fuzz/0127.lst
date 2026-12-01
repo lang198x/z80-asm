@@ -1,0 +1,10 @@
+# file opened: 0127.asm
+1     0000                      org $8000
+2     8000 FD A4                AND IYH
+3     8002 CB 1A                RR D
+4     8004 ED 58                IN E,(C)
+5     8006 FD 5D                LD E,IYL
+6     8008 85                   ADD A,L
+7     8009 22 BF 5F             LD ($5FBF),HL
+8     800C
+# file closed: 0127.asm

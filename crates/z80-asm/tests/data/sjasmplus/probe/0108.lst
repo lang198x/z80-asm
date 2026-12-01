@@ -1,0 +1,28 @@
+# file opened: 0108.asm
+ 1    0000 40 49         ld bc,bc
+ 2    0002 42 4B         ld bc,de
+ 3    0004 44 4D         ld bc,hl
+ 4    0006 DD 44 DD 4D   ld bc,ix
+ 5    000A FD 44 FD 4D   ld bc,iy
+ 6    000E 50 59         ld de,bc
+ 7    0010 52 5B         ld de,de
+ 8    0012 54 5D         ld de,hl
+ 9    0014 DD 54 DD 5D   ld de,ix
+10    0018 FD 54 FD 5D   ld de,iy
+11    001C 60 69         ld hl,bc
+12    001E 62 6B         ld hl,de
+13    0020 64 6D         ld hl,hl
+14    0022 DD E5 E1      ld hl,ix
+15    0025 FD E5 E1      ld hl,iy
+16    0028 DD 60 DD 69   ld ix,bc
+17    002C DD 62 DD 6B   ld ix,de
+18    0030 E5 DD E1      ld ix,hl
+19    0033 DD 64 DD 6D   ld ix,ix
+20    0037 FD E5 DD E1   ld ix,iy
+21    003B FD 60 FD 69   ld iy,bc
+22    003F FD 62 FD 6B   ld iy,de
+23    0043 E5 FD E1      ld iy,hl
+24    0046 DD E5 FD E1   ld iy,ix
+25    004A FD 64 FD 6D   ld iy,iy
+26    004E
+# file closed: 0108.asm

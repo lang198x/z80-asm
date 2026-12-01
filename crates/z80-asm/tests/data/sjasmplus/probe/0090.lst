@@ -1,0 +1,5 @@
+# file opened: 0090.asm
+1     0000 FF FF FF FF   db 2=2,2==2,2!=3,2<3,2>3,2<=3,2>=3
+1     0004 00 FF 00
+2     0007
+# file closed: 0090.asm

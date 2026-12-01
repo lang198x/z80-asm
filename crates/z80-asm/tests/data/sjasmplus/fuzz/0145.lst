@@ -1,0 +1,10 @@
+# file opened: 0145.asm
+1     0000                      org $8000
+2     8000 CB 49                BIT 1,C
+3     8002 DD CB E5 66          BIT 4,(IX-$1B)
+4     8006 DD CB F2 5E          BIT 3,(IX-$0E)
+5     800A DD CB 64 BE          RES 7,(IX+$64)
+6     800E ED 34 63 10          ADD HL,$1063
+7     8012 CB 4A                BIT 1,D
+8     8014
+# file closed: 0145.asm

@@ -1,0 +1,10 @@
+# file opened: 0108.asm
+1     0000                      org $8000
+2     8000 CB AB                RES 5,E
+3     8002 CB 1B                RR E
+4     8004 CB 9E                RES 3,(HL)
+5     8006 CB 8D                RES 1,L
+6     8008 DD 94                SUB IXH
+7     800A CB D6                SET 2,(HL)
+8     800C
+# file closed: 0108.asm

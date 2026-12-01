@@ -1,0 +1,45 @@
+# file opened: read-a-key.asm
+ 1    0000              ; ============================================================================
+ 2    0000              ; PRIMER — Beat 8: The Machine Can Hear You
+ 3    0000              ; ============================================================================
+ 4    0000              ; There's no INKEY$ waiting politely for a keypress. You READ the keyboard,
+ 5    0000              ; the same way you'd read any port, and test one bit.
+ 6    0000              ;
+ 7    0000              ;   ld bc, $7FFE   -- pick the half-row of keys. The high byte ($7F) chooses
+ 8    0000              ;                     which group; this one holds SPACE, SYM SHIFT, M, N, B.
+ 9    0000              ;   in a, (c)      -- read that half-row into A. Each bit is one key.
+10    0000              ;   bit 0, a       -- test bit 0 = SPACE.
+11    0000              ;
+12    0000              ; The twist: a pressed key reads as 0, not 1 -- the bit is CLEARED while held.
+13    0000              ; So `bit 0, a` sets the zero flag when SPACE is DOWN (bit 0 = 0).
+14    0000              ;
+15    0000              ; We do this every frame: read SPACE, paint the border red while it's held,
+16    0000              ; blue while it isn't. The machine is listening, frame after frame.
+17    0000              ;
+18    0000              ; (One key, one bit. Reading the whole keyboard -- all eight half-rows, several
+19    0000              ; keys at once -- is the tiny game's job, where movement needs it.)
+20    0000              ; ============================================================================
+21    0000
+22    0000                          org     32768
+23    8000
+24    8000              start:
+25    8000              .loop:
+26    8000 01 FE 7F                 ld      bc, $7FFE        ; the half-row holding SPACE
+27    8003 ED 78                    in      a, (c)           ; read it  (a pressed key's bit = 0)
+28    8005 CB 47                    bit     0, a             ; test bit 0 = SPACE
+29    8007 28 06                    jr      z, .down         ; zero flag set -> SPACE is held DOWN
+30    8009
+31    8009 3E 01                    ld      a, 1             ; SPACE up   -> blue
+32    800B D3 FE                    out     ($FE), a
+33    800D 18 04                    jr      .next
+34    800F
+35    800F              .down:
+36    800F 3E 02                    ld      a, 2             ; SPACE down -> red
+37    8011 D3 FE                    out     ($FE), a
+38    8013
+39    8013              .next:
+40    8013 76                       halt                     ; wait for the frame
+41    8014 18 EA                    jr      .loop            ; ...and read again
+42    8016
+43    8016                          end     start
+# file closed: read-a-key.asm

@@ -1,0 +1,10 @@
+# file opened: 0101.asm
+1     0000                      org $8000
+2     8000 ED 53 53 33          LD ($3353),DE
+3     8004 CB D0                SET 2,B
+4     8006 ED B8                LDDR
+5     8008 ED 45                RETN
+6     800A CB 9E                RES 3,(HL)
+7     800C CB 01                RLC C
+8     800E
+# file closed: 0101.asm

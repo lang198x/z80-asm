@@ -1,0 +1,4 @@
+ MODULE foo
+ DEFINE V 5
+ ENDMODULE
+ db V

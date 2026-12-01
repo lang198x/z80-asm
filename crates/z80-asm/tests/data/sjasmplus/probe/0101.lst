@@ -1,0 +1,12 @@
+# file opened: 0101.asm
+1     0000               .macro m
+2     0000 ~             .db 7
+3     0000               .endm
+4     0000               m
+4     0000 07          > .db 7
+5     0001               .dup 2
+6     0001 08          > .db 8
+6     0002 08          > .db 8
+7     0003               .edup
+8     0003
+# file closed: 0101.asm

@@ -1,0 +1,4 @@
+# file opened: 0163.asm
+1     0000 3A 03 00      ld a,[1+2]
+2     0003
+# file closed: 0163.asm

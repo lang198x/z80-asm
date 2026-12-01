@@ -1,0 +1,10 @@
+# file opened: 0183.asm
+1     0000                      org $8000
+2     8000 FD 4E 09             LD C,(IY+$09)
+3     8003 CB 28                SRA B
+4     8005 31 5B 69             LD SP,$695B
+5     8008 ED 6A                ADC HL,HL
+6     800A 43                   LD B,E
+7     800B FD 8C                ADC A,IYH
+8     800D
+# file closed: 0183.asm

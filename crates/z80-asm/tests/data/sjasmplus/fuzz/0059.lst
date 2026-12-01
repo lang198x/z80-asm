@@ -1,0 +1,10 @@
+# file opened: 0059.asm
+1     0000                      org $8000
+2     8000 60                   LD H,B
+3     8001 ED 79                OUT (C),A
+4     8003 98                   SBC A,B
+5     8004 65                   LD H,L
+6     8005 DD 24                INC IXH
+7     8007 FD E9                JP (IY)
+8     8009
+# file closed: 0059.asm

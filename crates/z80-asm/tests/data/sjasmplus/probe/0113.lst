@@ -1,0 +1,23 @@
+# file opened: 0113.asm
+1     0000 4E 23 46 23   ldi bc,(hl)
+2     0004 DD 4E 05 DD   ldi bc,(ix+5)
+2     0008 23 DD 46 05
+2     000C DD 23
+3     000E FD 4E 05 FD   ldi bc,(iy+5)
+3     0012 23 FD 46 05
+3     0016 FD 23
+4     0018 5E 23 56 23   ldi de,(hl)
+5     001C DD 5E 05 DD   ldi de,(ix+5)
+5     0020 23 DD 56 05
+5     0024 DD 23
+6     0026 FD 5E 05 FD   ldi de,(iy+5)
+6     002A 23 FD 56 05
+6     002E FD 23
+7     0030 DD 6E 05 DD   ldi hl,(ix+5)
+7     0034 23 DD 66 05
+7     0038 DD 23
+8     003A FD 6E 05 FD   ldi hl,(iy+5)
+8     003E 23 FD 66 05
+8     0042 FD 23
+9     0044
+# file closed: 0113.asm

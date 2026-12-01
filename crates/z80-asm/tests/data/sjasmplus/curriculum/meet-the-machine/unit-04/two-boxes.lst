@@ -1,0 +1,27 @@
+# file opened: two-boxes.asm
+ 1    0000              ; ============================================================================
+ 2    0000              ; PRIMER — Beat 4, "Try this: two boxes"
+ 3    0000              ; ============================================================================
+ 4    0000              ; Two addresses are two independent boxes. Store a different byte in each,
+ 5    0000              ; then read ONE back and show it. Reading $9000 gives 2 (red), not 4 — the
+ 6    0000              ; two boxes don't interfere. Change the read address to $9001 to fetch the
+ 7    0000              ; other box (4 = green) instead.
+ 8    0000              ; ============================================================================
+ 9    0000
+10    0000                          org     32768
+11    8000
+12    8000              start:
+13    8000 3E 02                    ld      a, 2             ; red
+14    8002 32 00 90                 ld      ($9000), a       ; box $9000 <- 2
+15    8005 3E 04                    ld      a, 4             ; green
+16    8007 32 01 90                 ld      ($9001), a       ; box $9001 <- 4
+17    800A
+18    800A 3A 00 90                 ld      a, ($9000)       ; read box $9000 back  (A = 2, not 4)
+19    800D D3 FE                    out     ($FE), a         ; border red: the boxes are separate
+20    800F
+21    800F              .loop:
+22    800F 76                       halt
+23    8010 18 FD                    jr      .loop
+24    8012
+25    8012                          end     start
+# file closed: two-boxes.asm

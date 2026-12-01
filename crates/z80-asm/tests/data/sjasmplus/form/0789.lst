@@ -1,0 +1,5 @@
+# file opened: 0789.asm
+1     0000                      org $8000
+2     8000 A9                   XOR C
+3     8001
+# file closed: 0789.asm

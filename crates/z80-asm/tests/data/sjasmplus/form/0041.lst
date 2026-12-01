@@ -1,0 +1,5 @@
+# file opened: 0041.asm
+1     0000                      org $8000
+2     8000 DD 29                ADD IX,IX
+3     8002
+# file closed: 0041.asm

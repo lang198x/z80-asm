@@ -1,0 +1,10 @@
+# file opened: 0055.asm
+1     0000                      org $8000
+2     8000 ED 58                IN E,(C)
+3     8002 B5                   OR L
+4     8003 CB BA                RES 7,D
+5     8005 DD 56 EC             LD D,(IX-$14)
+6     8008 CB 49                BIT 1,C
+7     800A ED 41                OUT (C),B
+8     800C
+# file closed: 0055.asm

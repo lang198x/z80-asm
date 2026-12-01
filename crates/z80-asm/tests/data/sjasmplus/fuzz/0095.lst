@@ -1,0 +1,10 @@
+# file opened: 0095.asm
+1     0000                      org $8000
+2     8000 5C                   LD E,H
+3     8001 CB 1E                RR (HL)
+4     8003 A8                   XOR B
+5     8004 CB 65                BIT 4,L
+6     8006 74                   LD (HL),H
+7     8007 DD 23                INC IX
+8     8009
+# file closed: 0095.asm

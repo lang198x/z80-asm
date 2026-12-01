@@ -1,0 +1,40 @@
+# file opened: three-way.asm
+ 1    0000              ; ============================================================================
+ 2    0000              ; PRIMER — Beat 7, "Try this: branch three ways"
+ 3    0000              ; ============================================================================
+ 4    0000              ; One compare can answer three questions at once: less, equal, or greater.
+ 5    0000              ;   jr z  jumps when A == n  (zero flag)
+ 6    0000              ;   jr c  jumps when A <  n  (the CARRY flag -- set when the subtract borrowed;
+ 7    0000              ;                             we'll meet carry properly later, just use it here)
+ 8    0000              ; Anything that falls past both is A > n.
+ 9    0000              ; Change the value: 3 (less -> blue), 5 (equal -> green), 9 (greater -> red).
+10    0000              ; ============================================================================
+11    0000
+12    0000                          org     32768
+13    8000
+14    8000              start:
+15    8000 3E 07                    ld      a, 7             ; change me: 3, 5, or 9
+16    8002 FE 05                    cp      5                ; compare A with 5
+17    8004
+18    8004 28 0E                    jr      z, .equal        ; A == 5
+19    8006 38 06                    jr      c, .less         ; A < 5
+20    8008
+21    8008 3E 02                    ld      a, 2             ; A > 5 -> red
+22    800A D3 FE                    out     ($FE), a
+23    800C 18 0A                    jr      .hold
+24    800E
+25    800E              .less:
+26    800E 3E 01                    ld      a, 1             ; A < 5 -> blue
+27    8010 D3 FE                    out     ($FE), a
+28    8012 18 04                    jr      .hold
+29    8014
+30    8014              .equal:
+31    8014 3E 04                    ld      a, 4             ; A == 5 -> green
+32    8016 D3 FE                    out     ($FE), a
+33    8018
+34    8018              .hold:
+35    8018 76                       halt
+36    8019 18 FD                    jr      .hold
+37    801B
+38    801B                          end     start
+# file closed: three-way.asm

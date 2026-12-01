@@ -1,0 +1,10 @@
+# file opened: 0179.asm
+1     0000                      org $8000
+2     8000 CB 1E                RR (HL)
+3     8002 ED B1                CPIR
+4     8004 A8                   XOR B
+5     8005 94                   SUB H
+6     8006 CB 27                SLA A
+7     8008 55                   LD D,L
+8     8009
+# file closed: 0179.asm

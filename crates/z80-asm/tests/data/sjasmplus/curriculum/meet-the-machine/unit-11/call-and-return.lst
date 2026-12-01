@@ -1,0 +1,44 @@
+# file opened: call-and-return.asm
+ 1    0000              ; ============================================================================
+ 2    0000              ; PRIMER — Beat 11: Call, Return, and a Stack You Can See
+ 3    0000              ; ============================================================================
+ 4    0000              ; When a job is worth a name, package it into a SUBROUTINE:
+ 5    0000              ;
+ 6    0000              ;   call fill_row  -- jump to fill_row, but REMEMBER where we came from
+ 7    0000              ;   ret            -- go back to wherever the matching call was
+ 8    0000              ;
+ 9    0000              ; That's BASIC's GOSUB / RETURN -- except you can see how it works. CALL
+10    0000              ; pushes the return address onto the STACK (real memory, pointed at by SP);
+11    0000              ; RET pops it back off. Open the memory view at SP and you can watch the
+12    0000              ; address go on and come off.
+13    0000              ;
+14    0000              ; We write fill_row ONCE, then call it twice -- different row, different
+15    0000              ; colour each time. One definition, two uses.
+16    0000              ; ============================================================================
+17    0000
+18    0000                          org     32768
+19    8000
+20    8000              start:
+21    8000 21 00 58                 ld      hl, $5800        ; row 0 (top)
+22    8003 3E 17                    ld      a, $17           ; red   (PAPER 2, INK 7)
+23    8005 CD 13 80                 call    fill_row         ; paint row 0 red
+24    8008
+25    8008 21 20 58                 ld      hl, $5820        ; row 1 (one cell-row down, +32)
+26    800B 3E 0F                    ld      a, $0F           ; blue  (PAPER 1, INK 7)
+27    800D CD 13 80                 call    fill_row         ; paint row 1 blue
+28    8010
+29    8010              .loop:
+30    8010 76                       halt
+31    8011 18 FD                    jr      .loop
+32    8013
+33    8013              ; --- fill_row: colour 32 cells from HL with the attribute in A -------------
+34    8013              fill_row:
+35    8013 06 20                    ld      b, 32            ; 32 cells in a row
+36    8015              .fr:
+37    8015 77                       ld      (hl), a          ; colour the cell with A
+38    8016 23                       inc     hl               ; step along
+39    8017 10 FC                    djnz    .fr              ; ...32 times
+40    8019 C9                       ret                      ; back to whoever called us
+41    801A
+42    801A                          end     start
+# file closed: call-and-return.asm

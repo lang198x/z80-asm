@@ -1,0 +1,1949 @@
+# file opened: step-00.asm
+   1  0000              ; Shadowkeep — Unit 19: Stand or Sleep
+   2  0000              ; Cumulative build; every step runs on its own. Narrative: the unit page.
+   3  0000              ; step-00 = Unit 18's end: the whole game, its title bare above the keep.
+   4  0000
+   5  0000                          org     32768
+   6  8000
+   7  8000              WALL_ATTR   equ     %01001000
+   8  8000              FLOOR_ATTR  equ     %00001000
+   9  8000              MARK_ATTR   equ     %00001111
+  10  8000              TORCH_ATTR  equ     %01001110         ; BRIGHT, blue paper, yellow ink — a lit sconce
+  11  8000              STATUE_ATTR equ     %01001111         ; BRIGHT white on blue — pale stone (solid)
+  12  8000              BANNER_ATTR equ     %01001011         ; BRIGHT magenta on blue — a hanging (solid)
+  13  8000              RUBBLE_ATTR equ     %00001000         ; dim, like floor — walkable broken stone
+  14  8000              MAX_SHADE   equ     4
+  15  8000              MAX_TORCHES equ     4
+  16  8000              THIEF       equ     %01001010
+  17  8000              GOLD_ATTR   equ     %00000110         ; yellow ink, no BRIGHT -> walkable gold
+  18  8000              TOTAL_GOLD  equ     6
+  19  8000              WARDEN      equ     %01000101         ; BRIGHT cyan on black — the sentinel
+  20  8000              WARDEN_COL0 equ     26                ; the Hall's gold column
+  21  8000              WARDEN_ROW0 equ     11
+  22  8000              WARDEN_SPEED equ    10                ; frames between patrol steps
+  23  8000              WARDEN_GATHER equ   50                ; a beat before it begins to move
+  24  8000              AXIS_HORIZ  equ     0                 ; the Warden varies its column (walks a row)
+  25  8000              AXIS_VERT   equ     1                 ; the Warden varies its row (walks a column)
+  26  8000              WALL_BIT    equ     6
+  27  8000
+  28  8000              START_COL   equ     15
+  29  8000              START_ROW   equ     11
+  30  8000              NO_EXIT     equ     $FF
+  31  8000
+  32  8000              KEYS_OP     equ     $DFFE
+  33  8000              KEYS_Q      equ     $FBFE
+  34  8000              KEYS_A      equ     $FDFE
+  35  8000              KEYS_SPACE  equ     $7FFE
+  36  8000
+  37  8000              start:
+  38  8000 3E 00                    ld      a, 0
+  39  8002 D3 FE                    out     ($FE), a
+  40  8004 ED 56                    im      1
+  41  8006
+  42  8006              ; --- TITLE -> PLAY -> WIN -> TITLE ------------------------------------------
+  43  8006              main_title:
+  44  8006 CD 29 85                 call    show_title       ; returns (interrupts off) when SPACE pressed
+  45  8009 CD 2F 80                 call    new_game         ; reset the keep, place the gold, draw
+  46  800C FB                       ei
+  47  800D              .game_loop:
+  48  800D 76                       halt
+  49  800E 3A 1C 90                 ld      a, (won)
+  50  8011 B7                       or      a
+  51  8012 20 16                    jr      nz, .won
+  52  8014 CD E7 81                 call    player_step
+  53  8017 CD 92 83                 call    warden_step      ; every room has its Warden now
+  54  801A 3A 2B 90                 ld      a, (caught)
+  55  801D B7                       or      a
+  56  801E 20 05                    jr      nz, .lost
+  57  8020 CD 7C 80                 call    mark_step
+  58  8023 18 E8                    jr      .game_loop
+  59  8025              .lost:
+  60  8025 CD 3D 86                 call    show_lose        ; "THE KEEP SLEEPS", the sting, wait for SPACE
+  61  8028 18 DC                    jr      main_title
+  62  802A              .won:
+  63  802A CD 73 85                 call    show_win         ; "THE KEEP STANDS", flourish, wait for SPACE
+  64  802D 18 D7                    jr      main_title       ; round again
+  65  802F
+  66  802F              ; new_game — copy the room templates back into working state (so collected gold
+  67  802F              ; returns), reset the thief, the gold counter and the win flag, draw the keep.
+  68  802F              new_game:
+  69  802F 21 E8 86                 ld      hl, room0_template
+  70  8032 11 38 90                 ld      de, room0_state
+  71  8035 01 00 03                 ld      bc, 768
+  72  8038 ED B0                    ldir
+  73  803A 21 E8 89                 ld      hl, room1_template
+  74  803D 11 38 93                 ld      de, room1_state
+  75  8040 01 00 03                 ld      bc, 768
+  76  8043 ED B0                    ldir
+  77  8045 21 E8 8C                 ld      hl, room2_template
+  78  8048 11 38 96                 ld      de, room2_state
+  79  804B 01 00 03                 ld      bc, 768
+  80  804E ED B0                    ldir
+  81  8050
+  82  8050 AF                       xor     a
+  83  8051 32 08 90                 ld      (current_room), a
+  84  8054 32 1C 90                 ld      (won), a
+  85  8057 32 2B 90                 ld      (caught), a
+  86  805A 3E 06                    ld      a, TOTAL_GOLD
+  87  805C 32 1B 90                 ld      (gold_remaining), a
+  88  805F 3E 0F                    ld      a, START_COL
+  89  8061 32 09 90                 ld      (thief_col), a
+  90  8064 3E 0B                    ld      a, START_ROW
+  91  8066 32 0A 90                 ld      (thief_row), a
+  92  8069
+  93  8069 CD 65 81                 call    draw_room
+  94  806C CD DD 82                 call    save_under
+  95  806F CD 15 83                 call    draw_thief
+  96  8072 CD F7 83                 call    warden_enter     ; this room's Warden, from the table
+  97  8075 CD 38 83                 call    save_warden
+  98  8078 CD 54 83                 call    draw_warden
+  99  807B C9                       ret
+ 100  807C
+ 101  807C              mark_step:
+ 102  807C 01 FE 7F                 ld      bc, KEYS_SPACE
+ 103  807F ED 78                    in      a, (c)
+ 104  8081 CB 47                    bit     0, a
+ 105  8083 C0                       ret     nz
+ 106  8084 CD 9A 80                 call    cell_state_addr
+ 107  8087 36 2B                    ld      (hl), '+'
+ 108  8089 21 F8 8F                 ld      hl, mark_tile
+ 109  808C 11 12 90                 ld      de, under_thief
+ 110  808F 01 08 00                 ld      bc, 8
+ 111  8092 ED B0                    ldir
+ 112  8094 3E 0F                    ld      a, MARK_ATTR
+ 113  8096 32 1A 90                 ld      (under_thief + 8), a
+ 114  8099 C9                       ret
+ 115  809A
+ 116  809A              cell_state_addr:
+ 117  809A CD B7 80                 call    room_entry_addr
+ 118  809D 7E                       ld      a, (hl)
+ 119  809E 23                       inc     hl
+ 120  809F 66                       ld      h, (hl)
+ 121  80A0 6F                       ld      l, a
+ 122  80A1 E5                       push    hl
+ 123  80A2 3A 0A 90                 ld      a, (thief_row)
+ 124  80A5 6F                       ld      l, a
+ 125  80A6 26 00                    ld      h, 0
+ 126  80A8 29                       add     hl, hl
+ 127  80A9 29                       add     hl, hl
+ 128  80AA 29                       add     hl, hl
+ 129  80AB 29                       add     hl, hl
+ 130  80AC 29                       add     hl, hl
+ 131  80AD 3A 09 90                 ld      a, (thief_col)
+ 132  80B0 5F                       ld      e, a
+ 133  80B1 16 00                    ld      d, 0
+ 134  80B3 19                       add     hl, de
+ 135  80B4 D1                       pop     de
+ 136  80B5 19                       add     hl, de
+ 137  80B6 C9                       ret
+ 138  80B7
+ 139  80B7              room_entry_addr:
+ 140  80B7 3A 08 90                 ld      a, (current_room)
+ 141  80BA 6F                       ld      l, a
+ 142  80BB 26 00                    ld      h, 0
+ 143  80BD 54                       ld      d, h
+ 144  80BE 5D                       ld      e, l
+ 145  80BF 29                       add     hl, hl
+ 146  80C0 19                       add     hl, de
+ 147  80C1 29                       add     hl, hl
+ 148  80C2 11 D6 86                 ld      de, rooms
+ 149  80C5 19                       add     hl, de
+ 150  80C6 C9                       ret
+ 151  80C7
+ 152  80C7
+ 153  80C7              ; ----------------------------------------------------------------------------
+ 154  80C7              ; find_torch — scan the current room's map for 'T', remember where it is (or
+ 155  80C7              ; NO_TORCH if the room is unlit).
+ 156  80C7              ; ----------------------------------------------------------------------------
+ 157  80C7              ; find_torches — collect every 'T' in the current room (up to MAX_TORCHES) into
+ 158  80C7              ; torch_list as (col, row) pairs; torch_count says how many.
+ 159  80C7              find_torches:
+ 160  80C7 AF                       xor     a
+ 161  80C8 32 2C 90                 ld      (torch_count), a
+ 162  80CB CD B7 80                 call    room_entry_addr
+ 163  80CE 7E                       ld      a, (hl)
+ 164  80CF 23                       inc     hl
+ 165  80D0 66                       ld      h, (hl)
+ 166  80D1 6F                       ld      l, a
+ 167  80D2 06 00                    ld      b, 0
+ 168  80D4              .fr_row:
+ 169  80D4 0E 00                    ld      c, 0
+ 170  80D6              .fr_col:
+ 171  80D6 7E                       ld      a, (hl)
+ 172  80D7 FE 54                    cp      'T'
+ 173  80D9 20 1B                    jr      nz, .fr_skip
+ 174  80DB 3A 2C 90                 ld      a, (torch_count)
+ 175  80DE FE 04                    cp      MAX_TORCHES
+ 176  80E0 30 14                    jr      nc, .fr_skip
+ 177  80E2 E5                       push    hl
+ 178  80E3 87                       add     a, a            ; count * 2
+ 179  80E4 5F                       ld      e, a
+ 180  80E5 16 00                    ld      d, 0
+ 181  80E7 21 30 90                 ld      hl, torch_list
+ 182  80EA 19                       add     hl, de
+ 183  80EB 71                       ld      (hl), c         ; column
+ 184  80EC 23                       inc     hl
+ 185  80ED 70                       ld      (hl), b         ; row
+ 186  80EE E1                       pop     hl
+ 187  80EF 3A 2C 90                 ld      a, (torch_count)
+ 188  80F2 3C                       inc     a
+ 189  80F3 32 2C 90                 ld      (torch_count), a
+ 190  80F6              .fr_skip:
+ 191  80F6 23                       inc     hl
+ 192  80F7 0C                       inc     c
+ 193  80F8 79                       ld      a, c
+ 194  80F9 FE 20                    cp      32
+ 195  80FB 20 D9                    jr      nz, .fr_col
+ 196  80FD 04                       inc     b
+ 197  80FE 78                       ld      a, b
+ 198  80FF FE 18                    cp      24
+ 199  8101 20 D1                    jr      nz, .fr_row
+ 200  8103 C9                       ret
+ 201  8104
+ 202  8104              ; ----------------------------------------------------------------------------
+ 203  8104              ; shade_for_cell — row in B, column in C. Returns a shade 0..4 in A: the
+ 204  8104              ; Chebyshev distance to the torch, halved and clamped. Near the flame = 0
+ 205  8104              ; (lightest); far away = 4 (darkest). No torch = darkest everywhere.
+ 206  8104              ; ----------------------------------------------------------------------------
+ 207  8104              shade_for_cell:
+ 208  8104 C5                       push    bc
+ 209  8105 78                       ld      a, b
+ 210  8106 32 2D 90                 ld      (cell_row), a
+ 211  8109 79                       ld      a, c
+ 212  810A 32 2E 90                 ld      (cell_col), a
+ 213  810D 3A 2C 90                 ld      a, (torch_count)
+ 214  8110 B7                       or      a
+ 215  8111 28 4E                    jr      z, .sf_dark
+ 216  8113 3E FF                    ld      a, 255
+ 217  8115 32 2F 90                 ld      (min_dist), a
+ 218  8118 21 30 90                 ld      hl, torch_list
+ 219  811B 3A 2C 90                 ld      a, (torch_count)
+ 220  811E 47                       ld      b, a            ; loop count
+ 221  811F              .sf_loop:
+ 222  811F 3A 2E 90                 ld      a, (cell_col)
+ 223  8122 96                       sub     (hl)            ; - torch col
+ 224  8123 30 02                    jr      nc, .sf_dc
+ 225  8125 ED 44                    neg
+ 226  8127              .sf_dc:
+ 227  8127 57                       ld      d, a            ; |dc|
+ 228  8128 23                       inc     hl              ; -> torch row
+ 229  8129 3A 2D 90                 ld      a, (cell_row)
+ 230  812C 96                       sub     (hl)
+ 231  812D 30 02                    jr      nc, .sf_dr
+ 232  812F ED 44                    neg
+ 233  8131              .sf_dr:
+ 234  8131 23                       inc     hl              ; -> next torch pair
+ 235  8132 BA                       cp      d               ; A = |dr|; take the larger
+ 236  8133 30 01                    jr      nc, .sf_mx
+ 237  8135 7A                       ld      a, d
+ 238  8136              .sf_mx:
+ 239  8136 5F                       ld      e, a            ; this torch's distance
+ 240  8137 3A 2F 90                 ld      a, (min_dist)
+ 241  813A BB                       cp      e
+ 242  813B 38 04                    jr      c, .sf_keep     ; min already smaller
+ 243  813D 7B                       ld      a, e
+ 244  813E 32 2F 90                 ld      (min_dist), a
+ 245  8141              .sf_keep:
+ 246  8141 10 DC                    djnz    .sf_loop
+ 247  8143
+ 248  8143 3A 08 90                 ld      a, (current_room)
+ 249  8146 4F                       ld      c, a
+ 250  8147 06 00                    ld      b, 0
+ 251  8149 21 D4 84                 ld      hl, room_falloff
+ 252  814C 09                       add     hl, bc
+ 253  814D 46                       ld      b, (hl)
+ 254  814E 3A 2F 90                 ld      a, (min_dist)
+ 255  8151 04                       inc     b
+ 256  8152              .sf_shift:
+ 257  8152 05                       dec     b
+ 258  8153 28 04                    jr      z, .sf_clamp
+ 259  8155 CB 3F                    srl     a
+ 260  8157 18 F9                    jr      .sf_shift
+ 261  8159              .sf_clamp:
+ 262  8159 FE 05                    cp      MAX_SHADE + 1
+ 263  815B 38 02                    jr      c, .sf_done
+ 264  815D 3E 04                    ld      a, MAX_SHADE
+ 265  815F              .sf_done:
+ 266  815F C1                       pop     bc
+ 267  8160 C9                       ret
+ 268  8161              .sf_dark:
+ 269  8161 3E 04                    ld      a, MAX_SHADE
+ 270  8163 C1                       pop     bc
+ 271  8164 C9                       ret
+ 272  8165
+ 273  8165              draw_room:
+ 274  8165 CD C7 80                 call    find_torches
+ 275  8168 CD B7 80                 call    room_entry_addr
+ 276  816B 7E                       ld      a, (hl)
+ 277  816C 23                       inc     hl
+ 278  816D 66                       ld      h, (hl)
+ 279  816E 6F                       ld      l, a
+ 280  816F 22 0D 90                 ld      (map_ptr), hl
+ 281  8172 06 00                    ld      b, 0
+ 282  8174              .room_row:
+ 283  8174 0E 00                    ld      c, 0
+ 284  8176              .room_col:
+ 285  8176 2A 0D 90                 ld      hl, (map_ptr)
+ 286  8179 7E                       ld      a, (hl)
+ 287  817A FE 2E                    cp      '.'
+ 288  817C 20 1C                    jr      nz, .not_floor
+ 289  817E CD 04 81                 call    shade_for_cell
+ 290  8181 87                       add     a, a
+ 291  8182 5F                       ld      e, a
+ 292  8183 16 00                    ld      d, 0
+ 293  8185 21 D7 84                 ld      hl, shade_tiles
+ 294  8188 19                       add     hl, de
+ 295  8189 5E                       ld      e, (hl)
+ 296  818A 23                       inc     hl
+ 297  818B 56                       ld      d, (hl)
+ 298  818C ED 53 0F 90              ld      (tile_ptr), de
+ 299  8190 3E 08                    ld      a, FLOOR_ATTR
+ 300  8192 32 11 90                 ld      (tile_attr), a
+ 301  8195 CD CE 81                 call    draw_tile
+ 302  8198 18 06                    jr      .cell_done
+ 303  819A              .not_floor:
+ 304  819A CD B4 81                 call    lookup_tile
+ 305  819D CD CE 81                 call    draw_tile
+ 306  81A0              .cell_done:
+ 307  81A0 2A 0D 90                 ld      hl, (map_ptr)
+ 308  81A3 23                       inc     hl
+ 309  81A4 22 0D 90                 ld      (map_ptr), hl
+ 310  81A7 0C                       inc     c
+ 311  81A8 79                       ld      a, c
+ 312  81A9 FE 20                    cp      32
+ 313  81AB 20 C9                    jr      nz, .room_col
+ 314  81AD 04                       inc     b
+ 315  81AE 78                       ld      a, b
+ 316  81AF FE 18                    cp      24
+ 317  81B1 20 C1                    jr      nz, .room_row
+ 318  81B3 C9                       ret
+ 319  81B4
+ 320  81B4              lookup_tile:
+ 321  81B4 21 B6 86                 ld      hl, palette
+ 322  81B7              .scan:
+ 323  81B7 BE                       cp      (hl)
+ 324  81B8 28 06                    jr      z, .found
+ 325  81BA 23                       inc     hl
+ 326  81BB 23                       inc     hl
+ 327  81BC 23                       inc     hl
+ 328  81BD 23                       inc     hl
+ 329  81BE 18 F7                    jr      .scan
+ 330  81C0              .found:
+ 331  81C0 23                       inc     hl
+ 332  81C1 5E                       ld      e, (hl)
+ 333  81C2 23                       inc     hl
+ 334  81C3 56                       ld      d, (hl)
+ 335  81C4 ED 53 0F 90              ld      (tile_ptr), de
+ 336  81C8 23                       inc     hl
+ 337  81C9 7E                       ld      a, (hl)
+ 338  81CA 32 11 90                 ld      (tile_attr), a
+ 339  81CD C9                       ret
+ 340  81CE
+ 341  81CE              draw_tile:
+ 342  81CE C5                       push    bc
+ 343  81CF CD A3 86                 call    attr_addr_cr
+ 344  81D2 3A 11 90                 ld      a, (tile_attr)
+ 345  81D5 77                       ld      (hl), a
+ 346  81D6 CD 94 86                 call    scr_addr_cr
+ 347  81D9 ED 5B 0F 90              ld      de, (tile_ptr)
+ 348  81DD 06 08                    ld      b, 8
+ 349  81DF              .tile_row:
+ 350  81DF 1A                       ld      a, (de)
+ 351  81E0 77                       ld      (hl), a
+ 352  81E1 13                       inc     de
+ 353  81E2 24                       inc     h
+ 354  81E3 10 FA                    djnz    .tile_row
+ 355  81E5 C1                       pop     bc
+ 356  81E6 C9                       ret
+ 357  81E7
+ 358  81E7              player_step:
+ 359  81E7 3A 09 90                 ld      a, (thief_col)
+ 360  81EA 32 0B 90                 ld      (tcol), a
+ 361  81ED 3A 0A 90                 ld      a, (thief_row)
+ 362  81F0 32 0C 90                 ld      (trow), a
+ 363  81F3
+ 364  81F3 01 FE DF                 ld      bc, KEYS_OP
+ 365  81F6 ED 78                    in      a, (c)
+ 366  81F8 CB 4F                    bit     1, a
+ 367  81FA 28 17                    jr      z, .left
+ 368  81FC CB 47                    bit     0, a
+ 369  81FE 28 19                    jr      z, .right
+ 370  8200 01 FE FB                 ld      bc, KEYS_Q
+ 371  8203 ED 78                    in      a, (c)
+ 372  8205 CB 47                    bit     0, a
+ 373  8207 28 16                    jr      z, .up
+ 374  8209 01 FE FD                 ld      bc, KEYS_A
+ 375  820C ED 78                    in      a, (c)
+ 376  820E CB 47                    bit     0, a
+ 377  8210 28 13                    jr      z, .down
+ 378  8212 C9                       ret
+ 379  8213              .left:
+ 380  8213 21 0B 90                 ld      hl, tcol
+ 381  8216 35                       dec     (hl)
+ 382  8217 18 10                    jr      .move
+ 383  8219              .right:
+ 384  8219 21 0B 90                 ld      hl, tcol
+ 385  821C 34                       inc     (hl)
+ 386  821D 18 0A                    jr      .move
+ 387  821F              .up:
+ 388  821F 21 0C 90                 ld      hl, trow
+ 389  8222 35                       dec     (hl)
+ 390  8223 18 04                    jr      .move
+ 391  8225              .down:
+ 392  8225 21 0C 90                 ld      hl, trow
+ 393  8228 34                       inc     (hl)
+ 394  8229              .move:
+ 395  8229 3A 0C 90                 ld      a, (trow)
+ 396  822C 47                       ld      b, a
+ 397  822D 3A 0B 90                 ld      a, (tcol)
+ 398  8230 4F                       ld      c, a
+ 399  8231 CD 54 82                 call    wall_at
+ 400  8234 C0                       ret     nz
+ 401  8235
+ 402  8235 CD F9 82                 call    restore_under
+ 403  8238 3A 0B 90                 ld      a, (tcol)
+ 404  823B 32 09 90                 ld      (thief_col), a
+ 405  823E 3A 0C 90                 ld      a, (trow)
+ 406  8241 32 0A 90                 ld      (thief_row), a
+ 407  8244 CD 28 84                 call    collect_gold     ; the new cell might be gold — lift it first
+ 408  8247 CD DD 82                 call    save_under
+ 409  824A CD 15 83                 call    draw_thief
+ 410  824D CD 80 84                 call    sfx_step
+ 411  8250 CD 5A 82                 call    check_exit
+ 412  8253 C9                       ret
+ 413  8254
+ 414  8254              wall_at:
+ 415  8254 CD A3 86                 call    attr_addr_cr
+ 416  8257 CB 76                    bit     WALL_BIT, (hl)
+ 417  8259 C9                       ret
+ 418  825A
+ 419  825A              check_exit:
+ 420  825A 3A 09 90                 ld      a, (thief_col)
+ 421  825D B7                       or      a
+ 422  825E 28 24                    jr      z, .west
+ 423  8260 FE 1F                    cp      31
+ 424  8262 28 0B                    jr      z, .east
+ 425  8264 3A 0A 90                 ld      a, (thief_row)
+ 426  8267 B7                       or      a
+ 427  8268 28 2F                    jr      z, .north
+ 428  826A FE 17                    cp      23
+ 429  826C 28 3E                    jr      z, .south
+ 430  826E C9                       ret
+ 431  826F              .east:
+ 432  826F CD B7 80                 call    room_entry_addr
+ 433  8272 11 04 00                 ld      de, 4
+ 434  8275 19                       add     hl, de
+ 435  8276 7E                       ld      a, (hl)
+ 436  8277 FE FF                    cp      NO_EXIT
+ 437  8279 C8                       ret     z
+ 438  827A 32 08 90                 ld      (current_room), a
+ 439  827D 3E 01                    ld      a, 1
+ 440  827F 32 09 90                 ld      (thief_col), a
+ 441  8282 18 3A                    jr      .enter
+ 442  8284              .west:
+ 443  8284 CD B7 80                 call    room_entry_addr
+ 444  8287 11 05 00                 ld      de, 5
+ 445  828A 19                       add     hl, de
+ 446  828B 7E                       ld      a, (hl)
+ 447  828C FE FF                    cp      NO_EXIT
+ 448  828E C8                       ret     z
+ 449  828F 32 08 90                 ld      (current_room), a
+ 450  8292 3E 1E                    ld      a, 30
+ 451  8294 32 09 90                 ld      (thief_col), a
+ 452  8297 18 25                    jr      .enter
+ 453  8299              .north:
+ 454  8299 CD B7 80                 call    room_entry_addr
+ 455  829C 23                       inc     hl
+ 456  829D 23                       inc     hl
+ 457  829E 7E                       ld      a, (hl)
+ 458  829F FE FF                    cp      NO_EXIT
+ 459  82A1 C8                       ret     z
+ 460  82A2 32 08 90                 ld      (current_room), a
+ 461  82A5 3E 16                    ld      a, 22
+ 462  82A7 32 0A 90                 ld      (thief_row), a
+ 463  82AA 18 12                    jr      .enter
+ 464  82AC              .south:
+ 465  82AC CD B7 80                 call    room_entry_addr
+ 466  82AF 23                       inc     hl
+ 467  82B0 23                       inc     hl
+ 468  82B1 23                       inc     hl
+ 469  82B2 7E                       ld      a, (hl)
+ 470  82B3 FE FF                    cp      NO_EXIT
+ 471  82B5 C8                       ret     z
+ 472  82B6 32 08 90                 ld      (current_room), a
+ 473  82B9 3E 01                    ld      a, 1
+ 474  82BB 32 0A 90                 ld      (thief_row), a
+ 475  82BE              .enter:
+ 476  82BE CD 88 84                 call    sfx_door
+ 477  82C1 CD 65 81                 call    draw_room
+ 478  82C4 CD DD 82                 call    save_under
+ 479  82C7 CD 15 83                 call    draw_thief
+ 480  82CA CD F7 83                 call    warden_enter     ; this room's Warden, clear of the entry cell
+ 481  82CD CD 38 83                 call    save_warden
+ 482  82D0 CD 54 83                 call    draw_warden
+ 483  82D3 C9                       ret
+ 484  82D4
+ 485  82D4              pos_bc:
+ 486  82D4 3A 0A 90                 ld      a, (thief_row)
+ 487  82D7 47                       ld      b, a
+ 488  82D8 3A 09 90                 ld      a, (thief_col)
+ 489  82DB 4F                       ld      c, a
+ 490  82DC C9                       ret
+ 491  82DD
+ 492  82DD              save_under:
+ 493  82DD CD D4 82                 call    pos_bc
+ 494  82E0 CD 94 86                 call    scr_addr_cr
+ 495  82E3 11 12 90                 ld      de, under_thief
+ 496  82E6 06 08                    ld      b, 8
+ 497  82E8              .save_row:
+ 498  82E8 7E                       ld      a, (hl)
+ 499  82E9 12                       ld      (de), a
+ 500  82EA 13                       inc     de
+ 501  82EB 24                       inc     h
+ 502  82EC 10 FA                    djnz    .save_row
+ 503  82EE CD D4 82                 call    pos_bc
+ 504  82F1 CD A3 86                 call    attr_addr_cr
+ 505  82F4 7E                       ld      a, (hl)
+ 506  82F5 32 1A 90                 ld      (under_thief + 8), a
+ 507  82F8 C9                       ret
+ 508  82F9
+ 509  82F9              restore_under:
+ 510  82F9 CD D4 82                 call    pos_bc
+ 511  82FC CD 94 86                 call    scr_addr_cr
+ 512  82FF 11 12 90                 ld      de, under_thief
+ 513  8302 06 08                    ld      b, 8
+ 514  8304              .restore_row:
+ 515  8304 1A                       ld      a, (de)
+ 516  8305 77                       ld      (hl), a
+ 517  8306 13                       inc     de
+ 518  8307 24                       inc     h
+ 519  8308 10 FA                    djnz    .restore_row
+ 520  830A CD D4 82                 call    pos_bc
+ 521  830D CD A3 86                 call    attr_addr_cr
+ 522  8310 3A 1A 90                 ld      a, (under_thief + 8)
+ 523  8313 77                       ld      (hl), a
+ 524  8314 C9                       ret
+ 525  8315
+ 526  8315              draw_thief:
+ 527  8315 CD D4 82                 call    pos_bc
+ 528  8318 CD A3 86                 call    attr_addr_cr
+ 529  831B 36 4A                    ld      (hl), THIEF
+ 530  831D CD D4 82                 call    pos_bc
+ 531  8320 CD 94 86                 call    scr_addr_cr
+ 532  8323 11 00 90                 ld      de, thief
+ 533  8326 06 08                    ld      b, 8
+ 534  8328              .thief_row:
+ 535  8328 1A                       ld      a, (de)
+ 536  8329 77                       ld      (hl), a
+ 537  832A 13                       inc     de
+ 538  832B 24                       inc     h
+ 539  832C 10 FA                    djnz    .thief_row
+ 540  832E C9                       ret
+ 541  832F
+ 542  832F              ; ----------------------------------------------------------------------------
+ 543  832F              ; The Warden — something shares the keep. A second mover, drawn exactly like the
+ 544  832F              ; thief: a private under-buffer and its own save / draw, a spectral hooded
+ 545  832F              ; sentinel. First we simply give it a body (it neither moves nor harms yet).
+ 546  832F              ; ----------------------------------------------------------------------------
+ 547  832F              wpos_bc:
+ 548  832F 3A 27 90                 ld      a, (warden_row)
+ 549  8332 47                       ld      b, a
+ 550  8333 3A 26 90                 ld      a, (warden_col)
+ 551  8336 4F                       ld      c, a
+ 552  8337 C9                       ret
+ 553  8338
+ 554  8338              save_warden:
+ 555  8338 CD 2F 83                 call    wpos_bc
+ 556  833B CD 94 86                 call    scr_addr_cr
+ 557  833E 11 1D 90                 ld      de, under_warden
+ 558  8341 06 08                    ld      b, 8
+ 559  8343              .svw_row:
+ 560  8343 7E                       ld      a, (hl)
+ 561  8344 12                       ld      (de), a
+ 562  8345 13                       inc     de
+ 563  8346 24                       inc     h
+ 564  8347 10 FA                    djnz    .svw_row
+ 565  8349 CD 2F 83                 call    wpos_bc
+ 566  834C CD A3 86                 call    attr_addr_cr
+ 567  834F 7E                       ld      a, (hl)
+ 568  8350 32 25 90                 ld      (under_warden + 8), a
+ 569  8353 C9                       ret
+ 570  8354
+ 571  8354              draw_warden:
+ 572  8354 CD 2F 83                 call    wpos_bc
+ 573  8357 CD A3 86                 call    attr_addr_cr
+ 574  835A 36 45                    ld      (hl), WARDEN
+ 575  835C CD 2F 83                 call    wpos_bc
+ 576  835F CD 94 86                 call    scr_addr_cr
+ 577  8362 11 6E 83                 ld      de, warden_glyph
+ 578  8365 06 08                    ld      b, 8
+ 579  8367              .drw_row:
+ 580  8367 1A                       ld      a, (de)
+ 581  8368 77                       ld      (hl), a
+ 582  8369 13                       inc     de
+ 583  836A 24                       inc     h
+ 584  836B 10 FA                    djnz    .drw_row
+ 585  836D C9                       ret
+ 586  836E
+ 587  836E              ; A spectral hooded sentinel: a cowl with dark eye-slits over a robe that frays
+ 588  836E              ; at the hem. Cold, faceless, unmistakably a figure.
+ 589  836E              warden_glyph:
+ 590  836E 3C                       defb    %00111100
+ 591  836F 7E                       defb    %01111110
+ 592  8370 66                       defb    %01100110
+ 593  8371 7E                       defb    %01111110
+ 594  8372 3C                       defb    %00111100
+ 595  8373 7E                       defb    %01111110
+ 596  8374 7E                       defb    %01111110
+ 597  8375 5A                       defb    %01011010
+ 598  8376
+ 599  8376              restore_warden:
+ 600  8376 CD 2F 83                 call    wpos_bc
+ 601  8379 CD 94 86                 call    scr_addr_cr
+ 602  837C 11 1D 90                 ld      de, under_warden
+ 603  837F 06 08                    ld      b, 8
+ 604  8381              .rsw_row:
+ 605  8381 1A                       ld      a, (de)
+ 606  8382 77                       ld      (hl), a
+ 607  8383 13                       inc     de
+ 608  8384 24                       inc     h
+ 609  8385 10 FA                    djnz    .rsw_row
+ 610  8387 CD 2F 83                 call    wpos_bc
+ 611  838A CD A3 86                 call    attr_addr_cr
+ 612  838D 3A 25 90                 ld      a, (under_warden + 8)
+ 613  8390 77                       ld      (hl), a
+ 614  8391 C9                       ret
+ 615  8392
+ 616  8392              ; warden_step — the patrol. Walks its column one cell every WARDEN_SPEED frames,
+ 617  8392              ; after a WARDEN_GATHER beat, reversing at walls. Deterministic: a route you learn
+ 618  8392              ; and time. It reads the thief's cell as a wall (his attribute has WALL_BIT set),
+ 619  8392              ; so it turns aside at him for now — the catch is Unit 11.
+ 620  8392              warden_step:
+ 621  8392 3A 2A 90                 ld      a, (warden_timer)
+ 622  8395 3D                       dec     a
+ 623  8396 32 2A 90                 ld      (warden_timer), a
+ 624  8399 C0                       ret     nz
+ 625  839A 3E 0A                    ld      a, WARDEN_SPEED
+ 626  839C 32 2A 90                 ld      (warden_timer), a
+ 627  839F                          ; propose the next cell along the patrol axis, in the current dir
+ 628  839F 3A 29 90                 ld      a, (warden_axis)
+ 629  83A2 B7                       or      a
+ 630  83A3 20 0E                    jr      nz, .ws_vert
+ 631  83A5              .ws_horiz:
+ 632  83A5 3A 27 90                 ld      a, (warden_row)
+ 633  83A8 47                       ld      b, a             ; B = row (fixed)
+ 634  83A9 3A 28 90                 ld      a, (warden_dir)
+ 635  83AC 21 26 90                 ld      hl, warden_col
+ 636  83AF 86                       add     a, (hl)
+ 637  83B0 4F                       ld      c, a             ; C = next col
+ 638  83B1 18 0C                    jr      .ws_have
+ 639  83B3              .ws_vert:
+ 640  83B3 3A 26 90                 ld      a, (warden_col)
+ 641  83B6 4F                       ld      c, a             ; C = col (fixed)
+ 642  83B7 3A 28 90                 ld      a, (warden_dir)
+ 643  83BA 21 27 90                 ld      hl, warden_row
+ 644  83BD 86                       add     a, (hl)
+ 645  83BE 47                       ld      b, a             ; B = next row
+ 646  83BF              .ws_have:
+ 647  83BF 78                       ld      a, b             ; the thief there? caught — check BEFORE
+ 648  83C0 21 0A 90                 ld      hl, thief_row    ; wall_at, because his own cell reads as wall
+ 649  83C3 BE                       cp      (hl)
+ 650  83C4 20 0D                    jr      nz, .ws_wall
+ 651  83C6 79                       ld      a, c
+ 652  83C7 21 09 90                 ld      hl, thief_col
+ 653  83CA BE                       cp      (hl)
+ 654  83CB 20 06                    jr      nz, .ws_wall
+ 655  83CD 3E 01                    ld      a, 1
+ 656  83CF 32 2B 90                 ld      (caught), a
+ 657  83D2 C9                       ret
+ 658  83D3              .ws_wall:
+ 659  83D3 C5                       push    bc
+ 660  83D4 CD 54 82                 call    wall_at
+ 661  83D7 C1                       pop     bc
+ 662  83D8 28 09                    jr      z, .ws_commit    ; floor ahead — step onto it
+ 663  83DA 3A 28 90                 ld      a, (warden_dir)  ; wall ahead — reverse, wait a beat
+ 664  83DD ED 44                    neg
+ 665  83DF 32 28 90                 ld      (warden_dir), a
+ 666  83E2 C9                       ret
+ 667  83E3              .ws_commit:
+ 668  83E3 C5                       push    bc               ; keep the proposed (row B, col C)
+ 669  83E4 CD 76 83                 call    restore_warden
+ 670  83E7 C1                       pop     bc
+ 671  83E8 79                       ld      a, c
+ 672  83E9 32 26 90                 ld      (warden_col), a
+ 673  83EC 78                       ld      a, b
+ 674  83ED 32 27 90                 ld      (warden_row), a
+ 675  83F0 CD 38 83                 call    save_warden      ; photograph the new cell's ground
+ 676  83F3 CD 54 83                 call    draw_warden
+ 677  83F6 C9                       ret
+ 678  83F7
+ 679  83F7              ; ----------------------------------------------------------------------------
+ 680  83F7              ; warden_enter — instantiate the current room's Warden from warden_table: place
+ 681  83F7              ; it at the route-start (chosen clear of the entry cell), set its axis, and start
+ 682  83F7              ; its gather. Called on new_game and on every room change. A second mover is a
+ 683  83F7              ; table entry — like the torches and the gold.
+ 684  83F7              ; ----------------------------------------------------------------------------
+ 685  83F7              warden_enter:
+ 686  83F7 3A 08 90                 ld      a, (current_room)
+ 687  83FA 87                       add     a, a
+ 688  83FB 87                       add     a, a             ; * 4 bytes per table row
+ 689  83FC 5F                       ld      e, a
+ 690  83FD 16 00                    ld      d, 0
+ 691  83FF 21 1C 84                 ld      hl, warden_table
+ 692  8402 19                       add     hl, de
+ 693  8403 7E                       ld      a, (hl)
+ 694  8404 32 26 90                 ld      (warden_col), a
+ 695  8407 23                       inc     hl
+ 696  8408 7E                       ld      a, (hl)
+ 697  8409 32 27 90                 ld      (warden_row), a
+ 698  840C 23                       inc     hl
+ 699  840D 7E                       ld      a, (hl)
+ 700  840E 32 28 90                 ld      (warden_dir), a
+ 701  8411 23                       inc     hl
+ 702  8412 7E                       ld      a, (hl)
+ 703  8413 32 29 90                 ld      (warden_axis), a
+ 704  8416 3E 32                    ld      a, WARDEN_GATHER
+ 705  8418 32 2A 90                 ld      (warden_timer), a
+ 706  841B C9                       ret
+ 707  841C
+ 708  841C              ; warden_table — one row per room: start col, start row, dir (+1/-1), axis.
+ 709  841C              ; Each route crosses that room's gold and starts clear of the entry cell.
+ 710  841C              warden_table:
+ 711  841C 1A 0B FF 01              defb    WARDEN_COL0, WARDEN_ROW0, -1, AXIS_VERT   ; Hall — the gold's column
+ 712  8420 18 0F FF 01              defb    24, 15, -1, AXIS_VERT                     ; Gallery — column 24, lower chamber
+ 713  8424 0F 14 FF 00              defb    15, 20, -1, AXIS_HORIZ                    ; Vault — row 20, between the coins
+ 714  8428
+ 715  8428              ; ----------------------------------------------------------------------------
+ 716  8428              ; The gold — the keep's goal. Step onto a coin and it lifts: the map cell turns
+ 717  8428              ; to floor (gone for good), the cell repaints as plain floor (no lighting yet),
+ 718  8428              ; a chime sounds, and the counter ticks down.
+ 719  8428              ; ----------------------------------------------------------------------------
+ 720  8428              collect_gold:
+ 721  8428 CD 9A 80                 call    cell_state_addr  ; HL -> map cell at the thief's position
+ 722  842B 7E                       ld      a, (hl)
+ 723  842C FE 47                    cp      'G'
+ 724  842E C0                       ret     nz
+ 725  842F 36 2E                    ld      (hl), '.'        ; the gold is taken — floor from now on
+ 726  8431 CD D4 82                 call    pos_bc           ; B = row, C = col
+ 727  8434 CD 44 84                 call    draw_floor_cell  ; repaint the cell as plain floor
+ 728  8437 CD 71 84                 call    sfx_pickup
+ 729  843A 21 1B 90                 ld      hl, gold_remaining
+ 730  843D 35                       dec     (hl)
+ 731  843E 7E                       ld      a, (hl)
+ 732  843F B7                       or      a
+ 733  8440 CC A1 85                 call    z, win           ; the last coin — the keep stands
+ 734  8443 C9                       ret
+ 735  8444
+ 736  8444              ; draw_floor_cell — paint the floor tile at (row B, col C). Lighting (Unit 13)
+ 737  8444              ; will replace this with a shade chosen by distance from the nearest torch.
+ 738  8444              draw_floor_cell:
+ 739  8444 CD 04 81                 call    shade_for_cell
+ 740  8447 87                       add     a, a
+ 741  8448 5F                       ld      e, a
+ 742  8449 16 00                    ld      d, 0
+ 743  844B 21 D7 84                 ld      hl, shade_tiles
+ 744  844E 19                       add     hl, de
+ 745  844F 5E                       ld      e, (hl)
+ 746  8450 23                       inc     hl
+ 747  8451 56                       ld      d, (hl)
+ 748  8452 ED 53 0F 90              ld      (tile_ptr), de
+ 749  8456 3E 08                    ld      a, FLOOR_ATTR
+ 750  8458 32 11 90                 ld      (tile_attr), a
+ 751  845B CD CE 81                 call    draw_tile
+ 752  845E C9                       ret
+ 753  845F
+ 754  845F              ; ----------------------------------------------------------------------------
+ 755  845F              ; beep — the one tone primitive (the tiny game's blip, reused). B = cycles,
+ 756  845F              ; C = the delay between speaker toggles (the pitch; larger C = lower).
+ 757  845F              ; ----------------------------------------------------------------------------
+ 758  845F              beep:
+ 759  845F              .bp_cycle:
+ 760  845F 3E 10                    ld      a, %00010000
+ 761  8461 D3 FE                    out     ($FE), a
+ 762  8463 59                       ld      e, c
+ 763  8464              .bp_hi:
+ 764  8464 1D                       dec     e
+ 765  8465 20 FD                    jr      nz, .bp_hi
+ 766  8467 AF                       xor     a
+ 767  8468 D3 FE                    out     ($FE), a
+ 768  846A 59                       ld      e, c
+ 769  846B              .bp_lo:
+ 770  846B 1D                       dec     e
+ 771  846C 20 FD                    jr      nz, .bp_lo
+ 772  846E 10 EF                    djnz    .bp_cycle
+ 773  8470 C9                       ret
+ 774  8471
+ 775  8471              ; sfx_pickup — a bright two-blip chime: the sound of gold.
+ 776  8471              sfx_pickup:
+ 777  8471 06 08                    ld      b, 8
+ 778  8473 0E 14                    ld      c, 20
+ 779  8475 CD 5F 84                 call    beep
+ 780  8478 06 08                    ld      b, 8
+ 781  847A 0E 0E                    ld      c, 14
+ 782  847C CD 5F 84                 call    beep
+ 783  847F C9                       ret
+ 784  8480
+ 785  8480              ; sfx_step — a footfall: short and low, gone almost before you notice it. Played
+ 786  8480              ; under every successful move.
+ 787  8480              sfx_step:
+ 788  8480 06 05                    ld      b, 5
+ 789  8482 0E 5A                    ld      c, 90
+ 790  8484 CD 5F 84                 call    beep
+ 791  8487 C9                       ret
+ 792  8488
+ 793  8488              ; sfx_door — a creak: a tone that falls in pitch as it plays, so the note groans
+ 794  8488              ; downward — a heavy door swinging on its hinges.
+ 795  8488              sfx_door:
+ 796  8488 0E 24                    ld      c, 36            ; start higher
+ 797  848A              .sd_sweep:
+ 798  848A 06 03                    ld      b, 3
+ 799  848C C5                       push    bc
+ 800  848D CD 5F 84                 call    beep
+ 801  8490 C1                       pop     bc
+ 802  8491 0C                       inc     c                ; lower the pitch a little
+ 803  8492 0C                       inc     c
+ 804  8493 79                       ld      a, c
+ 805  8494 FE 82                    cp      130              ; until it has groaned down low
+ 806  8496 38 F2                    jr      c, .sd_sweep
+ 807  8498 C9                       ret
+ 808  8499
+ 809  8499              ; ----------------------------------------------------------------------------
+ 810  8499              ; The music player — a note-table interpreter for the title theme.
+ 811  8499              ; play_note — C = pitch (beep delay), D = duration in chunks. A note is the beep
+ 812  8499              ; primitive run for D fixed-size chunks, so a note can be long though one beep's
+ 813  8499              ; cycle count is a single byte.
+ 814  8499              ; ----------------------------------------------------------------------------
+ 815  8499              play_note:
+ 816  8499              .pn_loop:
+ 817  8499 06 18                    ld      b, 24            ; one chunk = 24 square-wave cycles
+ 818  849B D5                       push    de
+ 819  849C CD 5F 84                 call    beep             ; B cycles at pitch C
+ 820  849F D1                       pop     de
+ 821  84A0 15                       dec     d
+ 822  84A1 20 F6                    jr      nz, .pn_loop
+ 823  84A3 C9                       ret
+ 824  84A4
+ 825  84A4              ; rest_chunks — D chunks of silence, timed to roughly match a note chunk so rests
+ 826  84A4              ; sit in the rhythm.
+ 827  84A4              rest_chunks:
+ 828  84A4              .rc_loop:
+ 829  84A4 06 18                    ld      b, 24
+ 830  84A6              .rc_inner:
+ 831  84A6 1E 4B                    ld      e, 75
+ 832  84A8              .rc_wait:
+ 833  84A8 1D                       dec     e
+ 834  84A9 20 FD                    jr      nz, .rc_wait
+ 835  84AB 10 F9                    djnz    .rc_inner
+ 836  84AD 15                       dec     d
+ 837  84AE 20 F4                    jr      nz, .rc_loop
+ 838  84B0 C9                       ret
+ 839  84B1
+ 840  84B1              ; The theme — a short, solemn phrase in D minor. Pitch values are beep delay
+ 841  84B1              ; constants (larger = lower); durations are chunk counts. One voice, no harmony:
+ 842  84B1              ; the melody carries the whole mood by itself.
+ 843  84B1              theme:
+ 844  84B1 4B 08                    defb    75, 8            ; D5
+ 845  84B3 3F 08                    defb    63, 8            ; F5
+ 846  84B5 32 08                    defb    50, 8            ; A5
+ 847  84B7 32 0C                    defb    50, 12           ; A5 (held)
+ 848  84B9 38 08                    defb    56, 8            ; G5
+ 849  84BB 3F 08                    defb    63, 8            ; F5
+ 850  84BD 42 08                    defb    66, 8            ; E5
+ 851  84BF 4B 10                    defb    75, 16           ; D5 (resolve)
+ 852  84C1 00 06                    defb    0,  6            ; breath
+ 853  84C3 38 08                    defb    56, 8            ; G5
+ 854  84C5 3F 08                    defb    63, 8            ; F5
+ 855  84C7 32 08                    defb    50, 8            ; A5
+ 856  84C9 4B 10                    defb    75, 16           ; D5 (home)
+ 857  84CB FF                       defb    $FF              ; end
+ 858  84CC
+ 859  84CC              gold_tile:
+ 860  84CC 00                       defb    %00000000
+ 861  84CD 3C                       defb    %00111100
+ 862  84CE 7E                       defb    %01111110
+ 863  84CF 7E                       defb    %01111110
+ 864  84D0 7E                       defb    %01111110
+ 865  84D1 7E                       defb    %01111110
+ 866  84D2 3C                       defb    %00111100
+ 867  84D3 00                       defb    %00000000
+ 868  84D4
+ 869  84D4              ; One byte of mood per room: how slowly its light fades.
+ 870  84D4              room_falloff:
+ 871  84D4 02                       defb    2                   ; Hall — broad, soft pool
+ 872  84D5 01                       defb    1                   ; Gallery — medium
+ 873  84D6 00                       defb    0                   ; Vault — tight pool, deep dark
+ 874  84D7
+ 875  84D7              ; The shade ramp: lightest (lit) to darkest (deep shadow), all blue/black dither.
+ 876  84D7              shade_tiles:
+ 877  84D7 E1 84                    defw    shade0_tile
+ 878  84D9 E9 84                    defw    shade1_tile
+ 879  84DB F1 84                    defw    shade2_tile
+ 880  84DD F9 84                    defw    shade3_tile
+ 881  84DF 01 85                    defw    shade4_tile
+ 882  84E1
+ 883  84E1              shade0_tile:                        ; lit — nearly all blue
+ 884  84E1 00                       defb    %00000000
+ 885  84E2 22                       defb    %00100010
+ 886  84E3 00                       defb    %00000000
+ 887  84E4 00                       defb    %00000000
+ 888  84E5 00                       defb    %00000000
+ 889  84E6 88                       defb    %10001000
+ 890  84E7 00                       defb    %00000000
+ 891  84E8 00                       defb    %00000000
+ 892  84E9              shade1_tile:
+ 893  84E9 22                       defb    %00100010
+ 894  84EA 00                       defb    %00000000
+ 895  84EB 88                       defb    %10001000
+ 896  84EC 00                       defb    %00000000
+ 897  84ED 22                       defb    %00100010
+ 898  84EE 00                       defb    %00000000
+ 899  84EF 88                       defb    %10001000
+ 900  84F0 00                       defb    %00000000
+ 901  84F1              shade2_tile:                        ; the half-and-half slate from Unit 2
+ 902  84F1 AA                       defb    %10101010
+ 903  84F2 55                       defb    %01010101
+ 904  84F3 AA                       defb    %10101010
+ 905  84F4 55                       defb    %01010101
+ 906  84F5 AA                       defb    %10101010
+ 907  84F6 55                       defb    %01010101
+ 908  84F7 AA                       defb    %10101010
+ 909  84F8 55                       defb    %01010101
+ 910  84F9              shade3_tile:
+ 911  84F9 AA                       defb    %10101010
+ 912  84FA FF                       defb    %11111111
+ 913  84FB 55                       defb    %01010101
+ 914  84FC FF                       defb    %11111111
+ 915  84FD AA                       defb    %10101010
+ 916  84FE FF                       defb    %11111111
+ 917  84FF 55                       defb    %01010101
+ 918  8500 FF                       defb    %11111111
+ 919  8501              shade4_tile:                        ; deep shadow — nearly all black
+ 920  8501 FF                       defb    %11111111
+ 921  8502 EE                       defb    %11101110
+ 922  8503 FF                       defb    %11111111
+ 923  8504 BB                       defb    %10111011
+ 924  8505 FF                       defb    %11111111
+ 925  8506 EE                       defb    %11101110
+ 926  8507 FF                       defb    %11111111
+ 927  8508 BB                       defb    %10111011
+ 928  8509
+ 929  8509              torch_tile:                         ; a flame in its sconce
+ 930  8509 10                       defb    %00010000
+ 931  850A 38                       defb    %00111000
+ 932  850B 38                       defb    %00111000
+ 933  850C 7C                       defb    %01111100
+ 934  850D 7C                       defb    %01111100
+ 935  850E 7C                       defb    %01111100
+ 936  850F 38                       defb    %00111000
+ 937  8510 10                       defb    %00010000
+ 938  8511
+ 939  8511              statue_tile:
+ 940  8511 3C                       defb    %00111100
+ 941  8512 7E                       defb    %01111110
+ 942  8513 3C                       defb    %00111100
+ 943  8514 18                       defb    %00011000
+ 944  8515 18                       defb    %00011000
+ 945  8516 3C                       defb    %00111100
+ 946  8517 7E                       defb    %01111110
+ 947  8518 7E                       defb    %01111110
+ 948  8519
+ 949  8519              banner_tile:
+ 950  8519 7E                       defb    %01111110
+ 951  851A 7E                       defb    %01111110
+ 952  851B 5A                       defb    %01011010
+ 953  851C 5A                       defb    %01011010
+ 954  851D 7E                       defb    %01111110
+ 955  851E 7E                       defb    %01111110
+ 956  851F 3C                       defb    %00111100
+ 957  8520 18                       defb    %00011000
+ 958  8521
+ 959  8521              rubble_tile:
+ 960  8521 00                       defb    %00000000
+ 961  8522 60                       defb    %01100000
+ 962  8523 60                       defb    %01100000
+ 963  8524 06                       defb    %00000110
+ 964  8525 06                       defb    %00000110
+ 965  8526 18                       defb    %00011000
+ 966  8527 18                       defb    %00011000
+ 967  8528 00                       defb    %00000000
+ 968  8529
+ 969  8529              ; ----------------------------------------------------------------------------
+ 970  8529              ; show_title — black screen, the keep's name and a prompt; wait for SPACE (and
+ 971  8529              ; release). Silent for now — the composed theme arrives in Unit 18. Words use the
+ 972  8529              ; ROM's own 8x8 font at $3D00.
+ 973  8529              ; ----------------------------------------------------------------------------
+ 974  8529              show_title:
+ 975  8529 F3                       di
+ 976  852A CD BC 85                 call    clear_screen
+ 977  852D 21 F7 85                 ld      hl, str_title
+ 978  8530 06 08                    ld      b, 8
+ 979  8532 0E 0B                    ld      c, 11
+ 980  8534 CD CA 85                 call    print_string
+ 981  8537 21 02 86                 ld      hl, str_prompt
+ 982  853A 06 10                    ld      b, 16
+ 983  853C 0E 06                    ld      c, 6
+ 984  853E CD CA 85                 call    print_string
+ 985  8541              .tt_tune:
+ 986  8541 21 B1 84                 ld      hl, theme
+ 987  8544              .tt_note:
+ 988  8544 01 FE 7F                 ld      bc, KEYS_SPACE
+ 989  8547 ED 78                    in      a, (c)
+ 990  8549 CB 47                    bit     0, a
+ 991  854B 28 1C                    jr      z, .tt_pressed   ; SPACE down -> leave
+ 992  854D 7E                       ld      a, (hl)
+ 993  854E 23                       inc     hl
+ 994  854F FE FF                    cp      $FF
+ 995  8551 28 EE                    jr      z, .tt_tune      ; end of tune -> loop it
+ 996  8553 4F                       ld      c, a
+ 997  8554 7E                       ld      a, (hl)
+ 998  8555 23                       inc     hl
+ 999  8556 57                       ld      d, a
+1000  8557 79                       ld      a, c
+1001  8558 B7                       or      a
+1002  8559 28 07                    jr      z, .tt_rest
+1003  855B E5                       push    hl
+1004  855C CD 99 84                 call    play_note
+1005  855F E1                       pop     hl
+1006  8560 18 E2                    jr      .tt_note
+1007  8562              .tt_rest:
+1008  8562 E5                       push    hl
+1009  8563 CD A4 84                 call    rest_chunks
+1010  8566 E1                       pop     hl
+1011  8567 18 DB                    jr      .tt_note
+1012  8569              .tt_pressed:
+1013  8569 01 FE 7F                 ld      bc, KEYS_SPACE   ; debounce: wait for release
+1014  856C ED 78                    in      a, (c)
+1015  856E CB 47                    bit     0, a
+1016  8570 28 F7                    jr      z, .tt_pressed
+1017  8572 C9                       ret
+1018  8573
+1019  8573              ; show_win — the keep is cleared. Black screen, the words, the flourish, then
+1020  8573              ; wait for SPACE (and release) to return to the title.
+1021  8573              show_win:
+1022  8573 F3                       di
+1023  8574 CD BC 85                 call    clear_screen
+1024  8577 21 17 86                 ld      hl, str_won
+1025  857A 06 09                    ld      b, 9
+1026  857C 0E 08                    ld      c, 8
+1027  857E CD CA 85                 call    print_string
+1028  8581 21 27 86                 ld      hl, str_again
+1029  8584 06 0F                    ld      b, 15
+1030  8586 0E 05                    ld      c, 5
+1031  8588 CD CA 85                 call    print_string
+1032  858B CD AA 85                 call    sfx_win
+1033  858E              .sw_wait:
+1034  858E 01 FE 7F                 ld      bc, KEYS_SPACE
+1035  8591 ED 78                    in      a, (c)
+1036  8593 CB 47                    bit     0, a
+1037  8595 20 F7                    jr      nz, .sw_wait
+1038  8597              .sw_rel:
+1039  8597 01 FE 7F                 ld      bc, KEYS_SPACE
+1040  859A ED 78                    in      a, (c)
+1041  859C CB 47                    bit     0, a
+1042  859E 28 F7                    jr      z, .sw_rel
+1043  85A0 C9                       ret
+1044  85A1
+1045  85A1              ; win — the last coin is gone. Flourish, and raise the flag the loop watches.
+1046  85A1              win:
+1047  85A1 3E 01                    ld      a, 1
+1048  85A3 32 1C 90                 ld      (won), a
+1049  85A6 CD AA 85                 call    sfx_win
+1050  85A9 C9                       ret
+1051  85AA
+1052  85AA              ; sfx_win — an ascending flourish: a low note climbing in steps to a high one.
+1053  85AA              sfx_win:
+1054  85AA 0E 3C                    ld      c, 60
+1055  85AC              .swf_loop:
+1056  85AC 06 0C                    ld      b, 12
+1057  85AE C5                       push    bc
+1058  85AF CD 5F 84                 call    beep
+1059  85B2 C1                       pop     bc
+1060  85B3 79                       ld      a, c
+1061  85B4 D6 08                    sub     8
+1062  85B6 4F                       ld      c, a
+1063  85B7 FE 10                    cp      16
+1064  85B9 30 F1                    jr      nc, .swf_loop
+1065  85BB C9                       ret
+1066  85BC
+1067  85BC              ; clear_screen — fill bitmap and attributes with zero: a black screen.
+1068  85BC              clear_screen:
+1069  85BC 21 00 40                 ld      hl, $4000
+1070  85BF 36 00                    ld      (hl), 0
+1071  85C1 11 01 40                 ld      de, $4001
+1072  85C4 01 FF 1A                 ld      bc, 6911
+1073  85C7 ED B0                    ldir
+1074  85C9 C9                       ret
+1075  85CA
+1076  85CA              ; print_string — HL -> zero-terminated text, B = row, C = col.
+1077  85CA              print_string:
+1078  85CA              .ps_loop:
+1079  85CA 7E                       ld      a, (hl)
+1080  85CB B7                       or      a
+1081  85CC C8                       ret     z
+1082  85CD E5                       push    hl
+1083  85CE CD D6 85                 call    print_char
+1084  85D1 E1                       pop     hl
+1085  85D2 23                       inc     hl
+1086  85D3 0C                       inc     c
+1087  85D4 18 F4                    jr      .ps_loop
+1088  85D6
+1089  85D6              ; print_char — A = character (32..127), B = row, C = col. Copies the ROM font
+1090  85D6              ; glyph at $3D00 + (char-32)*8 to the screen, bright white.
+1091  85D6              print_char:
+1092  85D6 C5                       push    bc
+1093  85D7 D6 20                    sub     32
+1094  85D9 6F                       ld      l, a
+1095  85DA 26 00                    ld      h, 0
+1096  85DC 29                       add     hl, hl
+1097  85DD 29                       add     hl, hl
+1098  85DE 29                       add     hl, hl
+1099  85DF 11 00 3D                 ld      de, $3D00
+1100  85E2 19                       add     hl, de
+1101  85E3 E5                       push    hl
+1102  85E4 CD 94 86                 call    scr_addr_cr
+1103  85E7 D1                       pop     de
+1104  85E8 06 08                    ld      b, 8
+1105  85EA              .pc_row:
+1106  85EA 1A                       ld      a, (de)
+1107  85EB 77                       ld      (hl), a
+1108  85EC 13                       inc     de
+1109  85ED 24                       inc     h
+1110  85EE 10 FA                    djnz    .pc_row
+1111  85F0 C1                       pop     bc
+1112  85F1 CD A3 86                 call    attr_addr_cr
+1113  85F4 36 47                    ld      (hl), %01000111
+1114  85F6 C9                       ret
+1115  85F7
+1116  85F7              str_title:
+1117  85F7 53 48 41 44              defb    "SHADOWKEEP", 0
+1117  85FB 4F 57 4B 45
+1117  85FF 45 50 00
+1118  8602              str_prompt:
+1119  8602 50 52 45 53              defb    "PRESS SPACE TO ENTER", 0
+1119  8606 53 20 53 50
+1119  860A 41 43 45 20
+1119  860E 54 4F 20 45
+1119  8612 4E 54 45 52
+1119  8616 00
+1120  8617              str_won:
+1121  8617 54 48 45 20              defb    "THE KEEP STANDS", 0
+1121  861B 4B 45 45 50
+1121  861F 20 53 54 41
+1121  8623 4E 44 53 00
+1122  8627              str_again:
+1123  8627 50 52 45 53              defb    "PRESS SPACE TO RETURN", 0
+1123  862B 53 20 53 50
+1123  862F 41 43 45 20
+1123  8633 54 4F 20 52
+1123  8637 45 54 55 52
+1123  863B 4E 00
+1124  863D
+1125  863D              ; ----------------------------------------------------------------------------
+1126  863D              ; show_lose — the mirror of show_win. Black screen, the words, the freezing
+1127  863D              ; sting, then wait for SPACE (and release) to return to the title.
+1128  863D              ; ----------------------------------------------------------------------------
+1129  863D              show_lose:
+1130  863D F3                       di
+1131  863E CD BC 85                 call    clear_screen
+1132  8641 21 84 86                 ld      hl, str_lost
+1133  8644 06 09                    ld      b, 9
+1134  8646 0E 08                    ld      c, 8
+1135  8648 CD CA 85                 call    print_string
+1136  864B 21 27 86                 ld      hl, str_again
+1137  864E 06 0F                    ld      b, 15
+1138  8650 0E 05                    ld      c, 5
+1139  8652 CD CA 85                 call    print_string
+1140  8655 CD 6B 86                 call    sfx_caught
+1141  8658              .slo_wait:
+1142  8658 01 FE 7F                 ld      bc, KEYS_SPACE
+1143  865B ED 78                    in      a, (c)
+1144  865D CB 47                    bit     0, a
+1145  865F 20 F7                    jr      nz, .slo_wait
+1146  8661              .slo_rel:
+1147  8661 01 FE 7F                 ld      bc, KEYS_SPACE
+1148  8664 ED 78                    in      a, (c)
+1149  8666 CB 47                    bit     0, a
+1150  8668 28 F7                    jr      z, .slo_rel
+1151  866A C9                       ret
+1152  866B
+1153  866B              ; sfx_caught — the plunge into stasis: a quick fall, then a deep, long toll as
+1154  866B              ; the stone closes over you. The opposite of the win flourish.
+1155  866B              sfx_caught:
+1156  866B 0E 10                    ld      c, 16
+1157  866D              .sca_fall:
+1158  866D 06 05                    ld      b, 5
+1159  866F C5                       push    bc
+1160  8670 CD 5F 84                 call    beep
+1161  8673 C1                       pop     bc
+1162  8674 79                       ld      a, c
+1163  8675 C6 07                    add     a, 7
+1164  8677 4F                       ld      c, a
+1165  8678 FE 64                    cp      100
+1166  867A 38 F1                    jr      c, .sca_fall
+1167  867C 06 3C                    ld      b, 60
+1168  867E 0E 82                    ld      c, 130
+1169  8680 CD 5F 84                 call    beep
+1170  8683 C9                       ret
+1171  8684
+1172  8684              str_lost:
+1173  8684 54 48 45 20              defb    "THE KEEP SLEEPS", 0
+1173  8688 4B 45 45 50
+1173  868C 20 53 4C 45
+1173  8690 45 50 53 00
+1174  8694
+1175  8694              scr_addr_cr:
+1176  8694 78                       ld      a, b
+1177  8695 E6 18                    and     %00011000
+1178  8697 F6 40                    or      %01000000
+1179  8699 67                       ld      h, a
+1180  869A 78                       ld      a, b
+1181  869B E6 07                    and     %00000111
+1182  869D 0F                       rrca
+1183  869E 0F                       rrca
+1184  869F 0F                       rrca
+1185  86A0 B1                       or      c
+1186  86A1 6F                       ld      l, a
+1187  86A2 C9                       ret
+1188  86A3
+1189  86A3              attr_addr_cr:
+1190  86A3 78                       ld      a, b
+1191  86A4 6F                       ld      l, a
+1192  86A5 26 00                    ld      h, 0
+1193  86A7 29                       add     hl, hl
+1194  86A8 29                       add     hl, hl
+1195  86A9 29                       add     hl, hl
+1196  86AA 29                       add     hl, hl
+1197  86AB 29                       add     hl, hl
+1198  86AC 11 00 58                 ld      de, $5800
+1199  86AF 19                       add     hl, de
+1200  86B0 79                       ld      a, c
+1201  86B1 5F                       ld      e, a
+1202  86B2 16 00                    ld      d, 0
+1203  86B4 19                       add     hl, de
+1204  86B5 C9                       ret
+1205  86B6
+1206  86B6              palette:
+1207  86B6 2E                       defb    '.'
+1208  86B7 E8 8F                    defw    floor_tile
+1209  86B9 08                       defb    FLOOR_ATTR
+1210  86BA 23                       defb    '#'
+1211  86BB F0 8F                    defw    wall_tile
+1212  86BD 48                       defb    WALL_ATTR
+1213  86BE 2B                       defb    '+'
+1214  86BF F8 8F                    defw    mark_tile
+1215  86C1 0F                       defb    MARK_ATTR
+1216  86C2 47                       defb    'G'
+1217  86C3 CC 84                    defw    gold_tile
+1218  86C5 06                       defb    GOLD_ATTR
+1219  86C6 54                       defb    'T'
+1220  86C7 09 85                    defw    torch_tile
+1221  86C9 4E                       defb    TORCH_ATTR
+1222  86CA 53                       defb    'S'
+1223  86CB 11 85                    defw    statue_tile
+1224  86CD 4F                       defb    STATUE_ATTR
+1225  86CE 42                       defb    'B'
+1226  86CF 19 85                    defw    banner_tile
+1227  86D1 4B                       defb    BANNER_ATTR
+1228  86D2 6F                       defb    'o'
+1229  86D3 21 85                    defw    rubble_tile
+1230  86D5 08                       defb    RUBBLE_ATTR
+1231  86D6
+1232  86D6              ; ----------------------------------------------------------------------------
+1233  86D6              ; The keep: three rooms. Hall -east-> Gallery -north-> Vault, and back.
+1234  86D6              ;   entry: map ptr, North, South, East, West
+1235  86D6              ; ----------------------------------------------------------------------------
+1236  86D6              rooms:
+1237  86D6 38 90                    defw    room0_state
+1238  86D8 FF FF 01 FF              defb    NO_EXIT, NO_EXIT, 1, NO_EXIT      ; Hall: east -> Gallery
+1239  86DC 38 93                    defw    room1_state
+1240  86DE 02 FF FF 00              defb    2, NO_EXIT, NO_EXIT, 0            ; Gallery: north -> Vault, west -> Hall
+1241  86E2 38 96                    defw    room2_state
+1242  86E4 FF 01 FF FF              defb    NO_EXIT, 1, NO_EXIT, NO_EXIT      ; Vault: south -> Gallery
+1243  86E8
+1244  86E8              ; The Great Hall — four pillars, east door at row 11.
+1245  86E8              room0_template:
+1246  86E8 23 23 23 23              defb    "###############T################"
+1246  86EC 23 23 23 23
+1246  86F0 23 23 23 23
+1246  86F4 23 23 23 54
+1246  86F8 23 23 23 23
+1246  86FC 23 23 23 23
+1246  8700 23 23 23 23
+1246  8704 23 23 23 23
+1247  8708 23 2E 2E 2E              defb    "#..............................#"
+1247  870C 2E 2E 2E 2E
+1247  8710 2E 2E 2E 2E
+1247  8714 2E 2E 2E 2E
+1247  8718 2E 2E 2E 2E
+1247  871C 2E 2E 2E 2E
+1247  8720 2E 2E 2E 2E
+1247  8724 2E 2E 2E 23
+1248  8728 23 2E 2E 2E              defb    "#..............................#"
+1248  872C 2E 2E 2E 2E
+1248  8730 2E 2E 2E 2E
+1248  8734 2E 2E 2E 2E
+1248  8738 2E 2E 2E 2E
+1248  873C 2E 2E 2E 2E
+1248  8740 2E 2E 2E 2E
+1248  8744 2E 2E 2E 23
+1249  8748 23 2E 2E 2E              defb    "#..............................#"
+1249  874C 2E 2E 2E 2E
+1249  8750 2E 2E 2E 2E
+1249  8754 2E 2E 2E 2E
+1249  8758 2E 2E 2E 2E
+1249  875C 2E 2E 2E 2E
+1249  8760 2E 2E 2E 2E
+1249  8764 2E 2E 2E 23
+1250  8768 23 2E 2E 2E              defb    "#..............................#"
+1250  876C 2E 2E 2E 2E
+1250  8770 2E 2E 2E 2E
+1250  8774 2E 2E 2E 2E
+1250  8778 2E 2E 2E 2E
+1250  877C 2E 2E 2E 2E
+1250  8780 2E 2E 2E 2E
+1250  8784 2E 2E 2E 23
+1251  8788 42 2E 2E 2E              defb    "B..............S...............B"
+1251  878C 2E 2E 2E 2E
+1251  8790 2E 2E 2E 2E
+1251  8794 2E 2E 2E 53
+1251  8798 2E 2E 2E 2E
+1251  879C 2E 2E 2E 2E
+1251  87A0 2E 2E 2E 2E
+1251  87A4 2E 2E 2E 42
+1252  87A8 23 2E 2E 2E              defb    "#.............ooo.........G....#"
+1252  87AC 2E 2E 2E 2E
+1252  87B0 2E 2E 2E 2E
+1252  87B4 2E 2E 6F 6F
+1252  87B8 6F 2E 2E 2E
+1252  87BC 2E 2E 2E 2E
+1252  87C0 2E 2E 47 2E
+1252  87C4 2E 2E 2E 23
+1253  87C8 23 2E 2E 2E              defb    "#..............................#"
+1253  87CC 2E 2E 2E 2E
+1253  87D0 2E 2E 2E 2E
+1253  87D4 2E 2E 2E 2E
+1253  87D8 2E 2E 2E 2E
+1253  87DC 2E 2E 2E 2E
+1253  87E0 2E 2E 2E 2E
+1253  87E4 2E 2E 2E 23
+1254  87E8 54 2E 2E 2E              defb    "T........##..........##........T"
+1254  87EC 2E 2E 2E 2E
+1254  87F0 2E 23 23 2E
+1254  87F4 2E 2E 2E 2E
+1254  87F8 2E 2E 2E 2E
+1254  87FC 2E 23 23 2E
+1254  8800 2E 2E 2E 2E
+1254  8804 2E 2E 2E 54
+1255  8808 23 2E 2E 2E              defb    "#........##..........##........#"
+1255  880C 2E 2E 2E 2E
+1255  8810 2E 23 23 2E
+1255  8814 2E 2E 2E 2E
+1255  8818 2E 2E 2E 2E
+1255  881C 2E 23 23 2E
+1255  8820 2E 2E 2E 2E
+1255  8824 2E 2E 2E 23
+1256  8828 23 2E 2E 2E              defb    "#..............................#"
+1256  882C 2E 2E 2E 2E
+1256  8830 2E 2E 2E 2E
+1256  8834 2E 2E 2E 2E
+1256  8838 2E 2E 2E 2E
+1256  883C 2E 2E 2E 2E
+1256  8840 2E 2E 2E 2E
+1256  8844 2E 2E 2E 23
+1257  8848 23 2E 2E 2E              defb    "#..............................."
+1257  884C 2E 2E 2E 2E
+1257  8850 2E 2E 2E 2E
+1257  8854 2E 2E 2E 2E
+1257  8858 2E 2E 2E 2E
+1257  885C 2E 2E 2E 2E
+1257  8860 2E 2E 2E 2E
+1257  8864 2E 2E 2E 2E
+1258  8868 23 2E 2E 2E              defb    "#..............................#"
+1258  886C 2E 2E 2E 2E
+1258  8870 2E 2E 2E 2E
+1258  8874 2E 2E 2E 2E
+1258  8878 2E 2E 2E 2E
+1258  887C 2E 2E 2E 2E
+1258  8880 2E 2E 2E 2E
+1258  8884 2E 2E 2E 23
+1259  8888 23 2E 2E 2E              defb    "#..............................#"
+1259  888C 2E 2E 2E 2E
+1259  8890 2E 2E 2E 2E
+1259  8894 2E 2E 2E 2E
+1259  8898 2E 2E 2E 2E
+1259  889C 2E 2E 2E 2E
+1259  88A0 2E 2E 2E 2E
+1259  88A4 2E 2E 2E 23
+1260  88A8 23 2E 2E 2E              defb    "#........##..........##........#"
+1260  88AC 2E 2E 2E 2E
+1260  88B0 2E 23 23 2E
+1260  88B4 2E 2E 2E 2E
+1260  88B8 2E 2E 2E 2E
+1260  88BC 2E 23 23 2E
+1260  88C0 2E 2E 2E 2E
+1260  88C4 2E 2E 2E 23
+1261  88C8 23 2E 2E 2E              defb    "#........##..........##........#"
+1261  88CC 2E 2E 2E 2E
+1261  88D0 2E 23 23 2E
+1261  88D4 2E 2E 2E 2E
+1261  88D8 2E 2E 2E 2E
+1261  88DC 2E 23 23 2E
+1261  88E0 2E 2E 2E 2E
+1261  88E4 2E 2E 2E 23
+1262  88E8 23 2E 2E 2E              defb    "#..............................#"
+1262  88EC 2E 2E 2E 2E
+1262  88F0 2E 2E 2E 2E
+1262  88F4 2E 2E 2E 2E
+1262  88F8 2E 2E 2E 2E
+1262  88FC 2E 2E 2E 2E
+1262  8900 2E 2E 2E 2E
+1262  8904 2E 2E 2E 23
+1263  8908 23 2E 2E 2E              defb    "#..............................#"
+1263  890C 2E 2E 2E 2E
+1263  8910 2E 2E 2E 2E
+1263  8914 2E 2E 2E 2E
+1263  8918 2E 2E 2E 2E
+1263  891C 2E 2E 2E 2E
+1263  8920 2E 2E 2E 2E
+1263  8924 2E 2E 2E 23
+1264  8928 23 2E 2E 2E              defb    "#..............................#"
+1264  892C 2E 2E 2E 2E
+1264  8930 2E 2E 2E 2E
+1264  8934 2E 2E 2E 2E
+1264  8938 2E 2E 2E 2E
+1264  893C 2E 2E 2E 2E
+1264  8940 2E 2E 2E 2E
+1264  8944 2E 2E 2E 23
+1265  8948 23 2E 2E 2E              defb    "#..............................#"
+1265  894C 2E 2E 2E 2E
+1265  8950 2E 2E 2E 2E
+1265  8954 2E 2E 2E 2E
+1265  8958 2E 2E 2E 2E
+1265  895C 2E 2E 2E 2E
+1265  8960 2E 2E 2E 2E
+1265  8964 2E 2E 2E 23
+1266  8968 23 2E 2E 2E              defb    "#.........................G....#"
+1266  896C 2E 2E 2E 2E
+1266  8970 2E 2E 2E 2E
+1266  8974 2E 2E 2E 2E
+1266  8978 2E 2E 2E 2E
+1266  897C 2E 2E 2E 2E
+1266  8980 2E 2E 47 2E
+1266  8984 2E 2E 2E 23
+1267  8988 23 2E 2E 2E              defb    "#..............................#"
+1267  898C 2E 2E 2E 2E
+1267  8990 2E 2E 2E 2E
+1267  8994 2E 2E 2E 2E
+1267  8998 2E 2E 2E 2E
+1267  899C 2E 2E 2E 2E
+1267  89A0 2E 2E 2E 2E
+1267  89A4 2E 2E 2E 23
+1268  89A8 23 2E 2E 2E              defb    "#..............................#"
+1268  89AC 2E 2E 2E 2E
+1268  89B0 2E 2E 2E 2E
+1268  89B4 2E 2E 2E 2E
+1268  89B8 2E 2E 2E 2E
+1268  89BC 2E 2E 2E 2E
+1268  89C0 2E 2E 2E 2E
+1268  89C4 2E 2E 2E 23
+1269  89C8 23 23 23 23              defb    "################################"
+1269  89CC 23 23 23 23
+1269  89D0 23 23 23 23
+1269  89D4 23 23 23 23
+1269  89D8 23 23 23 23
+1269  89DC 23 23 23 23
+1269  89E0 23 23 23 23
+1269  89E4 23 23 23 23
+1270  89E8
+1271  89E8              ; The Gallery — a dividing wall with one gap (column 15). West door (row 11)
+1272  89E8              ; back to the Hall; north door (column 15) up to the Vault.
+1273  89E8              room1_template:
+1274  89E8 23 23 23 23              defb    "###############.################"
+1274  89EC 23 23 23 23
+1274  89F0 23 23 23 23
+1274  89F4 23 23 23 2E
+1274  89F8 23 23 23 23
+1274  89FC 23 23 23 23
+1274  8A00 23 23 23 23
+1274  8A04 23 23 23 23
+1275  8A08 23 2E 2E 2E              defb    "#..............................#"
+1275  8A0C 2E 2E 2E 2E
+1275  8A10 2E 2E 2E 2E
+1275  8A14 2E 2E 2E 2E
+1275  8A18 2E 2E 2E 2E
+1275  8A1C 2E 2E 2E 2E
+1275  8A20 2E 2E 2E 2E
+1275  8A24 2E 2E 2E 23
+1276  8A28 23 2E 2E 2E              defb    "#..............................#"
+1276  8A2C 2E 2E 2E 2E
+1276  8A30 2E 2E 2E 2E
+1276  8A34 2E 2E 2E 2E
+1276  8A38 2E 2E 2E 2E
+1276  8A3C 2E 2E 2E 2E
+1276  8A40 2E 2E 2E 2E
+1276  8A44 2E 2E 2E 23
+1277  8A48 23 2E 2E 2E              defb    "#..............................#"
+1277  8A4C 2E 2E 2E 2E
+1277  8A50 2E 2E 2E 2E
+1277  8A54 2E 2E 2E 2E
+1277  8A58 2E 2E 2E 2E
+1277  8A5C 2E 2E 2E 2E
+1277  8A60 2E 2E 2E 2E
+1277  8A64 2E 2E 2E 23
+1278  8A68 23 2E 2E 2E              defb    "#..............................T"
+1278  8A6C 2E 2E 2E 2E
+1278  8A70 2E 2E 2E 2E
+1278  8A74 2E 2E 2E 2E
+1278  8A78 2E 2E 2E 2E
+1278  8A7C 2E 2E 2E 2E
+1278  8A80 2E 2E 2E 2E
+1278  8A84 2E 2E 2E 54
+1279  8A88 23 2E 2E 2E              defb    "#..............................#"
+1279  8A8C 2E 2E 2E 2E
+1279  8A90 2E 2E 2E 2E
+1279  8A94 2E 2E 2E 2E
+1279  8A98 2E 2E 2E 2E
+1279  8A9C 2E 2E 2E 2E
+1279  8AA0 2E 2E 2E 2E
+1279  8AA4 2E 2E 2E 23
+1280  8AA8 23 2E 2E 2E              defb    "#..............................#"
+1280  8AAC 2E 2E 2E 2E
+1280  8AB0 2E 2E 2E 2E
+1280  8AB4 2E 2E 2E 2E
+1280  8AB8 2E 2E 2E 2E
+1280  8ABC 2E 2E 2E 2E
+1280  8AC0 2E 2E 2E 2E
+1280  8AC4 2E 2E 2E 23
+1281  8AC8 23 2E 2E 2E              defb    "#..............................#"
+1281  8ACC 2E 2E 2E 2E
+1281  8AD0 2E 2E 2E 2E
+1281  8AD4 2E 2E 2E 2E
+1281  8AD8 2E 2E 2E 2E
+1281  8ADC 2E 2E 2E 2E
+1281  8AE0 2E 2E 2E 2E
+1281  8AE4 2E 2E 2E 23
+1282  8AE8 23 23 23 23              defb    "###############.################"
+1282  8AEC 23 23 23 23
+1282  8AF0 23 23 23 23
+1282  8AF4 23 23 23 2E
+1282  8AF8 23 23 23 23
+1282  8AFC 23 23 23 23
+1282  8B00 23 23 23 23
+1282  8B04 23 23 23 23
+1283  8B08 23 2E 2E 2E              defb    "#..............................#"
+1283  8B0C 2E 2E 2E 2E
+1283  8B10 2E 2E 2E 2E
+1283  8B14 2E 2E 2E 2E
+1283  8B18 2E 2E 2E 2E
+1283  8B1C 2E 2E 2E 2E
+1283  8B20 2E 2E 2E 2E
+1283  8B24 2E 2E 2E 23
+1284  8B28 23 2E 2E 2E              defb    "#..............................#"
+1284  8B2C 2E 2E 2E 2E
+1284  8B30 2E 2E 2E 2E
+1284  8B34 2E 2E 2E 2E
+1284  8B38 2E 2E 2E 2E
+1284  8B3C 2E 2E 2E 2E
+1284  8B40 2E 2E 2E 2E
+1284  8B44 2E 2E 2E 23
+1285  8B48 2E 2E 2E 2E              defb    "........................G......#"
+1285  8B4C 2E 2E 2E 2E
+1285  8B50 2E 2E 2E 2E
+1285  8B54 2E 2E 2E 2E
+1285  8B58 2E 2E 2E 2E
+1285  8B5C 2E 2E 2E 2E
+1285  8B60 47 2E 2E 2E
+1285  8B64 2E 2E 2E 23
+1286  8B68 23 2E 2E 2E              defb    "#..............................#"
+1286  8B6C 2E 2E 2E 2E
+1286  8B70 2E 2E 2E 2E
+1286  8B74 2E 2E 2E 2E
+1286  8B78 2E 2E 2E 2E
+1286  8B7C 2E 2E 2E 2E
+1286  8B80 2E 2E 2E 2E
+1286  8B84 2E 2E 2E 23
+1287  8B88 23 2E 2E 2E              defb    "#..............................#"
+1287  8B8C 2E 2E 2E 2E
+1287  8B90 2E 2E 2E 2E
+1287  8B94 2E 2E 2E 2E
+1287  8B98 2E 2E 2E 2E
+1287  8B9C 2E 2E 2E 2E
+1287  8BA0 2E 2E 2E 2E
+1287  8BA4 2E 2E 2E 23
+1288  8BA8 23 2E 2E 2E              defb    "#..............................#"
+1288  8BAC 2E 2E 2E 2E
+1288  8BB0 2E 2E 2E 2E
+1288  8BB4 2E 2E 2E 2E
+1288  8BB8 2E 2E 2E 2E
+1288  8BBC 2E 2E 2E 2E
+1288  8BC0 2E 2E 2E 2E
+1288  8BC4 2E 2E 2E 23
+1289  8BC8 42 2E 2E 2E              defb    "B..............................#"
+1289  8BCC 2E 2E 2E 2E
+1289  8BD0 2E 2E 2E 2E
+1289  8BD4 2E 2E 2E 2E
+1289  8BD8 2E 2E 2E 2E
+1289  8BDC 2E 2E 2E 2E
+1289  8BE0 2E 2E 2E 2E
+1289  8BE4 2E 2E 2E 23
+1290  8BE8 23 2E 2E 2E              defb    "#..............................#"
+1290  8BEC 2E 2E 2E 2E
+1290  8BF0 2E 2E 2E 2E
+1290  8BF4 2E 2E 2E 2E
+1290  8BF8 2E 2E 2E 2E
+1290  8BFC 2E 2E 2E 2E
+1290  8C00 2E 2E 2E 2E
+1290  8C04 2E 2E 2E 23
+1291  8C08 23 2E 2E 2E              defb    "#..............................#"
+1291  8C0C 2E 2E 2E 2E
+1291  8C10 2E 2E 2E 2E
+1291  8C14 2E 2E 2E 2E
+1291  8C18 2E 2E 2E 2E
+1291  8C1C 2E 2E 2E 2E
+1291  8C20 2E 2E 2E 2E
+1291  8C24 2E 2E 2E 23
+1292  8C28 23 2E 2E 2E              defb    "#........................ooo...#"
+1292  8C2C 2E 2E 2E 2E
+1292  8C30 2E 2E 2E 2E
+1292  8C34 2E 2E 2E 2E
+1292  8C38 2E 2E 2E 2E
+1292  8C3C 2E 2E 2E 2E
+1292  8C40 2E 6F 6F 6F
+1292  8C44 2E 2E 2E 23
+1293  8C48 23 2E 2E 2E              defb    "#..............................#"
+1293  8C4C 2E 2E 2E 2E
+1293  8C50 2E 2E 2E 2E
+1293  8C54 2E 2E 2E 2E
+1293  8C58 2E 2E 2E 2E
+1293  8C5C 2E 2E 2E 2E
+1293  8C60 2E 2E 2E 2E
+1293  8C64 2E 2E 2E 23
+1294  8C68 23 2E 2E 2E              defb    "#.......................G......#"
+1294  8C6C 2E 2E 2E 2E
+1294  8C70 2E 2E 2E 2E
+1294  8C74 2E 2E 2E 2E
+1294  8C78 2E 2E 2E 2E
+1294  8C7C 2E 2E 2E 2E
+1294  8C80 47 2E 2E 2E
+1294  8C84 2E 2E 2E 23
+1295  8C88 23 2E 2E 2E              defb    "#..............................#"
+1295  8C8C 2E 2E 2E 2E
+1295  8C90 2E 2E 2E 2E
+1295  8C94 2E 2E 2E 2E
+1295  8C98 2E 2E 2E 2E
+1295  8C9C 2E 2E 2E 2E
+1295  8CA0 2E 2E 2E 2E
+1295  8CA4 2E 2E 2E 23
+1296  8CA8 23 2E 2E 2E              defb    "#..............................#"
+1296  8CAC 2E 2E 2E 2E
+1296  8CB0 2E 2E 2E 2E
+1296  8CB4 2E 2E 2E 2E
+1296  8CB8 2E 2E 2E 2E
+1296  8CBC 2E 2E 2E 2E
+1296  8CC0 2E 2E 2E 2E
+1296  8CC4 2E 2E 2E 23
+1297  8CC8 23 23 23 23              defb    "###############T################"
+1297  8CCC 23 23 23 23
+1297  8CD0 23 23 23 23
+1297  8CD4 23 23 23 54
+1297  8CD8 23 23 23 23
+1297  8CDC 23 23 23 23
+1297  8CE0 23 23 23 23
+1297  8CE4 23 23 23 23
+1298  8CE8
+1299  8CE8              ; The Vault — a great altar of stone in the middle, south door (column 15)
+1300  8CE8              ; down to the Gallery.
+1301  8CE8              room2_template:
+1302  8CE8 23 23 23 23              defb    "################################"
+1302  8CEC 23 23 23 23
+1302  8CF0 23 23 23 23
+1302  8CF4 23 23 23 23
+1302  8CF8 23 23 23 23
+1302  8CFC 23 23 23 23
+1302  8D00 23 23 23 23
+1302  8D04 23 23 23 23
+1303  8D08 23 2E 2E 2E              defb    "#..............................#"
+1303  8D0C 2E 2E 2E 2E
+1303  8D10 2E 2E 2E 2E
+1303  8D14 2E 2E 2E 2E
+1303  8D18 2E 2E 2E 2E
+1303  8D1C 2E 2E 2E 2E
+1303  8D20 2E 2E 2E 2E
+1303  8D24 2E 2E 2E 23
+1304  8D28 23 2E 2E 2E              defb    "#..............................#"
+1304  8D2C 2E 2E 2E 2E
+1304  8D30 2E 2E 2E 2E
+1304  8D34 2E 2E 2E 2E
+1304  8D38 2E 2E 2E 2E
+1304  8D3C 2E 2E 2E 2E
+1304  8D40 2E 2E 2E 2E
+1304  8D44 2E 2E 2E 23
+1305  8D48 23 2E 2E 2E              defb    "#..............................#"
+1305  8D4C 2E 2E 2E 2E
+1305  8D50 2E 2E 2E 2E
+1305  8D54 2E 2E 2E 2E
+1305  8D58 2E 2E 2E 2E
+1305  8D5C 2E 2E 2E 2E
+1305  8D60 2E 2E 2E 2E
+1305  8D64 2E 2E 2E 23
+1306  8D68 23 2E 2E 2E              defb    "#..............................#"
+1306  8D6C 2E 2E 2E 2E
+1306  8D70 2E 2E 2E 2E
+1306  8D74 2E 2E 2E 2E
+1306  8D78 2E 2E 2E 2E
+1306  8D7C 2E 2E 2E 2E
+1306  8D80 2E 2E 2E 2E
+1306  8D84 2E 2E 2E 23
+1307  8D88 23 2E 2E 2E              defb    "#..............................#"
+1307  8D8C 2E 2E 2E 2E
+1307  8D90 2E 2E 2E 2E
+1307  8D94 2E 2E 2E 2E
+1307  8D98 2E 2E 2E 2E
+1307  8D9C 2E 2E 2E 2E
+1307  8DA0 2E 2E 2E 2E
+1307  8DA4 2E 2E 2E 23
+1308  8DA8 23 2E 2E 2E              defb    "#..............................#"
+1308  8DAC 2E 2E 2E 2E
+1308  8DB0 2E 2E 2E 2E
+1308  8DB4 2E 2E 2E 2E
+1308  8DB8 2E 2E 2E 2E
+1308  8DBC 2E 2E 2E 2E
+1308  8DC0 2E 2E 2E 2E
+1308  8DC4 2E 2E 2E 23
+1309  8DC8 23 2E 2E 2E              defb    "#..............................#"
+1309  8DCC 2E 2E 2E 2E
+1309  8DD0 2E 2E 2E 2E
+1309  8DD4 2E 2E 2E 2E
+1309  8DD8 2E 2E 2E 2E
+1309  8DDC 2E 2E 2E 2E
+1309  8DE0 2E 2E 2E 2E
+1309  8DE4 2E 2E 2E 23
+1310  8DE8 23 2E 2E 2E              defb    "#..............................#"
+1310  8DEC 2E 2E 2E 2E
+1310  8DF0 2E 2E 2E 2E
+1310  8DF4 2E 2E 2E 2E
+1310  8DF8 2E 2E 2E 2E
+1310  8DFC 2E 2E 2E 2E
+1310  8E00 2E 2E 2E 2E
+1310  8E04 2E 2E 2E 23
+1311  8E08 23 2E 2E 2E              defb    "#..............................#"
+1311  8E0C 2E 2E 2E 2E
+1311  8E10 2E 2E 2E 2E
+1311  8E14 2E 2E 2E 2E
+1311  8E18 2E 2E 2E 2E
+1311  8E1C 2E 2E 2E 2E
+1311  8E20 2E 2E 2E 2E
+1311  8E24 2E 2E 2E 23
+1312  8E28 23 2E 2E 2E              defb    "#.............#T##.............#"
+1312  8E2C 2E 2E 2E 2E
+1312  8E30 2E 2E 2E 2E
+1312  8E34 2E 2E 23 54
+1312  8E38 23 23 2E 2E
+1312  8E3C 2E 2E 2E 2E
+1312  8E40 2E 2E 2E 2E
+1312  8E44 2E 2E 2E 23
+1313  8E48 23 2E 2E 2E              defb    "#.............####.............#"
+1313  8E4C 2E 2E 2E 2E
+1313  8E50 2E 2E 2E 2E
+1313  8E54 2E 2E 23 23
+1313  8E58 23 23 2E 2E
+1313  8E5C 2E 2E 2E 2E
+1313  8E60 2E 2E 2E 2E
+1313  8E64 2E 2E 2E 23
+1314  8E68 23 2E 2E 2E              defb    "#.............####.............#"
+1314  8E6C 2E 2E 2E 2E
+1314  8E70 2E 2E 2E 2E
+1314  8E74 2E 2E 23 23
+1314  8E78 23 23 2E 2E
+1314  8E7C 2E 2E 2E 2E
+1314  8E80 2E 2E 2E 2E
+1314  8E84 2E 2E 2E 23
+1315  8E88 23 2E 2E 2E              defb    "#.............####.............#"
+1315  8E8C 2E 2E 2E 2E
+1315  8E90 2E 2E 2E 2E
+1315  8E94 2E 2E 23 23
+1315  8E98 23 23 2E 2E
+1315  8E9C 2E 2E 2E 2E
+1315  8EA0 2E 2E 2E 2E
+1315  8EA4 2E 2E 2E 23
+1316  8EA8 23 2E 2E 2E              defb    "#..............................#"
+1316  8EAC 2E 2E 2E 2E
+1316  8EB0 2E 2E 2E 2E
+1316  8EB4 2E 2E 2E 2E
+1316  8EB8 2E 2E 2E 2E
+1316  8EBC 2E 2E 2E 2E
+1316  8EC0 2E 2E 2E 2E
+1316  8EC4 2E 2E 2E 23
+1317  8EC8 23 2E 2E 2E              defb    "#..............................#"
+1317  8ECC 2E 2E 2E 2E
+1317  8ED0 2E 2E 2E 2E
+1317  8ED4 2E 2E 2E 2E
+1317  8ED8 2E 2E 2E 2E
+1317  8EDC 2E 2E 2E 2E
+1317  8EE0 2E 2E 2E 2E
+1317  8EE4 2E 2E 2E 23
+1318  8EE8 23 2E 2E 2E              defb    "#..............................#"
+1318  8EEC 2E 2E 2E 2E
+1318  8EF0 2E 2E 2E 2E
+1318  8EF4 2E 2E 2E 2E
+1318  8EF8 2E 2E 2E 2E
+1318  8EFC 2E 2E 2E 2E
+1318  8F00 2E 2E 2E 2E
+1318  8F04 2E 2E 2E 23
+1319  8F08 23 2E 2E 2E              defb    "#..............................#"
+1319  8F0C 2E 2E 2E 2E
+1319  8F10 2E 2E 2E 2E
+1319  8F14 2E 2E 2E 2E
+1319  8F18 2E 2E 2E 2E
+1319  8F1C 2E 2E 2E 2E
+1319  8F20 2E 2E 2E 2E
+1319  8F24 2E 2E 2E 23
+1320  8F28 23 2E 2E 2E              defb    "#..............................#"
+1320  8F2C 2E 2E 2E 2E
+1320  8F30 2E 2E 2E 2E
+1320  8F34 2E 2E 2E 2E
+1320  8F38 2E 2E 2E 2E
+1320  8F3C 2E 2E 2E 2E
+1320  8F40 2E 2E 2E 2E
+1320  8F44 2E 2E 2E 23
+1321  8F48 23 2E 2E 2E              defb    "#..............................#"
+1321  8F4C 2E 2E 2E 2E
+1321  8F50 2E 2E 2E 2E
+1321  8F54 2E 2E 2E 2E
+1321  8F58 2E 2E 2E 2E
+1321  8F5C 2E 2E 2E 2E
+1321  8F60 2E 2E 2E 2E
+1321  8F64 2E 2E 2E 23
+1322  8F68 23 2E 2E 2E              defb    "#.........G.........G..........#"
+1322  8F6C 2E 2E 2E 2E
+1322  8F70 2E 2E 47 2E
+1322  8F74 2E 2E 2E 2E
+1322  8F78 2E 2E 2E 2E
+1322  8F7C 47 2E 2E 2E
+1322  8F80 2E 2E 2E 2E
+1322  8F84 2E 2E 2E 23
+1323  8F88 23 2E 2E 2E              defb    "#..............................#"
+1323  8F8C 2E 2E 2E 2E
+1323  8F90 2E 2E 2E 2E
+1323  8F94 2E 2E 2E 2E
+1323  8F98 2E 2E 2E 2E
+1323  8F9C 2E 2E 2E 2E
+1323  8FA0 2E 2E 2E 2E
+1323  8FA4 2E 2E 2E 23
+1324  8FA8 23 2E 2E 2E              defb    "#..............................#"
+1324  8FAC 2E 2E 2E 2E
+1324  8FB0 2E 2E 2E 2E
+1324  8FB4 2E 2E 2E 2E
+1324  8FB8 2E 2E 2E 2E
+1324  8FBC 2E 2E 2E 2E
+1324  8FC0 2E 2E 2E 2E
+1324  8FC4 2E 2E 2E 23
+1325  8FC8 23 23 23 23              defb    "###############.################"
+1325  8FCC 23 23 23 23
+1325  8FD0 23 23 23 23
+1325  8FD4 23 23 23 2E
+1325  8FD8 23 23 23 23
+1325  8FDC 23 23 23 23
+1325  8FE0 23 23 23 23
+1325  8FE4 23 23 23 23
+1326  8FE8
+1327  8FE8              floor_tile:
+1328  8FE8 AA                       defb    %10101010
+1329  8FE9 55                       defb    %01010101
+1330  8FEA AA                       defb    %10101010
+1331  8FEB 55                       defb    %01010101
+1332  8FEC AA                       defb    %10101010
+1333  8FED 55                       defb    %01010101
+1334  8FEE AA                       defb    %10101010
+1335  8FEF 55                       defb    %01010101
+1336  8FF0
+1337  8FF0              wall_tile:
+1338  8FF0 11                       defb    %00010001
+1339  8FF1 00                       defb    %00000000
+1340  8FF2 44                       defb    %01000100
+1341  8FF3 00                       defb    %00000000
+1342  8FF4 11                       defb    %00010001
+1343  8FF5 00                       defb    %00000000
+1344  8FF6 44                       defb    %01000100
+1345  8FF7 00                       defb    %00000000
+1346  8FF8
+1347  8FF8              mark_tile:
+1348  8FF8 00                       defb    %00000000
+1349  8FF9 18                       defb    %00011000
+1350  8FFA 18                       defb    %00011000
+1351  8FFB 7E                       defb    %01111110
+1352  8FFC 7E                       defb    %01111110
+1353  8FFD 18                       defb    %00011000
+1354  8FFE 18                       defb    %00011000
+1355  8FFF 00                       defb    %00000000
+1356  9000
+1357  9000              thief:
+1358  9000 18                       defb    %00011000
+1359  9001 3C                       defb    %00111100
+1360  9002 7E                       defb    %01111110
+1361  9003 7E                       defb    %01111110
+1362  9004 7E                       defb    %01111110
+1363  9005 7E                       defb    %01111110
+1364  9006 3C                       defb    %00111100
+1365  9007 24                       defb    %00100100
+1366  9008
+1367  9008              current_room:
+1368  9008 00                       defb    0
+1369  9009              thief_col:
+1370  9009 0F                       defb    START_COL
+1371  900A              thief_row:
+1372  900A 0B                       defb    START_ROW
+1373  900B              tcol:
+1374  900B 00                       defb    0
+1375  900C              trow:
+1376  900C 00                       defb    0
+1377  900D              map_ptr:
+1378  900D 00 00                    defw    0
+1379  900F              tile_ptr:
+1380  900F 00 00                    defw    0
+1381  9011              tile_attr:
+1382  9011 00                       defb    0
+1383  9012              under_thief:
+1384  9012 00 00 00 00              defb    0, 0, 0, 0, 0, 0, 0, 0, 0
+1384  9016 00 00 00 00
+1384  901A 00
+1385  901B              gold_remaining:
+1386  901B 06                       defb    TOTAL_GOLD
+1387  901C              won:
+1388  901C 00                       defb    0
+1389  901D              under_warden:
+1390  901D 00 00 00 00              defb    0, 0, 0, 0, 0, 0, 0, 0, 0
+1390  9021 00 00 00 00
+1390  9025 00
+1391  9026              warden_col:
+1392  9026 1A                       defb    WARDEN_COL0
+1393  9027              warden_row:
+1394  9027 0B                       defb    WARDEN_ROW0
+1395  9028              warden_dir:
+1396  9028 FF                       defb    -1
+1397  9029              warden_axis:
+1398  9029 01                       defb    AXIS_VERT
+1399  902A              warden_timer:
+1400  902A 32                       defb    WARDEN_GATHER
+1401  902B              caught:
+1402  902B 00                       defb    0
+1403  902C              torch_count:
+1404  902C 00                       defb    0
+1405  902D              cell_row:
+1406  902D 00                       defb    0
+1407  902E              cell_col:
+1408  902E 00                       defb    0
+1409  902F              min_dist:
+1410  902F 00                       defb    0
+1411  9030              torch_list:
+1412  9030 00 00 00...              defs    MAX_TORCHES * 2
+1413  9038
+1414  9038              room0_state:
+1415  9038 00 00 00...              defs    768
+1416  9338              room1_state:
+1417  9338 00 00 00...              defs    768
+1418  9638              room2_state:
+1419  9638 00 00 00...              defs    768
+1420  9938
+1421  9938                          end     start
+# file closed: step-00.asm

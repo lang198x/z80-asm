@@ -1,0 +1,10 @@
+# file opened: 0178.asm
+1     0000                      org $8000
+2     8000 39                   ADD HL,SP
+3     8001 FD 4D                LD C,IYL
+4     8003 CB 3B                SRL E
+5     8005 BF                   CP A
+6     8006 01 56 47             LD BC,$4756
+7     8009 DD CB 25 26          SLA (IX+$25)
+8     800D
+# file closed: 0178.asm

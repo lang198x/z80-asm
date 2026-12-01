@@ -1,0 +1,10 @@
+# file opened: 0146.asm
+1     0000                      org $8000
+2     8000 CB 14                RL H
+3     8002 FD A6 34             AND (IY+$34)
+4     8005 CB 57                BIT 2,A
+5     8007 CB AB                RES 5,E
+6     8009 0C                   INC C
+7     800A EF                   RST $28
+8     800B
+# file closed: 0146.asm

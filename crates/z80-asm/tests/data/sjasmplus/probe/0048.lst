@@ -1,0 +1,8 @@
+# file opened: 0048.asm
+1     0000               STRUCT U
+2     0000 ~            f D24 0
+3     0000 ~            g DWORD 0
+4     0000               ENDS
+5     0000 07 00 03      db U, U.f, U.g
+6     0003
+# file closed: 0048.asm

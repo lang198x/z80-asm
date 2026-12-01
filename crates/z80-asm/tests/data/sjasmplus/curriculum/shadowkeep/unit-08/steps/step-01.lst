@@ -1,0 +1,1064 @@
+# file opened: step-01.asm
+  1   0000              ; Shadowkeep — Unit 8: Three Rooms
+  2   0000              ; Cumulative build; every step runs on its own. Narrative: the unit page.
+  3   0000              ; step-01 adds a third room — Hall, Gallery, Vault — joined into one keep.
+  4   0000
+  5   0000                          org     32768
+  6   8000
+  7   8000              WALL_ATTR   equ     %01001000
+  8   8000              FLOOR_ATTR  equ     %00001000
+  9   8000              MARK_ATTR   equ     %00001111
+ 10   8000              THIEF       equ     %01001010
+ 11   8000              WALL_BIT    equ     6
+ 12   8000
+ 13   8000              START_COL   equ     15
+ 14   8000              START_ROW   equ     11
+ 15   8000              NO_EXIT     equ     $FF
+ 16   8000
+ 17   8000              KEYS_OP     equ     $DFFE
+ 18   8000              KEYS_Q      equ     $FBFE
+ 19   8000              KEYS_A      equ     $FDFE
+ 20   8000              KEYS_SPACE  equ     $7FFE
+ 21   8000
+ 22   8000              start:
+ 23   8000 3E 00                    ld      a, 0
+ 24   8002 D3 FE                    out     ($FE), a
+ 25   8004
+ 26   8004 21 68 82                 ld      hl, room0_template
+ 27   8007 11 9B 8B                 ld      de, room0_state
+ 28   800A 01 00 03                 ld      bc, 768
+ 29   800D ED B0                    ldir
+ 30   800F 21 68 85                 ld      hl, room1_template
+ 31   8012 11 9B 8E                 ld      de, room1_state
+ 32   8015 01 00 03                 ld      bc, 768
+ 33   8018 ED B0                    ldir
+ 34   801A 21 68 88                 ld      hl, room2_template
+ 35   801D 11 9B 91                 ld      de, room2_state
+ 36   8020 01 00 03                 ld      bc, 768
+ 37   8023 ED B0                    ldir
+ 38   8025
+ 39   8025 AF                       xor     a
+ 40   8026 32 88 8B                 ld      (current_room), a
+ 41   8029 3E 0F                    ld      a, START_COL
+ 42   802B 32 89 8B                 ld      (thief_col), a
+ 43   802E 3E 0B                    ld      a, START_ROW
+ 44   8030 32 8A 8B                 ld      (thief_row), a
+ 45   8033
+ 46   8033 CD 93 80                 call    draw_room
+ 47   8036 CD D6 81                 call    save_under
+ 48   8039 CD 0E 82                 call    draw_thief
+ 49   803C
+ 50   803C ED 56                    im      1
+ 51   803E FB                       ei
+ 52   803F              .loop:
+ 53   803F 76                       halt
+ 54   8040 CD F2 80                 call    player_step
+ 55   8043 CD 48 80                 call    mark_step
+ 56   8046 18 F7                    jr      .loop
+ 57   8048
+ 58   8048              mark_step:
+ 59   8048 01 FE 7F                 ld      bc, KEYS_SPACE
+ 60   804B ED 78                    in      a, (c)
+ 61   804D CB 47                    bit     0, a
+ 62   804F C0                       ret     nz
+ 63   8050 CD 66 80                 call    cell_state_addr
+ 64   8053 36 2B                    ld      (hl), '+'
+ 65   8055 21 78 8B                 ld      hl, mark_tile
+ 66   8058 11 92 8B                 ld      de, under_thief
+ 67   805B 01 08 00                 ld      bc, 8
+ 68   805E ED B0                    ldir
+ 69   8060 3E 0F                    ld      a, MARK_ATTR
+ 70   8062 32 9A 8B                 ld      (under_thief + 8), a
+ 71   8065 C9                       ret
+ 72   8066
+ 73   8066              cell_state_addr:
+ 74   8066 CD 83 80                 call    room_entry_addr
+ 75   8069 7E                       ld      a, (hl)
+ 76   806A 23                       inc     hl
+ 77   806B 66                       ld      h, (hl)
+ 78   806C 6F                       ld      l, a
+ 79   806D E5                       push    hl
+ 80   806E 3A 8A 8B                 ld      a, (thief_row)
+ 81   8071 6F                       ld      l, a
+ 82   8072 26 00                    ld      h, 0
+ 83   8074 29                       add     hl, hl
+ 84   8075 29                       add     hl, hl
+ 85   8076 29                       add     hl, hl
+ 86   8077 29                       add     hl, hl
+ 87   8078 29                       add     hl, hl
+ 88   8079 3A 89 8B                 ld      a, (thief_col)
+ 89   807C 5F                       ld      e, a
+ 90   807D 16 00                    ld      d, 0
+ 91   807F 19                       add     hl, de
+ 92   8080 D1                       pop     de
+ 93   8081 19                       add     hl, de
+ 94   8082 C9                       ret
+ 95   8083
+ 96   8083              room_entry_addr:
+ 97   8083 3A 88 8B                 ld      a, (current_room)
+ 98   8086 6F                       ld      l, a
+ 99   8087 26 00                    ld      h, 0
+100   8089 54                       ld      d, h
+101   808A 5D                       ld      e, l
+102   808B 29                       add     hl, hl
+103   808C 19                       add     hl, de
+104   808D 29                       add     hl, hl
+105   808E 11 56 82                 ld      de, rooms
+106   8091 19                       add     hl, de
+107   8092 C9                       ret
+108   8093
+109   8093              draw_room:
+110   8093 CD 83 80                 call    room_entry_addr
+111   8096 7E                       ld      a, (hl)
+112   8097 23                       inc     hl
+113   8098 66                       ld      h, (hl)
+114   8099 6F                       ld      l, a
+115   809A 22 8D 8B                 ld      (map_ptr), hl
+116   809D 06 00                    ld      b, 0
+117   809F              .room_row:
+118   809F 0E 00                    ld      c, 0
+119   80A1              .room_col:
+120   80A1 2A 8D 8B                 ld      hl, (map_ptr)
+121   80A4 7E                       ld      a, (hl)
+122   80A5 CD BF 80                 call    lookup_tile
+123   80A8 CD D9 80                 call    draw_tile
+124   80AB 2A 8D 8B                 ld      hl, (map_ptr)
+125   80AE 23                       inc     hl
+126   80AF 22 8D 8B                 ld      (map_ptr), hl
+127   80B2 0C                       inc     c
+128   80B3 79                       ld      a, c
+129   80B4 FE 20                    cp      32
+130   80B6 20 E9                    jr      nz, .room_col
+131   80B8 04                       inc     b
+132   80B9 78                       ld      a, b
+133   80BA FE 18                    cp      24
+134   80BC 20 E1                    jr      nz, .room_row
+135   80BE C9                       ret
+136   80BF
+137   80BF              lookup_tile:
+138   80BF 21 4A 82                 ld      hl, palette
+139   80C2              .scan:
+140   80C2 BE                       cp      (hl)
+141   80C3 28 06                    jr      z, .found
+142   80C5 23                       inc     hl
+143   80C6 23                       inc     hl
+144   80C7 23                       inc     hl
+145   80C8 23                       inc     hl
+146   80C9 18 F7                    jr      .scan
+147   80CB              .found:
+148   80CB 23                       inc     hl
+149   80CC 5E                       ld      e, (hl)
+150   80CD 23                       inc     hl
+151   80CE 56                       ld      d, (hl)
+152   80CF ED 53 8F 8B              ld      (tile_ptr), de
+153   80D3 23                       inc     hl
+154   80D4 7E                       ld      a, (hl)
+155   80D5 32 91 8B                 ld      (tile_attr), a
+156   80D8 C9                       ret
+157   80D9
+158   80D9              draw_tile:
+159   80D9 C5                       push    bc
+160   80DA CD 37 82                 call    attr_addr_cr
+161   80DD 3A 91 8B                 ld      a, (tile_attr)
+162   80E0 77                       ld      (hl), a
+163   80E1 CD 28 82                 call    scr_addr_cr
+164   80E4 ED 5B 8F 8B              ld      de, (tile_ptr)
+165   80E8 06 08                    ld      b, 8
+166   80EA              .tile_row:
+167   80EA 1A                       ld      a, (de)
+168   80EB 77                       ld      (hl), a
+169   80EC 13                       inc     de
+170   80ED 24                       inc     h
+171   80EE 10 FA                    djnz    .tile_row
+172   80F0 C1                       pop     bc
+173   80F1 C9                       ret
+174   80F2
+175   80F2              player_step:
+176   80F2 3A 89 8B                 ld      a, (thief_col)
+177   80F5 32 8B 8B                 ld      (tcol), a
+178   80F8 3A 8A 8B                 ld      a, (thief_row)
+179   80FB 32 8C 8B                 ld      (trow), a
+180   80FE
+181   80FE 01 FE DF                 ld      bc, KEYS_OP
+182   8101 ED 78                    in      a, (c)
+183   8103 CB 4F                    bit     1, a
+184   8105 28 17                    jr      z, .left
+185   8107 CB 47                    bit     0, a
+186   8109 28 19                    jr      z, .right
+187   810B 01 FE FB                 ld      bc, KEYS_Q
+188   810E ED 78                    in      a, (c)
+189   8110 CB 47                    bit     0, a
+190   8112 28 16                    jr      z, .up
+191   8114 01 FE FD                 ld      bc, KEYS_A
+192   8117 ED 78                    in      a, (c)
+193   8119 CB 47                    bit     0, a
+194   811B 28 13                    jr      z, .down
+195   811D C9                       ret
+196   811E              .left:
+197   811E 21 8B 8B                 ld      hl, tcol
+198   8121 35                       dec     (hl)
+199   8122 18 10                    jr      .move
+200   8124              .right:
+201   8124 21 8B 8B                 ld      hl, tcol
+202   8127 34                       inc     (hl)
+203   8128 18 0A                    jr      .move
+204   812A              .up:
+205   812A 21 8C 8B                 ld      hl, trow
+206   812D 35                       dec     (hl)
+207   812E 18 04                    jr      .move
+208   8130              .down:
+209   8130 21 8C 8B                 ld      hl, trow
+210   8133 34                       inc     (hl)
+211   8134              .move:
+212   8134 3A 8C 8B                 ld      a, (trow)
+213   8137 47                       ld      b, a
+214   8138 3A 8B 8B                 ld      a, (tcol)
+215   813B 4F                       ld      c, a
+216   813C CD 59 81                 call    wall_at
+217   813F C0                       ret     nz
+218   8140
+219   8140 CD F2 81                 call    restore_under
+220   8143 3A 8B 8B                 ld      a, (tcol)
+221   8146 32 89 8B                 ld      (thief_col), a
+222   8149 3A 8C 8B                 ld      a, (trow)
+223   814C 32 8A 8B                 ld      (thief_row), a
+224   814F CD D6 81                 call    save_under
+225   8152 CD 0E 82                 call    draw_thief
+226   8155 CD 5F 81                 call    check_exit
+227   8158 C9                       ret
+228   8159
+229   8159              wall_at:
+230   8159 CD 37 82                 call    attr_addr_cr
+231   815C CB 76                    bit     WALL_BIT, (hl)
+232   815E C9                       ret
+233   815F
+234   815F              check_exit:
+235   815F 3A 89 8B                 ld      a, (thief_col)
+236   8162 B7                       or      a
+237   8163 28 24                    jr      z, .west
+238   8165 FE 1F                    cp      31
+239   8167 28 0B                    jr      z, .east
+240   8169 3A 8A 8B                 ld      a, (thief_row)
+241   816C B7                       or      a
+242   816D 28 2F                    jr      z, .north
+243   816F FE 17                    cp      23
+244   8171 28 3E                    jr      z, .south
+245   8173 C9                       ret
+246   8174              .east:
+247   8174 CD 83 80                 call    room_entry_addr
+248   8177 11 04 00                 ld      de, 4
+249   817A 19                       add     hl, de
+250   817B 7E                       ld      a, (hl)
+251   817C FE FF                    cp      NO_EXIT
+252   817E C8                       ret     z
+253   817F 32 88 8B                 ld      (current_room), a
+254   8182 3E 01                    ld      a, 1
+255   8184 32 89 8B                 ld      (thief_col), a
+256   8187 18 3A                    jr      .enter
+257   8189              .west:
+258   8189 CD 83 80                 call    room_entry_addr
+259   818C 11 05 00                 ld      de, 5
+260   818F 19                       add     hl, de
+261   8190 7E                       ld      a, (hl)
+262   8191 FE FF                    cp      NO_EXIT
+263   8193 C8                       ret     z
+264   8194 32 88 8B                 ld      (current_room), a
+265   8197 3E 1E                    ld      a, 30
+266   8199 32 89 8B                 ld      (thief_col), a
+267   819C 18 25                    jr      .enter
+268   819E              .north:
+269   819E CD 83 80                 call    room_entry_addr
+270   81A1 23                       inc     hl
+271   81A2 23                       inc     hl
+272   81A3 7E                       ld      a, (hl)
+273   81A4 FE FF                    cp      NO_EXIT
+274   81A6 C8                       ret     z
+275   81A7 32 88 8B                 ld      (current_room), a
+276   81AA 3E 16                    ld      a, 22
+277   81AC 32 8A 8B                 ld      (thief_row), a
+278   81AF 18 12                    jr      .enter
+279   81B1              .south:
+280   81B1 CD 83 80                 call    room_entry_addr
+281   81B4 23                       inc     hl
+282   81B5 23                       inc     hl
+283   81B6 23                       inc     hl
+284   81B7 7E                       ld      a, (hl)
+285   81B8 FE FF                    cp      NO_EXIT
+286   81BA C8                       ret     z
+287   81BB 32 88 8B                 ld      (current_room), a
+288   81BE 3E 01                    ld      a, 1
+289   81C0 32 8A 8B                 ld      (thief_row), a
+290   81C3              .enter:
+291   81C3 CD 93 80                 call    draw_room
+292   81C6 CD D6 81                 call    save_under
+293   81C9 CD 0E 82                 call    draw_thief
+294   81CC C9                       ret
+295   81CD
+296   81CD              pos_bc:
+297   81CD 3A 8A 8B                 ld      a, (thief_row)
+298   81D0 47                       ld      b, a
+299   81D1 3A 89 8B                 ld      a, (thief_col)
+300   81D4 4F                       ld      c, a
+301   81D5 C9                       ret
+302   81D6
+303   81D6              save_under:
+304   81D6 CD CD 81                 call    pos_bc
+305   81D9 CD 28 82                 call    scr_addr_cr
+306   81DC 11 92 8B                 ld      de, under_thief
+307   81DF 06 08                    ld      b, 8
+308   81E1              .save_row:
+309   81E1 7E                       ld      a, (hl)
+310   81E2 12                       ld      (de), a
+311   81E3 13                       inc     de
+312   81E4 24                       inc     h
+313   81E5 10 FA                    djnz    .save_row
+314   81E7 CD CD 81                 call    pos_bc
+315   81EA CD 37 82                 call    attr_addr_cr
+316   81ED 7E                       ld      a, (hl)
+317   81EE 32 9A 8B                 ld      (under_thief + 8), a
+318   81F1 C9                       ret
+319   81F2
+320   81F2              restore_under:
+321   81F2 CD CD 81                 call    pos_bc
+322   81F5 CD 28 82                 call    scr_addr_cr
+323   81F8 11 92 8B                 ld      de, under_thief
+324   81FB 06 08                    ld      b, 8
+325   81FD              .restore_row:
+326   81FD 1A                       ld      a, (de)
+327   81FE 77                       ld      (hl), a
+328   81FF 13                       inc     de
+329   8200 24                       inc     h
+330   8201 10 FA                    djnz    .restore_row
+331   8203 CD CD 81                 call    pos_bc
+332   8206 CD 37 82                 call    attr_addr_cr
+333   8209 3A 9A 8B                 ld      a, (under_thief + 8)
+334   820C 77                       ld      (hl), a
+335   820D C9                       ret
+336   820E
+337   820E              draw_thief:
+338   820E CD CD 81                 call    pos_bc
+339   8211 CD 37 82                 call    attr_addr_cr
+340   8214 36 4A                    ld      (hl), THIEF
+341   8216 CD CD 81                 call    pos_bc
+342   8219 CD 28 82                 call    scr_addr_cr
+343   821C 11 80 8B                 ld      de, thief
+344   821F 06 08                    ld      b, 8
+345   8221              .thief_row:
+346   8221 1A                       ld      a, (de)
+347   8222 77                       ld      (hl), a
+348   8223 13                       inc     de
+349   8224 24                       inc     h
+350   8225 10 FA                    djnz    .thief_row
+351   8227 C9                       ret
+352   8228
+353   8228              scr_addr_cr:
+354   8228 78                       ld      a, b
+355   8229 E6 18                    and     %00011000
+356   822B F6 40                    or      %01000000
+357   822D 67                       ld      h, a
+358   822E 78                       ld      a, b
+359   822F E6 07                    and     %00000111
+360   8231 0F                       rrca
+361   8232 0F                       rrca
+362   8233 0F                       rrca
+363   8234 B1                       or      c
+364   8235 6F                       ld      l, a
+365   8236 C9                       ret
+366   8237
+367   8237              attr_addr_cr:
+368   8237 78                       ld      a, b
+369   8238 6F                       ld      l, a
+370   8239 26 00                    ld      h, 0
+371   823B 29                       add     hl, hl
+372   823C 29                       add     hl, hl
+373   823D 29                       add     hl, hl
+374   823E 29                       add     hl, hl
+375   823F 29                       add     hl, hl
+376   8240 11 00 58                 ld      de, $5800
+377   8243 19                       add     hl, de
+378   8244 79                       ld      a, c
+379   8245 5F                       ld      e, a
+380   8246 16 00                    ld      d, 0
+381   8248 19                       add     hl, de
+382   8249 C9                       ret
+383   824A
+384   824A              palette:
+385   824A 2E                       defb    '.'
+386   824B 68 8B                    defw    floor_tile
+387   824D 08                       defb    FLOOR_ATTR
+388   824E 23                       defb    '#'
+389   824F 70 8B                    defw    wall_tile
+390   8251 48                       defb    WALL_ATTR
+391   8252 2B                       defb    '+'
+392   8253 78 8B                    defw    mark_tile
+393   8255 0F                       defb    MARK_ATTR
+394   8256
+395   8256              ; ----------------------------------------------------------------------------
+396   8256              ; The keep: three rooms. Hall -east-> Gallery -north-> Vault, and back.
+397   8256              ;   entry: map ptr, North, South, East, West
+398   8256              ; ----------------------------------------------------------------------------
+399   8256              rooms:
+400   8256 9B 8B                    defw    room0_state
+401   8258 FF FF 01 FF              defb    NO_EXIT, NO_EXIT, 1, NO_EXIT      ; Hall: east -> Gallery
+402   825C 9B 8E                    defw    room1_state
+403   825E 02 FF FF 00              defb    2, NO_EXIT, NO_EXIT, 0            ; Gallery: north -> Vault, west -> Hall
+404   8262 9B 91                    defw    room2_state
+405   8264 FF 01 FF FF              defb    NO_EXIT, 1, NO_EXIT, NO_EXIT      ; Vault: south -> Gallery
+406   8268
+407   8268              ; The Great Hall — four pillars, east door at row 11.
+408   8268              room0_template:
+409   8268 23 23 23 23              defb    "################################"
+409   826C 23 23 23 23
+409   8270 23 23 23 23
+409   8274 23 23 23 23
+409   8278 23 23 23 23
+409   827C 23 23 23 23
+409   8280 23 23 23 23
+409   8284 23 23 23 23
+410   8288 23 2E 2E 2E              defb    "#..............................#"
+410   828C 2E 2E 2E 2E
+410   8290 2E 2E 2E 2E
+410   8294 2E 2E 2E 2E
+410   8298 2E 2E 2E 2E
+410   829C 2E 2E 2E 2E
+410   82A0 2E 2E 2E 2E
+410   82A4 2E 2E 2E 23
+411   82A8 23 2E 2E 2E              defb    "#..............................#"
+411   82AC 2E 2E 2E 2E
+411   82B0 2E 2E 2E 2E
+411   82B4 2E 2E 2E 2E
+411   82B8 2E 2E 2E 2E
+411   82BC 2E 2E 2E 2E
+411   82C0 2E 2E 2E 2E
+411   82C4 2E 2E 2E 23
+412   82C8 23 2E 2E 2E              defb    "#..............................#"
+412   82CC 2E 2E 2E 2E
+412   82D0 2E 2E 2E 2E
+412   82D4 2E 2E 2E 2E
+412   82D8 2E 2E 2E 2E
+412   82DC 2E 2E 2E 2E
+412   82E0 2E 2E 2E 2E
+412   82E4 2E 2E 2E 23
+413   82E8 23 2E 2E 2E              defb    "#..............................#"
+413   82EC 2E 2E 2E 2E
+413   82F0 2E 2E 2E 2E
+413   82F4 2E 2E 2E 2E
+413   82F8 2E 2E 2E 2E
+413   82FC 2E 2E 2E 2E
+413   8300 2E 2E 2E 2E
+413   8304 2E 2E 2E 23
+414   8308 23 2E 2E 2E              defb    "#..............................#"
+414   830C 2E 2E 2E 2E
+414   8310 2E 2E 2E 2E
+414   8314 2E 2E 2E 2E
+414   8318 2E 2E 2E 2E
+414   831C 2E 2E 2E 2E
+414   8320 2E 2E 2E 2E
+414   8324 2E 2E 2E 23
+415   8328 23 2E 2E 2E              defb    "#..............................#"
+415   832C 2E 2E 2E 2E
+415   8330 2E 2E 2E 2E
+415   8334 2E 2E 2E 2E
+415   8338 2E 2E 2E 2E
+415   833C 2E 2E 2E 2E
+415   8340 2E 2E 2E 2E
+415   8344 2E 2E 2E 23
+416   8348 23 2E 2E 2E              defb    "#..............................#"
+416   834C 2E 2E 2E 2E
+416   8350 2E 2E 2E 2E
+416   8354 2E 2E 2E 2E
+416   8358 2E 2E 2E 2E
+416   835C 2E 2E 2E 2E
+416   8360 2E 2E 2E 2E
+416   8364 2E 2E 2E 23
+417   8368 23 2E 2E 2E              defb    "#........##..........##........#"
+417   836C 2E 2E 2E 2E
+417   8370 2E 23 23 2E
+417   8374 2E 2E 2E 2E
+417   8378 2E 2E 2E 2E
+417   837C 2E 23 23 2E
+417   8380 2E 2E 2E 2E
+417   8384 2E 2E 2E 23
+418   8388 23 2E 2E 2E              defb    "#........##..........##........#"
+418   838C 2E 2E 2E 2E
+418   8390 2E 23 23 2E
+418   8394 2E 2E 2E 2E
+418   8398 2E 2E 2E 2E
+418   839C 2E 23 23 2E
+418   83A0 2E 2E 2E 2E
+418   83A4 2E 2E 2E 23
+419   83A8 23 2E 2E 2E              defb    "#..............................#"
+419   83AC 2E 2E 2E 2E
+419   83B0 2E 2E 2E 2E
+419   83B4 2E 2E 2E 2E
+419   83B8 2E 2E 2E 2E
+419   83BC 2E 2E 2E 2E
+419   83C0 2E 2E 2E 2E
+419   83C4 2E 2E 2E 23
+420   83C8 23 2E 2E 2E              defb    "#..............................."
+420   83CC 2E 2E 2E 2E
+420   83D0 2E 2E 2E 2E
+420   83D4 2E 2E 2E 2E
+420   83D8 2E 2E 2E 2E
+420   83DC 2E 2E 2E 2E
+420   83E0 2E 2E 2E 2E
+420   83E4 2E 2E 2E 2E
+421   83E8 23 2E 2E 2E              defb    "#..............................#"
+421   83EC 2E 2E 2E 2E
+421   83F0 2E 2E 2E 2E
+421   83F4 2E 2E 2E 2E
+421   83F8 2E 2E 2E 2E
+421   83FC 2E 2E 2E 2E
+421   8400 2E 2E 2E 2E
+421   8404 2E 2E 2E 23
+422   8408 23 2E 2E 2E              defb    "#..............................#"
+422   840C 2E 2E 2E 2E
+422   8410 2E 2E 2E 2E
+422   8414 2E 2E 2E 2E
+422   8418 2E 2E 2E 2E
+422   841C 2E 2E 2E 2E
+422   8420 2E 2E 2E 2E
+422   8424 2E 2E 2E 23
+423   8428 23 2E 2E 2E              defb    "#........##..........##........#"
+423   842C 2E 2E 2E 2E
+423   8430 2E 23 23 2E
+423   8434 2E 2E 2E 2E
+423   8438 2E 2E 2E 2E
+423   843C 2E 23 23 2E
+423   8440 2E 2E 2E 2E
+423   8444 2E 2E 2E 23
+424   8448 23 2E 2E 2E              defb    "#........##..........##........#"
+424   844C 2E 2E 2E 2E
+424   8450 2E 23 23 2E
+424   8454 2E 2E 2E 2E
+424   8458 2E 2E 2E 2E
+424   845C 2E 23 23 2E
+424   8460 2E 2E 2E 2E
+424   8464 2E 2E 2E 23
+425   8468 23 2E 2E 2E              defb    "#..............................#"
+425   846C 2E 2E 2E 2E
+425   8470 2E 2E 2E 2E
+425   8474 2E 2E 2E 2E
+425   8478 2E 2E 2E 2E
+425   847C 2E 2E 2E 2E
+425   8480 2E 2E 2E 2E
+425   8484 2E 2E 2E 23
+426   8488 23 2E 2E 2E              defb    "#..............................#"
+426   848C 2E 2E 2E 2E
+426   8490 2E 2E 2E 2E
+426   8494 2E 2E 2E 2E
+426   8498 2E 2E 2E 2E
+426   849C 2E 2E 2E 2E
+426   84A0 2E 2E 2E 2E
+426   84A4 2E 2E 2E 23
+427   84A8 23 2E 2E 2E              defb    "#..............................#"
+427   84AC 2E 2E 2E 2E
+427   84B0 2E 2E 2E 2E
+427   84B4 2E 2E 2E 2E
+427   84B8 2E 2E 2E 2E
+427   84BC 2E 2E 2E 2E
+427   84C0 2E 2E 2E 2E
+427   84C4 2E 2E 2E 23
+428   84C8 23 2E 2E 2E              defb    "#..............................#"
+428   84CC 2E 2E 2E 2E
+428   84D0 2E 2E 2E 2E
+428   84D4 2E 2E 2E 2E
+428   84D8 2E 2E 2E 2E
+428   84DC 2E 2E 2E 2E
+428   84E0 2E 2E 2E 2E
+428   84E4 2E 2E 2E 23
+429   84E8 23 2E 2E 2E              defb    "#..............................#"
+429   84EC 2E 2E 2E 2E
+429   84F0 2E 2E 2E 2E
+429   84F4 2E 2E 2E 2E
+429   84F8 2E 2E 2E 2E
+429   84FC 2E 2E 2E 2E
+429   8500 2E 2E 2E 2E
+429   8504 2E 2E 2E 23
+430   8508 23 2E 2E 2E              defb    "#..............................#"
+430   850C 2E 2E 2E 2E
+430   8510 2E 2E 2E 2E
+430   8514 2E 2E 2E 2E
+430   8518 2E 2E 2E 2E
+430   851C 2E 2E 2E 2E
+430   8520 2E 2E 2E 2E
+430   8524 2E 2E 2E 23
+431   8528 23 2E 2E 2E              defb    "#..............................#"
+431   852C 2E 2E 2E 2E
+431   8530 2E 2E 2E 2E
+431   8534 2E 2E 2E 2E
+431   8538 2E 2E 2E 2E
+431   853C 2E 2E 2E 2E
+431   8540 2E 2E 2E 2E
+431   8544 2E 2E 2E 23
+432   8548 23 23 23 23              defb    "################################"
+432   854C 23 23 23 23
+432   8550 23 23 23 23
+432   8554 23 23 23 23
+432   8558 23 23 23 23
+432   855C 23 23 23 23
+432   8560 23 23 23 23
+432   8564 23 23 23 23
+433   8568
+434   8568              ; The Gallery — a dividing wall with one gap (column 15). West door (row 11)
+435   8568              ; back to the Hall; north door (column 15) up to the Vault.
+436   8568              room1_template:
+437   8568 23 23 23 23              defb    "###############.################"
+437   856C 23 23 23 23
+437   8570 23 23 23 23
+437   8574 23 23 23 2E
+437   8578 23 23 23 23
+437   857C 23 23 23 23
+437   8580 23 23 23 23
+437   8584 23 23 23 23
+438   8588 23 2E 2E 2E              defb    "#..............................#"
+438   858C 2E 2E 2E 2E
+438   8590 2E 2E 2E 2E
+438   8594 2E 2E 2E 2E
+438   8598 2E 2E 2E 2E
+438   859C 2E 2E 2E 2E
+438   85A0 2E 2E 2E 2E
+438   85A4 2E 2E 2E 23
+439   85A8 23 2E 2E 2E              defb    "#..............................#"
+439   85AC 2E 2E 2E 2E
+439   85B0 2E 2E 2E 2E
+439   85B4 2E 2E 2E 2E
+439   85B8 2E 2E 2E 2E
+439   85BC 2E 2E 2E 2E
+439   85C0 2E 2E 2E 2E
+439   85C4 2E 2E 2E 23
+440   85C8 23 2E 2E 2E              defb    "#..............................#"
+440   85CC 2E 2E 2E 2E
+440   85D0 2E 2E 2E 2E
+440   85D4 2E 2E 2E 2E
+440   85D8 2E 2E 2E 2E
+440   85DC 2E 2E 2E 2E
+440   85E0 2E 2E 2E 2E
+440   85E4 2E 2E 2E 23
+441   85E8 23 2E 2E 2E              defb    "#..............................#"
+441   85EC 2E 2E 2E 2E
+441   85F0 2E 2E 2E 2E
+441   85F4 2E 2E 2E 2E
+441   85F8 2E 2E 2E 2E
+441   85FC 2E 2E 2E 2E
+441   8600 2E 2E 2E 2E
+441   8604 2E 2E 2E 23
+442   8608 23 2E 2E 2E              defb    "#..............................#"
+442   860C 2E 2E 2E 2E
+442   8610 2E 2E 2E 2E
+442   8614 2E 2E 2E 2E
+442   8618 2E 2E 2E 2E
+442   861C 2E 2E 2E 2E
+442   8620 2E 2E 2E 2E
+442   8624 2E 2E 2E 23
+443   8628 23 2E 2E 2E              defb    "#..............................#"
+443   862C 2E 2E 2E 2E
+443   8630 2E 2E 2E 2E
+443   8634 2E 2E 2E 2E
+443   8638 2E 2E 2E 2E
+443   863C 2E 2E 2E 2E
+443   8640 2E 2E 2E 2E
+443   8644 2E 2E 2E 23
+444   8648 23 2E 2E 2E              defb    "#..............................#"
+444   864C 2E 2E 2E 2E
+444   8650 2E 2E 2E 2E
+444   8654 2E 2E 2E 2E
+444   8658 2E 2E 2E 2E
+444   865C 2E 2E 2E 2E
+444   8660 2E 2E 2E 2E
+444   8664 2E 2E 2E 23
+445   8668 23 23 23 23              defb    "###############.################"
+445   866C 23 23 23 23
+445   8670 23 23 23 23
+445   8674 23 23 23 2E
+445   8678 23 23 23 23
+445   867C 23 23 23 23
+445   8680 23 23 23 23
+445   8684 23 23 23 23
+446   8688 23 2E 2E 2E              defb    "#..............................#"
+446   868C 2E 2E 2E 2E
+446   8690 2E 2E 2E 2E
+446   8694 2E 2E 2E 2E
+446   8698 2E 2E 2E 2E
+446   869C 2E 2E 2E 2E
+446   86A0 2E 2E 2E 2E
+446   86A4 2E 2E 2E 23
+447   86A8 23 2E 2E 2E              defb    "#..............................#"
+447   86AC 2E 2E 2E 2E
+447   86B0 2E 2E 2E 2E
+447   86B4 2E 2E 2E 2E
+447   86B8 2E 2E 2E 2E
+447   86BC 2E 2E 2E 2E
+447   86C0 2E 2E 2E 2E
+447   86C4 2E 2E 2E 23
+448   86C8 2E 2E 2E 2E              defb    "...............................#"
+448   86CC 2E 2E 2E 2E
+448   86D0 2E 2E 2E 2E
+448   86D4 2E 2E 2E 2E
+448   86D8 2E 2E 2E 2E
+448   86DC 2E 2E 2E 2E
+448   86E0 2E 2E 2E 2E
+448   86E4 2E 2E 2E 23
+449   86E8 23 2E 2E 2E              defb    "#..............................#"
+449   86EC 2E 2E 2E 2E
+449   86F0 2E 2E 2E 2E
+449   86F4 2E 2E 2E 2E
+449   86F8 2E 2E 2E 2E
+449   86FC 2E 2E 2E 2E
+449   8700 2E 2E 2E 2E
+449   8704 2E 2E 2E 23
+450   8708 23 2E 2E 2E              defb    "#..............................#"
+450   870C 2E 2E 2E 2E
+450   8710 2E 2E 2E 2E
+450   8714 2E 2E 2E 2E
+450   8718 2E 2E 2E 2E
+450   871C 2E 2E 2E 2E
+450   8720 2E 2E 2E 2E
+450   8724 2E 2E 2E 23
+451   8728 23 2E 2E 2E              defb    "#..............................#"
+451   872C 2E 2E 2E 2E
+451   8730 2E 2E 2E 2E
+451   8734 2E 2E 2E 2E
+451   8738 2E 2E 2E 2E
+451   873C 2E 2E 2E 2E
+451   8740 2E 2E 2E 2E
+451   8744 2E 2E 2E 23
+452   8748 23 2E 2E 2E              defb    "#..............................#"
+452   874C 2E 2E 2E 2E
+452   8750 2E 2E 2E 2E
+452   8754 2E 2E 2E 2E
+452   8758 2E 2E 2E 2E
+452   875C 2E 2E 2E 2E
+452   8760 2E 2E 2E 2E
+452   8764 2E 2E 2E 23
+453   8768 23 2E 2E 2E              defb    "#..............................#"
+453   876C 2E 2E 2E 2E
+453   8770 2E 2E 2E 2E
+453   8774 2E 2E 2E 2E
+453   8778 2E 2E 2E 2E
+453   877C 2E 2E 2E 2E
+453   8780 2E 2E 2E 2E
+453   8784 2E 2E 2E 23
+454   8788 23 2E 2E 2E              defb    "#..............................#"
+454   878C 2E 2E 2E 2E
+454   8790 2E 2E 2E 2E
+454   8794 2E 2E 2E 2E
+454   8798 2E 2E 2E 2E
+454   879C 2E 2E 2E 2E
+454   87A0 2E 2E 2E 2E
+454   87A4 2E 2E 2E 23
+455   87A8 23 2E 2E 2E              defb    "#..............................#"
+455   87AC 2E 2E 2E 2E
+455   87B0 2E 2E 2E 2E
+455   87B4 2E 2E 2E 2E
+455   87B8 2E 2E 2E 2E
+455   87BC 2E 2E 2E 2E
+455   87C0 2E 2E 2E 2E
+455   87C4 2E 2E 2E 23
+456   87C8 23 2E 2E 2E              defb    "#..............................#"
+456   87CC 2E 2E 2E 2E
+456   87D0 2E 2E 2E 2E
+456   87D4 2E 2E 2E 2E
+456   87D8 2E 2E 2E 2E
+456   87DC 2E 2E 2E 2E
+456   87E0 2E 2E 2E 2E
+456   87E4 2E 2E 2E 23
+457   87E8 23 2E 2E 2E              defb    "#..............................#"
+457   87EC 2E 2E 2E 2E
+457   87F0 2E 2E 2E 2E
+457   87F4 2E 2E 2E 2E
+457   87F8 2E 2E 2E 2E
+457   87FC 2E 2E 2E 2E
+457   8800 2E 2E 2E 2E
+457   8804 2E 2E 2E 23
+458   8808 23 2E 2E 2E              defb    "#..............................#"
+458   880C 2E 2E 2E 2E
+458   8810 2E 2E 2E 2E
+458   8814 2E 2E 2E 2E
+458   8818 2E 2E 2E 2E
+458   881C 2E 2E 2E 2E
+458   8820 2E 2E 2E 2E
+458   8824 2E 2E 2E 23
+459   8828 23 2E 2E 2E              defb    "#..............................#"
+459   882C 2E 2E 2E 2E
+459   8830 2E 2E 2E 2E
+459   8834 2E 2E 2E 2E
+459   8838 2E 2E 2E 2E
+459   883C 2E 2E 2E 2E
+459   8840 2E 2E 2E 2E
+459   8844 2E 2E 2E 23
+460   8848 23 23 23 23              defb    "################################"
+460   884C 23 23 23 23
+460   8850 23 23 23 23
+460   8854 23 23 23 23
+460   8858 23 23 23 23
+460   885C 23 23 23 23
+460   8860 23 23 23 23
+460   8864 23 23 23 23
+461   8868
+462   8868              ; The Vault — a great altar of stone in the middle, south door (column 15)
+463   8868              ; down to the Gallery.
+464   8868              room2_template:
+465   8868 23 23 23 23              defb    "################################"
+465   886C 23 23 23 23
+465   8870 23 23 23 23
+465   8874 23 23 23 23
+465   8878 23 23 23 23
+465   887C 23 23 23 23
+465   8880 23 23 23 23
+465   8884 23 23 23 23
+466   8888 23 2E 2E 2E              defb    "#..............................#"
+466   888C 2E 2E 2E 2E
+466   8890 2E 2E 2E 2E
+466   8894 2E 2E 2E 2E
+466   8898 2E 2E 2E 2E
+466   889C 2E 2E 2E 2E
+466   88A0 2E 2E 2E 2E
+466   88A4 2E 2E 2E 23
+467   88A8 23 2E 2E 2E              defb    "#..............................#"
+467   88AC 2E 2E 2E 2E
+467   88B0 2E 2E 2E 2E
+467   88B4 2E 2E 2E 2E
+467   88B8 2E 2E 2E 2E
+467   88BC 2E 2E 2E 2E
+467   88C0 2E 2E 2E 2E
+467   88C4 2E 2E 2E 23
+468   88C8 23 2E 2E 2E              defb    "#..............................#"
+468   88CC 2E 2E 2E 2E
+468   88D0 2E 2E 2E 2E
+468   88D4 2E 2E 2E 2E
+468   88D8 2E 2E 2E 2E
+468   88DC 2E 2E 2E 2E
+468   88E0 2E 2E 2E 2E
+468   88E4 2E 2E 2E 23
+469   88E8 23 2E 2E 2E              defb    "#..............................#"
+469   88EC 2E 2E 2E 2E
+469   88F0 2E 2E 2E 2E
+469   88F4 2E 2E 2E 2E
+469   88F8 2E 2E 2E 2E
+469   88FC 2E 2E 2E 2E
+469   8900 2E 2E 2E 2E
+469   8904 2E 2E 2E 23
+470   8908 23 2E 2E 2E              defb    "#..............................#"
+470   890C 2E 2E 2E 2E
+470   8910 2E 2E 2E 2E
+470   8914 2E 2E 2E 2E
+470   8918 2E 2E 2E 2E
+470   891C 2E 2E 2E 2E
+470   8920 2E 2E 2E 2E
+470   8924 2E 2E 2E 23
+471   8928 23 2E 2E 2E              defb    "#..............................#"
+471   892C 2E 2E 2E 2E
+471   8930 2E 2E 2E 2E
+471   8934 2E 2E 2E 2E
+471   8938 2E 2E 2E 2E
+471   893C 2E 2E 2E 2E
+471   8940 2E 2E 2E 2E
+471   8944 2E 2E 2E 23
+472   8948 23 2E 2E 2E              defb    "#..............................#"
+472   894C 2E 2E 2E 2E
+472   8950 2E 2E 2E 2E
+472   8954 2E 2E 2E 2E
+472   8958 2E 2E 2E 2E
+472   895C 2E 2E 2E 2E
+472   8960 2E 2E 2E 2E
+472   8964 2E 2E 2E 23
+473   8968 23 2E 2E 2E              defb    "#..............................#"
+473   896C 2E 2E 2E 2E
+473   8970 2E 2E 2E 2E
+473   8974 2E 2E 2E 2E
+473   8978 2E 2E 2E 2E
+473   897C 2E 2E 2E 2E
+473   8980 2E 2E 2E 2E
+473   8984 2E 2E 2E 23
+474   8988 23 2E 2E 2E              defb    "#..............................#"
+474   898C 2E 2E 2E 2E
+474   8990 2E 2E 2E 2E
+474   8994 2E 2E 2E 2E
+474   8998 2E 2E 2E 2E
+474   899C 2E 2E 2E 2E
+474   89A0 2E 2E 2E 2E
+474   89A4 2E 2E 2E 23
+475   89A8 23 2E 2E 2E              defb    "#.............####.............#"
+475   89AC 2E 2E 2E 2E
+475   89B0 2E 2E 2E 2E
+475   89B4 2E 2E 23 23
+475   89B8 23 23 2E 2E
+475   89BC 2E 2E 2E 2E
+475   89C0 2E 2E 2E 2E
+475   89C4 2E 2E 2E 23
+476   89C8 23 2E 2E 2E              defb    "#.............####.............#"
+476   89CC 2E 2E 2E 2E
+476   89D0 2E 2E 2E 2E
+476   89D4 2E 2E 23 23
+476   89D8 23 23 2E 2E
+476   89DC 2E 2E 2E 2E
+476   89E0 2E 2E 2E 2E
+476   89E4 2E 2E 2E 23
+477   89E8 23 2E 2E 2E              defb    "#.............####.............#"
+477   89EC 2E 2E 2E 2E
+477   89F0 2E 2E 2E 2E
+477   89F4 2E 2E 23 23
+477   89F8 23 23 2E 2E
+477   89FC 2E 2E 2E 2E
+477   8A00 2E 2E 2E 2E
+477   8A04 2E 2E 2E 23
+478   8A08 23 2E 2E 2E              defb    "#.............####.............#"
+478   8A0C 2E 2E 2E 2E
+478   8A10 2E 2E 2E 2E
+478   8A14 2E 2E 23 23
+478   8A18 23 23 2E 2E
+478   8A1C 2E 2E 2E 2E
+478   8A20 2E 2E 2E 2E
+478   8A24 2E 2E 2E 23
+479   8A28 23 2E 2E 2E              defb    "#..............................#"
+479   8A2C 2E 2E 2E 2E
+479   8A30 2E 2E 2E 2E
+479   8A34 2E 2E 2E 2E
+479   8A38 2E 2E 2E 2E
+479   8A3C 2E 2E 2E 2E
+479   8A40 2E 2E 2E 2E
+479   8A44 2E 2E 2E 23
+480   8A48 23 2E 2E 2E              defb    "#..............................#"
+480   8A4C 2E 2E 2E 2E
+480   8A50 2E 2E 2E 2E
+480   8A54 2E 2E 2E 2E
+480   8A58 2E 2E 2E 2E
+480   8A5C 2E 2E 2E 2E
+480   8A60 2E 2E 2E 2E
+480   8A64 2E 2E 2E 23
+481   8A68 23 2E 2E 2E              defb    "#..............................#"
+481   8A6C 2E 2E 2E 2E
+481   8A70 2E 2E 2E 2E
+481   8A74 2E 2E 2E 2E
+481   8A78 2E 2E 2E 2E
+481   8A7C 2E 2E 2E 2E
+481   8A80 2E 2E 2E 2E
+481   8A84 2E 2E 2E 23
+482   8A88 23 2E 2E 2E              defb    "#..............................#"
+482   8A8C 2E 2E 2E 2E
+482   8A90 2E 2E 2E 2E
+482   8A94 2E 2E 2E 2E
+482   8A98 2E 2E 2E 2E
+482   8A9C 2E 2E 2E 2E
+482   8AA0 2E 2E 2E 2E
+482   8AA4 2E 2E 2E 23
+483   8AA8 23 2E 2E 2E              defb    "#..............................#"
+483   8AAC 2E 2E 2E 2E
+483   8AB0 2E 2E 2E 2E
+483   8AB4 2E 2E 2E 2E
+483   8AB8 2E 2E 2E 2E
+483   8ABC 2E 2E 2E 2E
+483   8AC0 2E 2E 2E 2E
+483   8AC4 2E 2E 2E 23
+484   8AC8 23 2E 2E 2E              defb    "#..............................#"
+484   8ACC 2E 2E 2E 2E
+484   8AD0 2E 2E 2E 2E
+484   8AD4 2E 2E 2E 2E
+484   8AD8 2E 2E 2E 2E
+484   8ADC 2E 2E 2E 2E
+484   8AE0 2E 2E 2E 2E
+484   8AE4 2E 2E 2E 23
+485   8AE8 23 2E 2E 2E              defb    "#..............................#"
+485   8AEC 2E 2E 2E 2E
+485   8AF0 2E 2E 2E 2E
+485   8AF4 2E 2E 2E 2E
+485   8AF8 2E 2E 2E 2E
+485   8AFC 2E 2E 2E 2E
+485   8B00 2E 2E 2E 2E
+485   8B04 2E 2E 2E 23
+486   8B08 23 2E 2E 2E              defb    "#..............................#"
+486   8B0C 2E 2E 2E 2E
+486   8B10 2E 2E 2E 2E
+486   8B14 2E 2E 2E 2E
+486   8B18 2E 2E 2E 2E
+486   8B1C 2E 2E 2E 2E
+486   8B20 2E 2E 2E 2E
+486   8B24 2E 2E 2E 23
+487   8B28 23 2E 2E 2E              defb    "#..............................#"
+487   8B2C 2E 2E 2E 2E
+487   8B30 2E 2E 2E 2E
+487   8B34 2E 2E 2E 2E
+487   8B38 2E 2E 2E 2E
+487   8B3C 2E 2E 2E 2E
+487   8B40 2E 2E 2E 2E
+487   8B44 2E 2E 2E 23
+488   8B48 23 23 23 23              defb    "###############.################"
+488   8B4C 23 23 23 23
+488   8B50 23 23 23 23
+488   8B54 23 23 23 2E
+488   8B58 23 23 23 23
+488   8B5C 23 23 23 23
+488   8B60 23 23 23 23
+488   8B64 23 23 23 23
+489   8B68
+490   8B68              floor_tile:
+491   8B68 AA                       defb    %10101010
+492   8B69 55                       defb    %01010101
+493   8B6A AA                       defb    %10101010
+494   8B6B 55                       defb    %01010101
+495   8B6C AA                       defb    %10101010
+496   8B6D 55                       defb    %01010101
+497   8B6E AA                       defb    %10101010
+498   8B6F 55                       defb    %01010101
+499   8B70
+500   8B70              wall_tile:
+501   8B70 11                       defb    %00010001
+502   8B71 00                       defb    %00000000
+503   8B72 44                       defb    %01000100
+504   8B73 00                       defb    %00000000
+505   8B74 11                       defb    %00010001
+506   8B75 00                       defb    %00000000
+507   8B76 44                       defb    %01000100
+508   8B77 00                       defb    %00000000
+509   8B78
+510   8B78              mark_tile:
+511   8B78 00                       defb    %00000000
+512   8B79 18                       defb    %00011000
+513   8B7A 18                       defb    %00011000
+514   8B7B 7E                       defb    %01111110
+515   8B7C 7E                       defb    %01111110
+516   8B7D 18                       defb    %00011000
+517   8B7E 18                       defb    %00011000
+518   8B7F 00                       defb    %00000000
+519   8B80
+520   8B80              thief:
+521   8B80 18                       defb    %00011000
+522   8B81 3C                       defb    %00111100
+523   8B82 7E                       defb    %01111110
+524   8B83 7E                       defb    %01111110
+525   8B84 7E                       defb    %01111110
+526   8B85 7E                       defb    %01111110
+527   8B86 3C                       defb    %00111100
+528   8B87 24                       defb    %00100100
+529   8B88
+530   8B88              current_room:
+531   8B88 00                       defb    0
+532   8B89              thief_col:
+533   8B89 0F                       defb    START_COL
+534   8B8A              thief_row:
+535   8B8A 0B                       defb    START_ROW
+536   8B8B              tcol:
+537   8B8B 00                       defb    0
+538   8B8C              trow:
+539   8B8C 00                       defb    0
+540   8B8D              map_ptr:
+541   8B8D 00 00                    defw    0
+542   8B8F              tile_ptr:
+543   8B8F 00 00                    defw    0
+544   8B91              tile_attr:
+545   8B91 00                       defb    0
+546   8B92              under_thief:
+547   8B92 00 00 00 00              defb    0, 0, 0, 0, 0, 0, 0, 0, 0
+547   8B96 00 00 00 00
+547   8B9A 00
+548   8B9B
+549   8B9B              room0_state:
+550   8B9B 00 00 00...              defs    768
+551   8E9B              room1_state:
+552   8E9B 00 00 00...              defs    768
+553   919B              room2_state:
+554   919B 00 00 00...              defs    768
+555   949B
+556   949B                          end     start
+# file closed: step-01.asm

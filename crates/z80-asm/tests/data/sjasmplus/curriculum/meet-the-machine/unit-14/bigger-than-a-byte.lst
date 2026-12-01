@@ -1,0 +1,37 @@
+# file opened: bigger-than-a-byte.asm
+ 1    0000              ; ============================================================================
+ 2    0000              ; PRIMER — Beat 14: Bigger Than a Byte
+ 3    0000              ; ============================================================================
+ 4    0000              ; One byte stops at 255. But addresses run to 65535, far past a byte -- which
+ 5    0000              ; is why registers PAIR UP: HL, DE and BC each hold a 16-bit number, 0-65535.
+ 6    0000              ;
+ 7    0000              ; In Beat 9 the finger stepped by one: inc hl. To step by MORE than one, you
+ 8    0000              ; add a 16-bit number to it:
+ 9    0000              ;
+10    0000              ;   ld de, 32      -- 32 = one cell-row down the colour map
+11    0000              ;   add hl, de     -- HL = HL + 32  (a 16-bit add)
+12    0000              ;
+13    0000              ; inc hl walked ACROSS (Beat 9); add hl, de here walks DOWN. We colour three
+14    0000              ; cells in a column by stepping 32 each time. (This is exactly how the tiny
+15    0000              ; game draws the sides of a wall.)
+16    0000              ; ============================================================================
+17    0000
+18    0000                          org     32768
+19    8000
+20    8000              start:
+21    8000 21 00 58                 ld      hl, $5800        ; top-left colour cell
+22    8003 3E 17                    ld      a, $17           ; red
+23    8005 11 20 00                 ld      de, 32           ; one cell-row = 32 cells
+24    8008
+25    8008 77                       ld      (hl), a          ; colour the top cell
+26    8009 19                       add     hl, de           ; step down one row  (HL = HL + 32)
+27    800A 77                       ld      (hl), a          ; colour the cell below
+28    800B 19                       add     hl, de           ; down again
+29    800C 77                       ld      (hl), a          ; and the next
+30    800D
+31    800D              .loop:
+32    800D 76                       halt
+33    800E 18 FD                    jr      .loop
+34    8010
+35    8010                          end     start
+# file closed: bigger-than-a-byte.asm

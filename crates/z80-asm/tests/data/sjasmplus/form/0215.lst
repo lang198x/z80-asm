@@ -1,0 +1,5 @@
+# file opened: 0215.asm
+1     0000                      org $8000
+2     8000 DD 34 05             INC (IX+$05)
+3     8003
+# file closed: 0215.asm

@@ -1,0 +1,10 @@
+# file opened: 0107.asm
+1     0000                      org $8000
+2     8000 FD 5C                LD E,IYH
+3     8002 38 DF                JR C,$7FE3
+4     8004 FD 96 F9             SUB (IY-$07)
+5     8007 CB 8C                RES 1,H
+6     8009 CB D7                SET 2,A
+7     800B CB C5                SET 0,L
+8     800D
+# file closed: 0107.asm

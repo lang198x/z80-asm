@@ -1,0 +1,7 @@
+# file opened: 0119.asm
+1     0000 DD 4E 05 DD   ld bc,[ix+5]
+1     0004 46 06
+2     0006 62 6B         LD HL,DE
+3     0008 7E 23         LDI A,(HL)
+4     000A
+# file closed: 0119.asm

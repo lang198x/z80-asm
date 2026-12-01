@@ -1,0 +1,17 @@
+ IF 1
+ MACRO SHOW
+ nop
+ ENDM
+ ENDIF
+ SHOW
+ MACRO OUTER
+ INNER
+ ENDM
+
+ MACRO INNER
+ ld c,3
+ ENDM
+ OUTER
+x: SHOW
+y SHOW
+ dw x,y

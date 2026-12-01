@@ -1,0 +1,5 @@
+# file opened: 0248.asm
+1     0000                      org $8000
+2     8000 CA 34 12             JP Z,$1234
+3     8003
+# file closed: 0248.asm

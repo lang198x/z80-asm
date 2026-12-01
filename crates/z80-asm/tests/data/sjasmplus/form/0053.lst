@@ -1,0 +1,5 @@
+# file opened: 0053.asm
+1     0000                      org $8000
+2     8000 A2                   AND D
+3     8001
+# file closed: 0053.asm

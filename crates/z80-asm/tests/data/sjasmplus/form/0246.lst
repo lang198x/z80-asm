@@ -1,0 +1,5 @@
+# file opened: 0246.asm
+1     0000                      org $8000
+2     8000 EA 34 12             JP PE,$1234
+3     8003
+# file closed: 0246.asm

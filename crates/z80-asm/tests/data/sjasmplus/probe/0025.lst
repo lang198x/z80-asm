@@ -1,0 +1,25 @@
+# file opened: 0025.asm
+ 1    0000              V equ 5
+ 2    0000               IF V = 5
+ 3    0000 3E 01         ld a,1
+ 4    0002               ENDIF
+ 5    0002               IF V == 5
+ 6    0002 3E 02         ld a,2
+ 7    0004               ENDIF
+ 8    0004               IF V > 3
+ 9    0004 3E 03         ld a,3
+10    0006               ENDIF
+11    0006               IF V != 4
+12    0006 3E 04         ld a,4
+13    0008               ENDIF
+14    0008               IF V && 0
+15    0008 ~             ld a,5
+16    0008               ENDIF
+17    0008               IF V || 0
+18    0008 3E 06         ld a,6
+19    000A               ENDIF
+20    000A               IF !V
+21    000A ~             ld a,7
+22    000A               ENDIF
+23    000A
+# file closed: 0025.asm

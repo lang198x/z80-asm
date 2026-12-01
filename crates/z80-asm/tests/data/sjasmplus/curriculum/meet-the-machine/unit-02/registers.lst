@@ -1,0 +1,38 @@
+# file opened: registers.asm
+ 1    0000              ; ============================================================================
+ 2    0000              ; PRIMER — Beat 2: LD Is Not LET
+ 3    0000              ; ============================================================================
+ 4    0000              ; In BASIC, LET a = 5 gave you as many named variables as you liked. The CPU
+ 5    0000              ; doesn't work that way. It has a *handful* of registers — physical stores
+ 6    0000              ; inside the chip, each holding one 8-bit number (0 to 255). Their names are
+ 7    0000              ; fixed: A, B, C, D, E, H, L. You don't make more; you orchestrate these few.
+ 8    0000              ;
+ 9    0000              ; LD means "load", and all it ever does is move a number — into a register,
+10    0000              ; or from one register to another. To prove a value really moves, we take it
+11    0000              ; on a round trip and watch it come back:
+12    0000              ;
+13    0000              ;   1. Put 5 into A.            (5 = cyan)
+14    0000              ;   2. Copy A into B.           (now B holds 5 too)
+15    0000              ;   3. Wipe A back to 0.        (A = 0; if we stopped here the border'd be black)
+16    0000              ;   4. Copy B back into A.      (A = 5 again — the 5 was safe in B all along)
+17    0000              ;   5. Show A on the border.    (cyan proves B kept our 5)
+18    0000              ;
+19    0000              ; Open the register view in Emu198x and watch A and B change at each step.
+20    0000              ; The border is just the visible proof; the registers are the lesson.
+21    0000              ; ============================================================================
+22    0000
+23    0000                          org     32768
+24    8000
+25    8000              start:
+26    8000 3E 05                    ld      a, 5             ; put 5 into A           (5 = cyan)
+27    8002 47                       ld      b, a             ; copy A into B          (B now holds 5 too)
+28    8003 3E 00                    ld      a, 0             ; wipe A                 (A = 0; B still holds 5)
+29    8005 78                       ld      a, b             ; copy B back into A     (A = 5 again, from B)
+30    8006 D3 FE                    out     ($FE), a         ; show A on the border   (only A can do OUT)
+31    8008
+32    8008              .loop:
+33    8008 76                       halt
+34    8009 18 FD                    jr      .loop
+35    800B
+36    800B                          end     start
+# file closed: registers.asm

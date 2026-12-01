@@ -1,0 +1,5 @@
+# file opened: 0152.asm
+1     0000 62 62 63      db "a" + 1, "bc"
+2     0003 62 61 62 00   dw "ab", "a"+1
+3     0007
+# file closed: 0152.asm

@@ -1,0 +1,11 @@
+# file opened: 0056.asm
+1     0000 DD 4E 00 DD   ld bc,(ix)
+1     0004 46 01
+2     0006 DD 7E 00 DD   ldi a,(ix)
+2     000A 23
+3     000B DD 4E FD DD   ld bc,(ix-3)
+3     000F 46 FE
+4     0011 FD 73 FF FD   ld (iy-1),de
+4     0015 72 00
+5     0017
+# file closed: 0056.asm

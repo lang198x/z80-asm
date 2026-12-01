@@ -1,0 +1,5 @@
+# file opened: 0381.asm
+1     0000                      org $8000
+2     8000 65                   LD H,L
+3     8001
+# file closed: 0381.asm

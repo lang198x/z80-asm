@@ -1,0 +1,40 @@
+# file opened: 0111.asm
+ 1    0000 0A 0B         ldd a,(bc)
+ 2    0002 1A 1B         ldd a,(de)
+ 3    0004 7E 2B         ldd a,(hl)
+ 4    0006 46 2B         ldd b,(hl)
+ 5    0008 4E 2B         ldd c,(hl)
+ 6    000A 56 2B         ldd d,(hl)
+ 7    000C 5E 2B         ldd e,(hl)
+ 8    000E 66 2B         ldd h,(hl)
+ 9    0010 6E 2B         ldd l,(hl)
+10    0012 DD 7E 05 DD   ldd a,(ix+5)
+10    0016 2B
+11    0017 DD 46 05 DD   ldd b,(ix+5)
+11    001B 2B
+12    001C DD 4E 05 DD   ldd c,(ix+5)
+12    0020 2B
+13    0021 DD 56 05 DD   ldd d,(ix+5)
+13    0025 2B
+14    0026 DD 5E 05 DD   ldd e,(ix+5)
+14    002A 2B
+15    002B DD 66 05 DD   ldd h,(ix+5)
+15    002F 2B
+16    0030 DD 6E 05 DD   ldd l,(ix+5)
+16    0034 2B
+17    0035 FD 7E 05 FD   ldd a,(iy+5)
+17    0039 2B
+18    003A FD 46 05 FD   ldd b,(iy+5)
+18    003E 2B
+19    003F FD 4E 05 FD   ldd c,(iy+5)
+19    0043 2B
+20    0044 FD 56 05 FD   ldd d,(iy+5)
+20    0048 2B
+21    0049 FD 5E 05 FD   ldd e,(iy+5)
+21    004D 2B
+22    004E FD 66 05 FD   ldd h,(iy+5)
+22    0052 2B
+23    0053 FD 6E 05 FD   ldd l,(iy+5)
+23    0057 2B
+24    0058
+# file closed: 0111.asm

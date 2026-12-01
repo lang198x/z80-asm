@@ -1,0 +1,10 @@
+# file opened: 0119.asm
+1     0000                      org $8000
+2     8000 E1                   POP HL
+3     8001 CB 52                BIT 2,D
+4     8003 ED A2                INI
+5     8005 CB D5                SET 2,L
+6     8007 ED 6F                RLD
+7     8009 CB AC                RES 5,H
+8     800B
+# file closed: 0119.asm

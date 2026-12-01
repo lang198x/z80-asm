@@ -1,0 +1,8 @@
+# file opened: 0136.asm
+1     0000              ldav MACRO val
+2     0000 ~             ld a,val
+3     0000               ENDM
+4     0000               ldav 5
+4     0000 3E 05       > ld a,5
+5     0002
+# file closed: 0136.asm

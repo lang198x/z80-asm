@@ -1,0 +1,5 @@
+# file opened: 0546.asm
+1     0000                      org $8000
+2     8000 FD CB 05 B6          RES 6,(IY+$05)
+3     8004
+# file closed: 0546.asm

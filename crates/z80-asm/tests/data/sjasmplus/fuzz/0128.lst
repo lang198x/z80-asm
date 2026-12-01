@@ -1,0 +1,10 @@
+# file opened: 0128.asm
+1     0000                      org $8000
+2     8000 BD                   CP L
+3     8001 FD 8D                ADC A,IYL
+4     8003 F1                   POP AF
+5     8004 ED 41                OUT (C),B
+6     8006 CB A7                RES 4,A
+7     8008 F7                   RST $30
+8     8009
+# file closed: 0128.asm

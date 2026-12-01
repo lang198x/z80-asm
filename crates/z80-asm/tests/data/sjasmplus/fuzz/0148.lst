@@ -1,0 +1,10 @@
+# file opened: 0148.asm
+1     0000                      org $8000
+2     8000 FD 60                LD IYH,B
+3     8002 DD CB D3 FE          SET 7,(IX-$2D)
+4     8006 83                   ADD A,E
+5     8007 CB 35                SLL L
+6     8009 CB 01                RLC C
+7     800B DD CB 85 5E          BIT 3,(IX-$7B)
+8     800F
+# file closed: 0148.asm

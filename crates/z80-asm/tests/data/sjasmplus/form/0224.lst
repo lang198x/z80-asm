@@ -1,0 +1,5 @@
+# file opened: 0224.asm
+1     0000                      org $8000
+2     8000 24                   INC H
+3     8001
+# file closed: 0224.asm

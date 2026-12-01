@@ -1,0 +1,9 @@
+# file opened: 0120.asm
+1     0000               MODULE foo
+2     0000 DD            db bar
+3     0001              bar equ $DD
+4     0001               ENDMODULE
+5     0001 EE            db g
+6     0002              g equ $EE
+7     0002
+# file closed: 0120.asm

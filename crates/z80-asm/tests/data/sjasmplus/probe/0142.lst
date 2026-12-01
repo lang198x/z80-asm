@@ -1,0 +1,10 @@
+# file opened: 0142.asm
+1     0000               MACRO m
+2     0000 ~            .loc djnz .loc
+3     0000               ENDM
+4     0000               m
+4     0000 10 FE       >.loc djnz .loc
+5     0002               m
+5     0002 10 FE       >.loc djnz .loc
+6     0004
+# file closed: 0142.asm

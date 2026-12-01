@@ -1,0 +1,50 @@
+# file opened: beeper.asm
+ 1    0000              ; ============================================================================
+ 2    0000              ; Meet the Machine - Unit 15: The Machine Speaks Back
+ 3    0000              ; ============================================================================
+ 4    0000              ; The 48K Spectrum has NO sound chip. Sound is the CPU's own job: flip bit 4 of
+ 5    0000              ; port $FE to push the speaker, wait, flip it back, wait, over and over. That
+ 6    0000              ; square wave IS the tone. The pitch is the length of the wait; the CPU does
+ 7    0000              ; nothing else while it plays - it is the sound chip.
+ 8    0000              ; ============================================================================
+ 9    0000
+10    0000                          org     32768
+11    8000
+12    8000              start:
+13    8000 F3                       di                       ; no interrupts - they would jitter the tone
+14    8001
+15    8001                          ; --- clear the screen to a flat colour, so the shot is clean ---
+16    8001 21 00 40                 ld      hl, $4000
+17    8004 36 00                    ld      (hl), 0
+18    8006 11 01 40                 ld      de, $4001
+19    8009 01 FF 17                 ld      bc, $17ff
+20    800C ED B0                    ldir                     ; blank every pixel
+21    800E 21 00 58                 ld      hl, $5800
+22    8011 36 2D                    ld      (hl), $2d        ; paper cyan + ink cyan -> a flat field
+23    8013 11 01 58                 ld      de, $5801
+24    8016 01 FF 02                 ld      bc, $02ff
+25    8019 ED B0                    ldir
+26    801B
+27    801B                          ; ----------------------------------------------- YOUR CODE START
+28    801B              loop:
+29    801B 3E 15                    ld      a, $15           ; speaker bit (4) HIGH, border cyan (bits 0-2)
+30    801D D3 FE                    out     ($fe), a
+31    801F CD 2B 80                 call    delay            ; hold...
+32    8022
+33    8022 3E 05                    ld      a, $05           ; speaker bit LOW, border still cyan
+34    8024 D3 FE                    out     ($fe), a
+35    8026 CD 2B 80                 call    delay            ; ...hold
+36    8029
+37    8029 18 F0                    jr      loop             ; forever - the toggling is the tone
+38    802B
+39    802B              delay:
+40    802B 01 C8 00                 ld      bc, 200          ; the wait length - bigger is a lower note
+41    802E 0B           .wait:      dec     bc
+42    802F 78                       ld      a, b
+43    8030 B1                       or      c
+44    8031 20 FB                    jr      nz, .wait
+45    8033 C9                       ret
+46    8034                          ; ------------------------------------------------- YOUR CODE END
+47    8034
+48    8034                          end     start
+# file closed: beeper.asm

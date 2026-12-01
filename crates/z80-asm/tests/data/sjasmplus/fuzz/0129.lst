@@ -1,0 +1,10 @@
+# file opened: 0129.asm
+1     0000                      org $8000
+2     8000 13                   INC DE
+3     8001 05                   DEC B
+4     8002 94                   SUB H
+5     8003 29                   ADD HL,HL
+6     8004 DD 09                ADD IX,BC
+7     8006 FD 2B                DEC IY
+8     8008
+# file closed: 0129.asm

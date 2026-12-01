@@ -1,0 +1,4 @@
+# file opened: 0121.asm
+1     0000 3E 10         ld a,#10
+2     0002
+# file closed: 0121.asm

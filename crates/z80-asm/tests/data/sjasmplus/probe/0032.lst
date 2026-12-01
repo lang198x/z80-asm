@@ -1,0 +1,13 @@
+# file opened: 0032.asm
+ 1    0000               STRUCT H
+ 2    0000 ~            x0 BYTE 0
+ 3    0000 ~            y0 BYTE 0
+ 4    0000               ENDS
+ 5    0000               STRUCT B
+ 6    0000 ~            n BYTE 0
+ 7    0000 ~            hb H
+ 8    0000               ENDS
+ 9    0000 03 00 01 01   db B, B.n, B.hb, B.hb.x0, B.hb.y0
+ 9    0004 02
+10    0005
+# file closed: 0032.asm

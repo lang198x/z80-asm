@@ -1,0 +1,9 @@
+# file opened: 0127.asm
+1     0000               if high 1234h == 12h
+2     0000 01            db 1
+3     0001               endif
+4     0001               if -16>>>28 == 15
+5     0001 02            db 2
+6     0002               endif
+7     0002
+# file closed: 0127.asm

@@ -1,0 +1,10 @@
+# file opened: 0197.asm
+1     0000                      org $8000
+2     8000 CB 56                BIT 2,(HL)
+3     8002 CB 5D                BIT 3,L
+4     8004 F9                   LD SP,HL
+5     8005 6D                   LD L,L
+6     8006 FD 4D                LD C,IYL
+7     8008 9D                   SBC A,L
+8     8009
+# file closed: 0197.asm

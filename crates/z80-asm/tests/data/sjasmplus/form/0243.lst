@@ -1,0 +1,5 @@
+# file opened: 0243.asm
+1     0000                      org $8000
+2     8000 D2 34 12             JP NC,$1234
+3     8003
+# file closed: 0243.asm

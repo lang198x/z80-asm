@@ -456,6 +456,14 @@ SjASMPlus version, and the expected count for each suite and outcome; the
 test fails if a count drops, so leaving sources out is a change to the
 manifest, not a quiet filter.
 
+**The curriculum programs come from code-samples, under its MIT licence.**
+Asm198x's curriculum verdicts hold only a key into `code198x/code-samples`:
+a path, the dialect and the file's SHA-256. Asm198x copies none of them and
+checks out a pinned revision in its CI. A listing holds the program's text,
+so committing listings copies the source either way. Agreed with Steve on
+2026-12-01: copy the programs, with code-samples' licence beside them and
+the pinned revision in the manifest, so the check stands alone here.
+
 **The curriculum programs due for removal stay out.** Gloaming and The
 Long Night are 96 of the 161 curriculum programs. They are due for
 removal and are not built on, and with them the fixtures would be about
@@ -482,6 +490,39 @@ curriculum programs carry most of the check.
    SjASMPlus walk is Asm198x's step 5.
 2. The recording script, the fixtures and manifest, and the comparison test
    with its host, shown able to fail.
+
+### 4f: what the listing check found
+
+Recorded on 2026-12-01 from Asm198x `391eda90` and code-samples `d33e74f3`,
+Asm198x's pin. Asm198x had added three form cases since the scratch run,
+so the gate counts 829 `form` cases, 200 `fuzz`, 170 `probe` and 65
+curriculum programs: 1,264 sources, every one reproducing its verdict's
+bytes or digest. The runner hands over, for every one, the lines the
+listing shows SjASMPlus ran, by text and by line number, with no
+diagnostics and no expression its host could not evaluate.
+
+Reading the listings needed four rules, each from what SjASMPlus wrote:
+
+- Warnings are written into the listing, as `0002.asm(1): warning: ...`;
+  they are not lines.
+- A structure's fields are marked `~`, but are read as fields, and the
+  runner hands them over.
+- A structure instance whose braces span lines is one line to the runner,
+  as SjASMPlus reads it, and one for each line in the listing.
+- In its final pass SjASMPlus uses a label's value from the pass before
+  until the line that defines it, and the listing says so: `Label has
+  different value in pass 3: previous value 0 not equal 2`. The host uses
+  that value until then; the symbol table has only the final one.
+
+What it covers. The curriculum programs give 31,609 of the 35,428 lines
+compared, but use no macros, repeats or conditionals, so they check
+reading, colons, comments and labels. The probes carry the preprocessing:
+56 lines brought in by macros, repeats or dot repeaters, 192 lines the
+runner keeps to itself, and 88 skipped. Breaking the runner on purpose
+turned the check red each time: inverting `IF` in 21 cases, dropping each
+macro's first line in 4, substituting no defines in 6, running repeats one
+pass short in 7, and dropping macro arguments in 8. The check is real, and
+thin where the corpus is thin; a larger probe suite would widen it.
 
 Fuzzing the runner in the first of these found that a macro calling
 itself copied every outer call's arguments at each level, so 512 levels

@@ -1,0 +1,10 @@
+# file opened: 0164.asm
+1     0000 DD 7E 05      ld a,[ix+5]
+2     0003 E9            jp [hl]
+3     0004 32 34 12      ld [1234h],a
+4     0007 3A 34 12      ld a,[1234h]
+5     000A 2A 34 12      ld hl,[1234h]
+6     000D 22 34 12      ld [1234h],hl
+7     0010 E3            ex [sp],hl
+8     0011
+# file closed: 0164.asm

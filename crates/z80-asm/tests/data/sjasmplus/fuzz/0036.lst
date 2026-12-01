@@ -1,0 +1,10 @@
+# file opened: 0036.asm
+1     0000                      org $8000
+2     8000 CB 5F                BIT 3,A
+3     8002 CB B7                RES 6,A
+4     8004 DD 71 05             LD (IX+$05),C
+5     8007 F7                   RST $30
+6     8008 FD AD                XOR IYL
+7     800A DD 25                DEC IXH
+8     800C
+# file closed: 0036.asm

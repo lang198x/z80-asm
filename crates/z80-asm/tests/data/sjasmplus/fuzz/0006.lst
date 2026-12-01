@@ -1,0 +1,10 @@
+# file opened: 0006.asm
+1     0000                      org $8000
+2     8000 CB 5B                BIT 3,E
+3     8002 B4                   OR H
+4     8003 CB 51                BIT 2,C
+5     8005 DD CB 44 E6          SET 4,(IX+$44)
+6     8009 DD 26 D4             LD IXH,$D4
+7     800C DD E5                PUSH IX
+8     800E
+# file closed: 0006.asm

@@ -1,0 +1,3 @@
+gl: EQU 0x00000004
+glob: EQU 0x00000000
+glob.l: EQU 0x00000000

@@ -1,0 +1,10 @@
+# file opened: 0124.asm
+1     0000                      org $8000
+2     8000 ED 5F                LD A,R
+3     8002 93                   SUB E
+4     8003 DA C1 CD             JP C,$CDC1
+5     8006 CB F4                SET 6,H
+6     8008 43                   LD B,E
+7     8009 CB FA                SET 7,D
+8     800B
+# file closed: 0124.asm

@@ -1,0 +1,10 @@
+# file opened: 0190.asm
+1     0000                      org $8000
+2     8000 CB 8A                RES 1,D
+3     8002 CB 7E                BIT 7,(HL)
+4     8004 71                   LD (HL),C
+5     8005 4E                   LD C,(HL)
+6     8006 CB 04                RLC H
+7     8008 F7                   RST $30
+8     8009
+# file closed: 0190.asm

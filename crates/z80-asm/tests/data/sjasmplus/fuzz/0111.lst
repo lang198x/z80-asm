@@ -1,0 +1,10 @@
+# file opened: 0111.asm
+1     0000                      org $8000
+2     8000 00                   NOP
+3     8001 DD 2B                DEC IX
+4     8003 ED AB                OUTD
+5     8005 CB D6                SET 2,(HL)
+6     8007 CB FE                SET 7,(HL)
+7     8009 CB 20                SLA B
+8     800B
+# file closed: 0111.asm

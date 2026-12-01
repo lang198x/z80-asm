@@ -1,0 +1,11 @@
+# file opened: 0045.asm
+1     0000               STRUCT V
+2     0000 ~            f BYTE 0
+3     0000 ~            g BYTE 0
+4     0000               ENDS
+5     0000               ASSERT V.f == 0
+6     0000               ASSERT V.g == 1
+7     0000               ASSERT V == 2
+8     0000 07            db 7
+9     0001
+# file closed: 0045.asm

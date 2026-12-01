@@ -1,0 +1,10 @@
+# file opened: 0063.asm
+1     0000                      org $8000
+2     8000 FD BE 14             CP (IY+$14)
+3     8003 CB D2                SET 2,D
+4     8005 CB F1                SET 6,C
+5     8007 DD B4                OR IXH
+6     8009 CB 97                RES 2,A
+7     800B DD 6E B3             LD L,(IX-$4D)
+8     800E
+# file closed: 0063.asm

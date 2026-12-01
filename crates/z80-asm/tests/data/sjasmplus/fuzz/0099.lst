@@ -1,0 +1,10 @@
+# file opened: 0099.asm
+1     0000                      org $8000
+2     8000 E2 BD 0B             JP PO,$0BBD
+3     8003 FD 24                INC IYH
+4     8005 AD                   XOR L
+5     8006 ED B1                CPIR
+6     8008 CB ED                SET 5,L
+7     800A CB C0                SET 0,B
+8     800C
+# file closed: 0099.asm

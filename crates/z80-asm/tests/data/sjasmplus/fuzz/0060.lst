@@ -1,0 +1,10 @@
+# file opened: 0060.asm
+1     0000                      org $8000
+2     8000 96                   SUB (HL)
+3     8001 FD CB 14 C6          SET 0,(IY+$14)
+4     8005 36 DE                LD (HL),$DE
+5     8007 CB 58                BIT 3,B
+6     8009 CB 2B                SRA E
+7     800B 4C                   LD C,H
+8     800C
+# file closed: 0060.asm

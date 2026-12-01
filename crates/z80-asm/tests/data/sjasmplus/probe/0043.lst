@@ -1,0 +1,12 @@
+# file opened: 0043.asm
+1     0000               STRUCT B
+2     0000 ~            active BYTE
+3     0000 ~            pAddr WORD
+4     0000 ~            pSeq DW $0000
+5     0000 ~            loop DB $00
+6     0000 ~            pad DS 2
+7     0000               ENDS
+8     0000 08 00 01 03   db B, B.active, B.pAddr, B.pSeq, B.loop, B.pad
+8     0004 05 06
+9     0006
+# file closed: 0043.asm

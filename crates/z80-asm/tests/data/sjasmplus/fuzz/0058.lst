@@ -1,0 +1,10 @@
+# file opened: 0058.asm
+1     0000                      org $8000
+2     8000 CB ED                SET 5,L
+3     8002 FD 55                LD D,IYL
+4     8004 31 20 D1             LD SP,$D120
+5     8007 ED 73 74 DB          LD ($DB74),SP
+6     800B DD 66 FA             LD H,(IX-$06)
+7     800E FD A4                AND IYH
+8     8010
+# file closed: 0058.asm

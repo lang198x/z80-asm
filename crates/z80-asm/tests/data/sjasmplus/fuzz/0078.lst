@@ -1,0 +1,10 @@
+# file opened: 0078.asm
+1     0000                      org $8000
+2     8000 4A                   LD C,D
+3     8001 CB F9                SET 7,C
+4     8003 DF                   RST $18
+5     8004 DD CB 01 DE          SET 3,(IX+$01)
+6     8008 45                   LD B,L
+7     8009 26 3B                LD H,$3B
+8     800B
+# file closed: 0078.asm

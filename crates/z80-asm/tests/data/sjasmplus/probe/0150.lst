@@ -1,0 +1,9 @@
+# file opened: 0150.asm
+1     0000               MODULE foo
+2     0000               MODULE baz
+3     0000 01           bar: db 1
+4     0001               ENDMODULE
+5     0001               ENDMODULE
+6     0001 00            db foo.baz.bar
+7     0002
+# file closed: 0150.asm

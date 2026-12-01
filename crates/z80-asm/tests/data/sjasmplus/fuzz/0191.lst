@@ -1,0 +1,10 @@
+# file opened: 0191.asm
+1     0000                      org $8000
+2     8000 CB 3D                SRL L
+3     8002 DD 55                LD D,IXL
+4     8004 CB B4                RES 6,H
+5     8006 DD 34 62             INC (IX+$62)
+6     8009 DD AD                XOR IXL
+7     800B FD CB C9 EE          SET 5,(IY-$37)
+8     800F
+# file closed: 0191.asm

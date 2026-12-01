@@ -1,0 +1,4 @@
+fill_row: EQU 0x00008013
+fill_row.fr: EQU 0x00008015
+start: EQU 0x00008000
+start.loop: EQU 0x00008010

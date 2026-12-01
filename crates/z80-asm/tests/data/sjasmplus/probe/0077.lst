@@ -1,0 +1,5 @@
+# file opened: 0077.asm
+1     0000 3E 0A         ld a,0b1010
+2     0002 06 0A         ld b,%1010
+3     0004
+# file closed: 0077.asm

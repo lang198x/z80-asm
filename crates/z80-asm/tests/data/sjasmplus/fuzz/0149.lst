@@ -1,0 +1,10 @@
+# file opened: 0149.asm
+1     0000                      org $8000
+2     8000 3F                   CCF
+3     8001 CB 9C                RES 3,H
+4     8003 FD 66 8D             LD H,(IY-$73)
+5     8006 D5                   PUSH DE
+6     8007 DD CB BE 26          SLA (IX-$42)
+7     800B ED 23                SWAPNIB
+8     800D
+# file closed: 0149.asm

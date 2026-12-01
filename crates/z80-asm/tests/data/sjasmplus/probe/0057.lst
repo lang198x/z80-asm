@@ -1,0 +1,10 @@
+# file opened: 0057.asm
+1     0000              m macro r
+2     0000 ~             ld hl,r
+3     0000               endm
+4     0000               m de
+4     0000 62 6B       > ld hl,de
+5     0002               define R bc
+6     0002 60 69         ld hl,bc
+7     0004
+# file closed: 0057.asm

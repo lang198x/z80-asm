@@ -1,0 +1,4 @@
+# file opened: 0094.asm
+1     0000 01 02         byte 1,2
+2     0002
+# file closed: 0094.asm

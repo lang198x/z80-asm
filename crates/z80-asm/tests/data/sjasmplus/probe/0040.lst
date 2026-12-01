@@ -1,0 +1,7 @@
+# file opened: 0040.asm
+1     0000 01            db Foo
+2     0001               STRUCT Foo
+3     0001 ~            f BYTE 0
+4     0001               ENDS
+5     0001
+# file closed: 0040.asm

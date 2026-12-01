@@ -1,0 +1,10 @@
+# file opened: 0044.asm
+1     0000                      org $8000
+2     8000 FD CB 57 2E          SRA (IY+$57)
+3     8004 CB C8                SET 1,B
+4     8006 CB A1                RES 4,C
+5     8008 ED 4F                LD R,A
+6     800A CC C1 32             CALL Z,$32C1
+7     800D DD 8D                ADC A,IXL
+8     800F
+# file closed: 0044.asm

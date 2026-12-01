@@ -1,0 +1,10 @@
+# file opened: 0115.asm
+1     0000                      org $8000
+2     8000 FD CB 38 B6          RES 6,(IY+$38)
+3     8004 33                   INC SP
+4     8005 DD 70 70             LD (IX+$70),B
+5     8008 CB 50                BIT 2,B
+6     800A 40                   LD B,B
+7     800B CB 44                BIT 0,H
+8     800D
+# file closed: 0115.asm

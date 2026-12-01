@@ -1,0 +1,17 @@
+# file opened: 0110.asm
+1     0000 71 23 70 2B   ld (hl),bc
+2     0004 73 23 72 2B   ld (hl),de
+3     0008 DD 71 05 DD   ld (ix+5),bc
+3     000C 70 06
+4     000E DD 73 05 DD   ld (ix+5),de
+4     0012 72 06
+5     0014 DD 75 05 DD   ld (ix+5),hl
+5     0018 74 06
+6     001A FD 71 05 FD   ld (iy+5),bc
+6     001E 70 06
+7     0020 FD 73 05 FD   ld (iy+5),de
+7     0024 72 06
+8     0026 FD 75 05 FD   ld (iy+5),hl
+8     002A 74 06
+9     002C
+# file closed: 0110.asm

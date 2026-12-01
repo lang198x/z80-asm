@@ -1,0 +1,10 @@
+# file opened: 0114.asm
+1     0000                      org $8000
+2     8000 DD E3                EX (SP),IX
+3     8002 DD CB CD FE          SET 7,(IX-$33)
+4     8006 ED 40                IN B,(C)
+5     8008 0C                   INC C
+6     8009 CB CA                SET 1,D
+7     800B CA 8C 97             JP Z,$978C
+8     800E
+# file closed: 0114.asm

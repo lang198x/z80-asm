@@ -1,0 +1,4 @@
+start: EQU 0x00008000
+start.equal: EQU 0x00008014
+start.hold: EQU 0x00008018
+start.less: EQU 0x0000800E

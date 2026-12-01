@@ -1,0 +1,35 @@
+# file opened: colour-map.asm
+ 1    0000              ; ============================================================================
+ 2    0000              ; PRIMER — Beat 6: Colour Is a Separate Map
+ 3    0000              ; ============================================================================
+ 4    0000              ; The pixels live at $4000. Colour lives somewhere else entirely: a second
+ 5    0000              ; map starting at $5800, one byte per 8x8 cell. That one byte holds BOTH
+ 6    0000              ; colours for the cell, packed into its bits:
+ 7    0000              ;
+ 8    0000              ;     bit:  7      6      5 4 3      2 1 0
+ 9    0000              ;           FLASH  BRIGHT  PAPER       INK
+10    0000              ;                         (0-7)       (0-7)
+11    0000              ;
+12    0000              ; So $17 = %00010111 is PAPER 2 (red), INK 7 (white), no bright, no flash.
+13    0000              ;
+14    0000              ; We write ONE attribute byte and the whole top-left cell turns red — and we
+15    0000              ; never touch a single pixel. Colour and pixels are stored separately. (That
+16    0000              ; separation is exactly why "attribute clash" happens: a cell has only one
+17    0000              ; ink and one paper, whatever its pixels are doing.)
+18    0000              ;
+19    0000              ; And unlike the pixels' peculiar layout (Beat 5), the colour map is laid out
+20    0000              ; sanely: $5800 + row*32 + col. The top-left cell is just $5800.
+21    0000              ; ============================================================================
+22    0000
+23    0000                          org     32768
+24    8000
+25    8000              start:
+26    8000 3E 17                    ld      a, %00010111     ; PAPER 2 (red), INK 7 (white)
+27    8002 32 00 58                 ld      ($5800), a       ; colour the top-left cell — no pixels touched
+28    8005
+29    8005              .loop:
+30    8005 76                       halt
+31    8006 18 FD                    jr      .loop
+32    8008
+33    8008                          end     start
+# file closed: colour-map.asm

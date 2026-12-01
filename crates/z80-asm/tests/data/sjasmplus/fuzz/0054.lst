@@ -1,0 +1,10 @@
+# file opened: 0054.asm
+1     0000                      org $8000
+2     8000 1B                   DEC DE
+3     8001 FD A5                AND IYL
+4     8003 CB 00                RLC B
+5     8005 FD 2E 14             LD IYL,$14
+6     8008 CB 06                RLC (HL)
+7     800A DD 68                LD IXL,B
+8     800C
+# file closed: 0054.asm

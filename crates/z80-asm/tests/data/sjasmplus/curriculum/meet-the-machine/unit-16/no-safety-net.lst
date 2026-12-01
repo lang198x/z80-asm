@@ -1,0 +1,37 @@
+# file opened: no-safety-net.asm
+ 1    0000              ; ============================================================================
+ 2    0000              ; PRIMER — Beat 12: The Machine Trusts You
+ 3    0000              ; ============================================================================
+ 4    0000              ; Every program so far ended with something that worked. This one ends with
+ 5    0000              ; something that's WRONG -- on purpose -- because the most important thing to
+ 6    0000              ; learn about this machine is what it does when you make a mistake.
+ 7    0000              ;
+ 8    0000              ; This looks like Beat 10's "colour the top row". But the count is 255, not
+ 9    0000              ; 32. We meant one row. Watch what the machine does with what we actually
+10    0000              ; wrote: it colours 255 cells -- about eight rows -- and never says a word.
+11    0000              ;
+12    0000              ; There is no "Wrong count" error. No bounds check. No "did you mean 32?".
+13    0000              ; The Z80 does EXACTLY what the bytes say, even when the bytes are wrong.
+14    0000              ; Debugging here is not reading an error message -- it's OBSERVING the state
+15    0000              ; (the register and memory views you've used all Primer) and reasoning about
+16    0000              ; what really happened.
+17    0000              ; ============================================================================
+18    0000
+19    0000                          org     32768
+20    8000
+21    8000              start:
+22    8000 21 00 58                 ld      hl, $5800        ; the top colour row
+23    8003 3E 17                    ld      a, $17           ; red
+24    8005 06 FF                    ld      b, 255           ; BUG: we meant 32. The machine won't mind.
+25    8007
+26    8007              .fill:
+27    8007 77                       ld      (hl), a
+28    8008 23                       inc     hl
+29    8009 10 FC                    djnz    .fill            ; runs 255 times, not 32 -- no warning
+30    800B
+31    800B              .loop:
+32    800B 76                       halt
+33    800C 18 FD                    jr      .loop
+34    800E
+35    800E                          end     start
+# file closed: no-safety-net.asm

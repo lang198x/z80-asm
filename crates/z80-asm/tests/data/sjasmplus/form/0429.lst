@@ -1,0 +1,5 @@
+# file opened: 0429.asm
+1     0000                      org $8000
+2     8000 6B                   LD L,E
+3     8001
+# file closed: 0429.asm

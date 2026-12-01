@@ -1,0 +1,5 @@
+# file opened: 0144.asm
+1     0000 3E 01         LD A,1
+2     0002 3E 02         ld a,2
+3     0004
+# file closed: 0144.asm

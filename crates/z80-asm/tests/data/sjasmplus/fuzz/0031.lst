@@ -1,0 +1,10 @@
+# file opened: 0031.asm
+1     0000                      org $8000
+2     8000 81                   ADD A,C
+3     8001 FD 4E 21             LD C,(IY+$21)
+4     8004 FD 4C                LD C,IYH
+5     8006 CB 7A                BIT 7,D
+6     8008 33                   INC SP
+7     8009 C4 0C 93             CALL NZ,$930C
+8     800C
+# file closed: 0031.asm

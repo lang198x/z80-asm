@@ -1,0 +1,10 @@
+# file opened: 0182.asm
+1     0000                      org $8000
+2     8000 DD CB CD AE          RES 5,(IX-$33)
+3     8004 ED 42                SBC HL,BC
+4     8006 FD CB BA 9E          RES 3,(IY-$46)
+5     800A ED 95                SETAE
+6     800C FD AD                XOR IYL
+7     800E FD 39                ADD IY,SP
+8     8010
+# file closed: 0182.asm

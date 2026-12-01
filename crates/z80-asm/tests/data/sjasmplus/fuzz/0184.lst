@@ -1,0 +1,10 @@
+# file opened: 0184.asm
+1     0000                      org $8000
+2     8000 ED 23                SWAPNIB
+3     8002 FD 73 36             LD (IY+$36),E
+4     8005 FD CB BA 0E          RRC (IY-$46)
+5     8009 CB 85                RES 0,L
+6     800B ED 68                IN L,(C)
+7     800D DD 6F                LD IXL,A
+8     800F
+# file closed: 0184.asm

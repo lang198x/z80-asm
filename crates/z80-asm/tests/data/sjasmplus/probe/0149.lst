@@ -1,0 +1,12 @@
+# file opened: 0149.asm
+1     0000               MACRO inner v
+2     0000 ~             ld a,v
+3     0000               ENDM
+4     0000               MACRO outer w
+5     0000 ~             inner w
+6     0000               ENDM
+7     0000               outer 5
+7     0000             > inner 5
+7     0000 3E 05       > ld a,5
+8     0002
+# file closed: 0149.asm

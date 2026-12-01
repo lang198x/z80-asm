@@ -1,0 +1,10 @@
+# file opened: 0196.asm
+1     0000                      org $8000
+2     8000 1F                   RRA
+3     8001 8B                   ADC A,E
+4     8002 CB DD                SET 3,L
+5     8004 DD 34 D5             INC (IX-$2B)
+6     8007 1C                   INC E
+7     8008 CB 4B                BIT 1,E
+8     800A
+# file closed: 0196.asm

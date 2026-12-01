@@ -1,0 +1,26 @@
+# file opened: fill-pixel-row.asm
+ 1    0000              ; ============================================================================
+ 2    0000              ; PRIMER — Beat 10, "Try this: the dashed line, properly"
+ 3    0000              ; ============================================================================
+ 4    0000              ; Beat 5's dashed line took eight near-identical pokes. Here it is as a loop:
+ 5    0000              ; point at the screen, write the dotted byte, step, repeat 32 times -- a full
+ 6    0000              ; dashed line across the very top, and not a line of source repeated.
+ 7    0000              ; ============================================================================
+ 8    0000
+ 9    0000                          org     32768
+10    8000
+11    8000              start:
+12    8000 21 00 40                 ld      hl, $4000        ; finger on the top-left pixel cell
+13    8003 06 20                    ld      b, 32            ; 32 cells across the top
+14    8005
+15    8005              .fill:
+16    8005 36 AA                    ld      (hl), %10101010  ; the dotted byte from Beat 5
+17    8007 23                       inc     hl
+18    8008 10 FB                    djnz    .fill
+19    800A
+20    800A              .loop:
+21    800A 76                       halt
+22    800B 18 FD                    jr      .loop
+23    800D
+24    800D                          end     start
+# file closed: fill-pixel-row.asm

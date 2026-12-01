@@ -1,0 +1,10 @@
+# file opened: 0135.asm
+1     0000                      org $8000
+2     8000 0C                   INC C
+3     8001 CB 1D                RR L
+4     8003 FE 12                CP $12
+5     8005 CB EA                SET 5,D
+6     8007 5B                   LD E,E
+7     8008 FD 72 0B             LD (IY+$0B),D
+8     800B
+# file closed: 0135.asm

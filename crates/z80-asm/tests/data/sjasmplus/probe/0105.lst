@@ -1,0 +1,5 @@
+# file opened: 0105.asm
+1     0000 61 0A 62 61   db "a\nb", 'a\nb'
+1     0004 5C 6E 62
+2     0007
+# file closed: 0105.asm

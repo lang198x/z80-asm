@@ -1,0 +1,8 @@
+# file opened: 0030.asm
+1     0000               REPT 3
+2     0000 00          > nop
+2     0001 00          > nop
+2     0002 00          > nop
+3     0003               ENDR
+4     0003
+# file closed: 0030.asm

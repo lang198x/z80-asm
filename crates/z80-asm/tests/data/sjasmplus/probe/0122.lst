@@ -1,0 +1,6 @@
+# file opened: 0122.asm
+1     0000 3E 10         ld a,$10
+2     0002 06 10         ld b,0x10
+3     0004 0E 10         ld c,10h
+4     0006
+# file closed: 0122.asm

@@ -1,0 +1,5 @@
+# file opened: 0352.asm
+1     0000                      org $8000
+2     8000 FD 55                LD D,IYL
+3     8002
+# file closed: 0352.asm

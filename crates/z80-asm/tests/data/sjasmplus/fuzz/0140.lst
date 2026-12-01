@@ -1,0 +1,10 @@
+# file opened: 0140.asm
+1     0000                      org $8000
+2     8000 CB EB                SET 5,E
+3     8002 0A                   LD A,(BC)
+4     8003 FD BE 20             CP (IY+$20)
+5     8006 FD A6 1F             AND (IY+$1F)
+6     8009 DD CB 88 DE          SET 3,(IX-$78)
+7     800D CB 8D                RES 1,L
+8     800F
+# file closed: 0140.asm

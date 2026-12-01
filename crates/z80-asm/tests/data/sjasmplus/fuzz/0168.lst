@@ -1,0 +1,10 @@
+# file opened: 0168.asm
+1     0000                      org $8000
+2     8000 F4 CE D1             CALL P,$D1CE
+3     8003 C7                   RST $00
+4     8004 CB 15                RL L
+5     8006 ED 36 7F 47          ADD BC,$477F
+6     800A ED 41                OUT (C),B
+7     800C 00                   NOP
+8     800D
+# file closed: 0168.asm

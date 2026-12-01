@@ -1,0 +1,10 @@
+# file opened: 0008.asm
+1     0000                      org $8000
+2     8000 FD CB A2 AE          RES 5,(IY-$5E)
+3     8004 DD 73 9D             LD (IX-$63),E
+4     8007 ED 53 91 4E          LD ($4E91),DE
+5     800B D9                   EXX
+6     800C CB 60                BIT 4,B
+7     800E CB 90                RES 2,B
+8     8010
+# file closed: 0008.asm

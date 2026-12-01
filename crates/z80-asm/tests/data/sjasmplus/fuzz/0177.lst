@@ -1,0 +1,10 @@
+# file opened: 0177.asm
+1     0000                      org $8000
+2     8000 FD 7E 67             LD A,(IY+$67)
+3     8003 71                   LD (HL),C
+4     8004 CB E9                SET 5,C
+5     8006 ED B8                LDDR
+6     8008 CB C4                SET 0,H
+7     800A 7F                   LD A,A
+8     800B
+# file closed: 0177.asm

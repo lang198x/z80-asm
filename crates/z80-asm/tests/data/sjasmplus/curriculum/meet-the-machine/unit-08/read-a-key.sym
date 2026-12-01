@@ -1,0 +1,4 @@
+start: EQU 0x00008000
+start.down: EQU 0x0000800F
+start.loop: EQU 0x00008000
+start.next: EQU 0x00008013

@@ -1,0 +1,46 @@
+# file opened: screen-is-memory.asm
+ 1    0000              ; ============================================================================
+ 2    0000              ; PRIMER — Beat 5: The Screen Is Memory
+ 3    0000              ; ============================================================================
+ 4    0000              ; The boxes from Beat 4 start at $4000. But these boxes are special: writing
+ 5    0000              ; a byte to them doesn't just store a number — it lights up PIXELS. The screen
+ 6    0000              ; is just a stretch of the same memory street, and PLOT was poking these boxes
+ 7    0000              ; all along.
+ 8    0000              ;
+ 9    0000              ; We use NOTHING new — the very same store from Beat 4 (ld (addr), a), just
+10    0000              ; pointed at the screen instead of $9000:
+11    0000              ;
+12    0000              ;   ld a, %11111111 ; all 8 bits set
+13    0000              ;   ld ($4000), a   ; -> 8 solid pixels in the top-left corner
+14    0000              ;
+15    0000              ; And the byte's BITS are the pixels (remember %01000001 from Beat 3?). A
+16    0000              ; dotted byte draws dotted pixels:
+17    0000              ;
+18    0000              ;   ld a, %10101010 ; every other bit
+19    0000              ;   ld ($4001), a   ; -> a row of dots in the next cell
+20    0000              ;
+21    0000              ; The last store is a deliberate puzzle. $4020 is 32 boxes on from $4000 — so
+22    0000              ; if the screen were a simple top-to-bottom list, it would be the next line
+23    0000              ; down. Watch where it ACTUALLY lands. (We name that mystery; we don't solve
+24    0000              ; it here. The screen's strange map is for later.)
+25    0000              ; ============================================================================
+26    0000
+27    0000                          org     32768
+28    8000
+29    8000              start:
+30    8000 3E FF                    ld      a, %11111111     ; 8 bits set
+31    8002 32 00 40                 ld      ($4000), a       ; solid block, top-left corner
+32    8005
+33    8005 3E AA                    ld      a, %10101010     ; every other bit
+34    8007 32 01 40                 ld      ($4001), a       ; a row of dots, next cell along
+35    800A 32 02 40                 ld      ($4002), a       ; and again
+36    800D
+37    800D 3E FF                    ld      a, %11111111     ; the puzzle byte
+38    800F 32 20 40                 ld      ($4020), a       ; "32 on from $4000" — but where does it land?
+39    8012
+40    8012              .loop:
+41    8012 76                       halt
+42    8013 18 FD                    jr      .loop
+43    8015
+44    8015                          end     start
+# file closed: screen-is-memory.asm

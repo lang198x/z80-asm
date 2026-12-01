@@ -1,0 +1,6 @@
+# file opened: 0068.asm
+1     0000               ORG 0
+2     0000               ASSERT 1
+3     0000 01            db 1
+4     0001
+# file closed: 0068.asm

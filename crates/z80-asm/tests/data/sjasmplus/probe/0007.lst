@@ -1,0 +1,5 @@
+# file opened: 0007.asm
+1     0000 FF FF FF 00   db 1+1==2, 3>2, 1<2, 2!=2, 1&&0, 1||0, !0, ~0&255
+1     0004 00 FF FF FF
+2     0008
+# file closed: 0007.asm

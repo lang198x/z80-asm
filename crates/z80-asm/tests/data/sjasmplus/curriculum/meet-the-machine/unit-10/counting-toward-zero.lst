@@ -1,0 +1,37 @@
+# file opened: counting-toward-zero.asm
+ 1    0000              ; ============================================================================
+ 2    0000              ; PRIMER — Beat 10: Counting Toward Zero
+ 3    0000              ; ============================================================================
+ 4    0000              ; In Beat 9 you stepped the finger by hand: write, inc, write, inc... A loop
+ 5    0000              ; hands that repetition to the machine.
+ 6    0000              ;
+ 7    0000              ;   ld b, 32       -- B is the dedicated COUNTER. Load it with how many times.
+ 8    0000              ;   .fill:  ...    -- the body: do the thing once.
+ 9    0000              ;   djnz .fill     -- DJNZ = "Decrement B, Jump if Not Zero". One instruction
+10    0000              ;                     subtracts 1 from B and loops back until B reaches 0.
+11    0000              ;
+12    0000              ; So the body runs exactly B times. Here it colours one cell and steps the
+13    0000              ; finger -- 32 times -- which paints the whole top row of the screen red.
+14    0000              ; That's BASIC's `FOR i = 1 TO 32 ... NEXT`, built from a counter and a jump.
+15    0000              ;
+16    0000              ; The pointer walk (ld hl / ld (hl) / inc hl) is exactly Beat 9; the only new
+17    0000              ; thing is letting the machine do the counting.
+18    0000              ; ============================================================================
+19    0000
+20    0000                          org     32768
+21    8000
+22    8000              start:
+23    8000 21 00 58                 ld      hl, $5800        ; finger on the first colour cell
+24    8003 06 20                    ld      b, 32            ; count: 32 cells = one full row
+25    8005
+26    8005              .fill:
+27    8005 36 17                    ld      (hl), $17        ; colour the cell  (PAPER red, INK white)
+28    8007 23                       inc     hl               ; step to the next
+29    8008 10 FB                    djnz    .fill            ; B = B - 1; not zero? back to .fill
+30    800A
+31    800A              .loop:
+32    800A 76                       halt
+33    800B 18 FD                    jr      .loop
+34    800D
+35    800D                          end     start
+# file closed: counting-toward-zero.asm

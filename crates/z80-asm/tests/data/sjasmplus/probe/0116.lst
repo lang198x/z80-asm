@@ -1,0 +1,45 @@
+# file opened: 0116.asm
+ 1    0000 02 03         ldi (bc),a
+ 2    0002 12 13         ldi (de),a
+ 3    0004 77 23         ldi (hl),a
+ 4    0006 70 23         ldi (hl),b
+ 5    0008 71 23         ldi (hl),c
+ 6    000A 72 23         ldi (hl),d
+ 7    000C 73 23         ldi (hl),e
+ 8    000E 74 23         ldi (hl),h
+ 9    0010 75 23         ldi (hl),l
+10    0012 DD 77 05 DD   ldi (ix+5),a
+10    0016 23
+11    0017 DD 70 05 DD   ldi (ix+5),b
+11    001B 23
+12    001C DD 71 05 DD   ldi (ix+5),c
+12    0020 23
+13    0021 DD 72 05 DD   ldi (ix+5),d
+13    0025 23
+14    0026 DD 73 05 DD   ldi (ix+5),e
+14    002A 23
+15    002B DD 74 05 DD   ldi (ix+5),h
+15    002F 23
+16    0030 DD 75 05 DD   ldi (ix+5),l
+16    0034 23
+17    0035 FD 77 05 FD   ldi (iy+5),a
+17    0039 23
+18    003A FD 70 05 FD   ldi (iy+5),b
+18    003E 23
+19    003F FD 71 05 FD   ldi (iy+5),c
+19    0043 23
+20    0044 FD 72 05 FD   ldi (iy+5),d
+20    0048 23
+21    0049 FD 73 05 FD   ldi (iy+5),e
+21    004D 23
+22    004E FD 74 05 FD   ldi (iy+5),h
+22    0052 23
+23    0053 FD 75 05 FD   ldi (iy+5),l
+23    0057 23
+24    0058 36 07 23      ldi (hl),7
+25    005B DD 36 05 07   ldi (ix+5),7
+25    005F DD 23
+26    0061 FD 36 05 07   ldi (iy+5),7
+26    0065 FD 23
+27    0067
+# file closed: 0116.asm

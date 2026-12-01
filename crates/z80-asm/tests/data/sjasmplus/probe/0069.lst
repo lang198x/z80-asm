@@ -1,0 +1,6 @@
+# file opened: 0069.asm
+1     0000 05 06        	abyte 4 1,2
+2     0002 61 E2        	abytec 0 "ab"
+3     0004 05 06 00     	abytez 4 1,2
+4     0007
+# file closed: 0069.asm

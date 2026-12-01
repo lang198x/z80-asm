@@ -1,0 +1,5 @@
+# file opened: 0572.asm
+1     0000                      org $8000
+2     8000 C8                   RET Z
+3     8001
+# file closed: 0572.asm

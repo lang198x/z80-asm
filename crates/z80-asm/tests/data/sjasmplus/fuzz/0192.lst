@@ -1,0 +1,10 @@
+# file opened: 0192.asm
+1     0000                      org $8000
+2     8000 C6 0F                ADD A,$0F
+3     8002 ED 42                SBC HL,BC
+4     8004 ED A0                LDI
+5     8006 DD 95                SUB IXL
+6     8008 DD CB 0F 8E          RES 1,(IX+$0F)
+7     800C FD BC                CP IYH
+8     800E
+# file closed: 0192.asm

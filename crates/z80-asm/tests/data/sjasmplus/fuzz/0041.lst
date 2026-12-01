@@ -1,0 +1,10 @@
+# file opened: 0041.asm
+1     0000                      org $8000
+2     8000 A3                   AND E
+3     8001 08                   EX AF,AF'
+4     8002 B6                   OR (HL)
+5     8003 FD 63                LD IYH,E
+6     8005 A8                   XOR B
+7     8006 CB C9                SET 1,C
+8     8008
+# file closed: 0041.asm

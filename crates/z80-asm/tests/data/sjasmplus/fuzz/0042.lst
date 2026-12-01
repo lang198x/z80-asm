@@ -1,0 +1,10 @@
+# file opened: 0042.asm
+1     0000                      org $8000
+2     8000 8D                   ADC A,L
+3     8001 ED 4F                LD R,A
+4     8003 CB 87                RES 0,A
+5     8005 DD 6A                LD IXL,D
+6     8007 57                   LD D,A
+7     8008 CB F4                SET 6,H
+8     800A
+# file closed: 0042.asm

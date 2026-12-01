@@ -1,0 +1,10 @@
+# file opened: 0029.asm
+1     0000                      org $8000
+2     8000 CB 9A                RES 3,D
+3     8002 FD 5C                LD E,IYH
+4     8004 CB C6                SET 0,(HL)
+5     8006 CB B4                RES 6,H
+6     8008 3D                   DEC A
+7     8009 25                   DEC H
+8     800A
+# file closed: 0029.asm

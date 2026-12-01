@@ -1,0 +1,10 @@
+# file opened: 0166.asm
+1     0000                      org $8000
+2     8000 6F                   LD L,A
+3     8001 A6                   AND (HL)
+4     8002 26 17                LD H,$17
+5     8004 DD 7E B2             LD A,(IX-$4E)
+6     8007 CB EF                SET 5,A
+7     8009 CB 89                RES 1,C
+8     800B
+# file closed: 0166.asm

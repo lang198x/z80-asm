@@ -1,0 +1,29 @@
+# file opened: working-with-bits.asm
+ 1    0000              ; ============================================================================
+ 2    0000              ; PRIMER — Beat 13: Working With Bits
+ 3    0000              ; ============================================================================
+ 4    0000              ; In Beat 8 you TESTED a bit (bit 0, a). Now you change them. Three tools, one
+ 5    0000              ; bit-at-a-time each:
+ 6    0000              ;
+ 7    0000              ;   or  n   -- SET the bits that are 1 in n   (leaves the rest alone)
+ 8    0000              ;   and n   -- CLEAR the bits that are 0 in n  (keeps the bits that are 1)
+ 9    0000              ;   xor n   -- TOGGLE (flip) the bits that are 1 in n
+10    0000              ;
+11    0000              ; This is how you flip a single flag -- like the BRIGHT bit of an attribute --
+12    0000              ; without disturbing the others. Here we start with colour 2 (red) and OR in
+13    0000              ; bit 0, turning it into colour 3 (magenta): red + blue = magenta, one bit set.
+14    0000              ; ============================================================================
+15    0000
+16    0000                          org     32768
+17    8000
+18    8000              start:
+19    8000 3E 02                    ld      a, %00000010     ; bit 1 set -> colour 2 (red)
+20    8002 F6 01                    or      %00000001        ; SET bit 0 -> %00000011 = 3 (magenta)
+21    8004 D3 FE                    out     ($FE), a         ; show it
+22    8006
+23    8006              .loop:
+24    8006 76                       halt
+25    8007 18 FD                    jr      .loop
+26    8009
+27    8009                          end     start
+# file closed: working-with-bits.asm

@@ -1,0 +1,2 @@
+foo.glob: EQU 0x00000000
+foo.glob.loc: EQU 0x00000000

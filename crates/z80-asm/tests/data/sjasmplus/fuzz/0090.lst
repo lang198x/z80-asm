@@ -1,0 +1,10 @@
+# file opened: 0090.asm
+1     0000                      org $8000
+2     8000 FD CB 68 76          BIT 6,(IY+$68)
+3     8004 71                   LD (HL),C
+4     8005 CB B5                RES 6,L
+5     8007 DD B6 B3             OR (IX-$4D)
+6     800A CB 41                BIT 0,C
+7     800C DD 6F                LD IXL,A
+8     800E
+# file closed: 0090.asm

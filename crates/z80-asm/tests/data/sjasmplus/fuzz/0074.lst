@@ -1,0 +1,10 @@
+# file opened: 0074.asm
+1     0000                      org $8000
+2     8000 EC 4D 0C             CALL PE,$0C4D
+3     8003 8D                   ADC A,L
+4     8004 DD 95                SUB IXL
+5     8006 CB BC                RES 7,H
+6     8008 D3 4B                OUT ($4B),A
+7     800A CB A1                RES 4,C
+8     800C
+# file closed: 0074.asm

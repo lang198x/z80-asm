@@ -1,0 +1,10 @@
+# file opened: 0026.asm
+1     0000                      org $8000
+2     8000 96                   SUB (HL)
+3     8001 FD B4                OR IYH
+4     8003 CB 71                BIT 6,C
+5     8005 CB 08                RRC B
+6     8007 CB 2C                SRA H
+7     8009 ED 46                IM 0
+8     800B
+# file closed: 0026.asm

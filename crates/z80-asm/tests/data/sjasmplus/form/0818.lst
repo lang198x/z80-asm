@@ -1,0 +1,5 @@
+# file opened: 0818.asm
+1     0000                      org $8000
+2     8000 ED 30                MUL
+3     8002
+# file closed: 0818.asm

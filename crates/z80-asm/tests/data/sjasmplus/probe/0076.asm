@@ -1,0 +1,2 @@
+ nop /* unterminated
+ nop

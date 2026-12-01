@@ -1,0 +1,10 @@
+# file opened: 0037.asm
+1     0000                      org $8000
+2     8000 DD CB D3 F6          SET 6,(IX-$2D)
+3     8004 CB 82                RES 0,D
+4     8006 CB 6A                BIT 5,D
+5     8008 CE E0                ADC A,$E0
+6     800A CB B4                RES 6,H
+7     800C CB B3                RES 6,E
+8     800E
+# file closed: 0037.asm

@@ -1,0 +1,5 @@
+ IF 1
+ DS COUNT
+ ENDIF
+ nop
+COUNT EQU 2

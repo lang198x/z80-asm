@@ -1,0 +1,5 @@
+# file opened: 0144.asm
+1     0000                      org $8000
+2     8000 D4 34 12             CALL NC,$1234
+3     8003
+# file closed: 0144.asm

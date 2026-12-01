@@ -1,0 +1,5 @@
+# file opened: 0003.asm
+1     0000                      org $8000
+2     8000 FD 8E 05             ADC A,(IY+$05)
+3     8003
+# file closed: 0003.asm

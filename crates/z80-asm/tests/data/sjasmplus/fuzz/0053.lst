@@ -1,0 +1,10 @@
+# file opened: 0053.asm
+1     0000                      org $8000
+2     8000 1A                   LD A,(DE)
+3     8001 66                   LD H,(HL)
+4     8002 DD 19                ADD IX,DE
+5     8004 1E 1F                LD E,$1F
+6     8006 DD A6 71             AND (IX+$71)
+7     8009 76                   HALT
+8     800A
+# file closed: 0053.asm

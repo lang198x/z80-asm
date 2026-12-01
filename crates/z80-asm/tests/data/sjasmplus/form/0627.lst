@@ -1,0 +1,5 @@
+# file opened: 0627.asm
+1     0000                      org $8000
+2     8000 F7                   RST $30
+3     8001
+# file closed: 0627.asm

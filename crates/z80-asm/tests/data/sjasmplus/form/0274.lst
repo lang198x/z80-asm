@@ -1,0 +1,5 @@
+# file opened: 0274.asm
+1     0000                      org $8000
+2     8000 FD 70 05             LD (IY+$05),B
+3     8003
+# file closed: 0274.asm

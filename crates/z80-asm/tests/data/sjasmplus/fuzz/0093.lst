@@ -1,0 +1,10 @@
+# file opened: 0093.asm
+1     0000                      org $8000
+2     8000 5E                   LD E,(HL)
+3     8001 CB F9                SET 7,C
+4     8003 CB 1A                RR D
+5     8005 A5                   AND L
+6     8006 FD 6A                LD IYL,D
+7     8008 6F                   LD L,A
+8     8009
+# file closed: 0093.asm

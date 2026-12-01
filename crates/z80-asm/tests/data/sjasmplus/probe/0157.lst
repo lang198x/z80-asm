@@ -1,0 +1,10 @@
+# file opened: 0157.asm
+1     0000 7F            db ~(1<<7)
+2     0001 7F FF         dw ~(1<<7)
+3     0003 F8 FF         dw ~1<<2
+4     0005 FB FF         dw ~(1<<2)
+5     0007 FF FF         dw ~1+1
+6     0009 01 00         dw ~~1
+7     000B FF FF         dw ~0
+8     000D
+# file closed: 0157.asm

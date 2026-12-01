@@ -1,0 +1,10 @@
+# file opened: 0027.asm
+1     0000                      org $8000
+2     8000 06 5E                LD B,$5E
+3     8002 DD 60                LD IXH,B
+4     8004 FD 86 6F             ADD A,(IY+$6F)
+5     8007 C3 8D 2E             JP $2E8D
+6     800A CB 7F                BIT 7,A
+7     800C F7                   RST $30
+8     800D
+# file closed: 0027.asm

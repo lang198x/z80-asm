@@ -1,0 +1,10 @@
+# file opened: 0164.asm
+1     0000                      org $8000
+2     8000 DD 68                LD IXL,B
+3     8002 FD A5                AND IYL
+4     8004 CB 23                SLA E
+5     8006 CB 15                RL L
+6     8008 6B                   LD L,E
+7     8009 DD CB 62 76          BIT 6,(IX+$62)
+8     800D
+# file closed: 0164.asm

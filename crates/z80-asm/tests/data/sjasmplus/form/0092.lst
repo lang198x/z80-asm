@@ -1,0 +1,5 @@
+# file opened: 0092.asm
+1     0000                      org $8000
+2     8000 CB 5E                BIT 3,(HL)
+3     8002
+# file closed: 0092.asm

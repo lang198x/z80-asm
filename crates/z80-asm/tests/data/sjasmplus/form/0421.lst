@@ -1,0 +1,5 @@
+# file opened: 0421.asm
+1     0000                      org $8000
+2     8000 FD 2E 12             LD IYL,$12
+3     8003
+# file closed: 0421.asm

@@ -1,0 +1,10 @@
+# file opened: 0143.asm
+1     0000                      org $8000
+2     8000 EA AE 57             JP PE,$57AE
+3     8003 DD 6E F1             LD L,(IX-$0F)
+4     8006 FD A6 ED             AND (IY-$13)
+5     8009 CB 33                SLL E
+6     800B EA 3D 1D             JP PE,$1D3D
+7     800E FD BD                CP IYL
+8     8010
+# file closed: 0143.asm

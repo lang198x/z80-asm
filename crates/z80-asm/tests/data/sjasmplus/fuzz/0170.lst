@@ -1,0 +1,10 @@
+# file opened: 0170.asm
+1     0000                      org $8000
+2     8000 CB BC                RES 7,H
+3     8002 CB 06                RLC (HL)
+4     8004 DD 5C                LD E,IXH
+5     8006 CB 5B                BIT 3,E
+6     8008 CB F9                SET 7,C
+7     800A CB 68                BIT 5,B
+8     800C
+# file closed: 0170.asm

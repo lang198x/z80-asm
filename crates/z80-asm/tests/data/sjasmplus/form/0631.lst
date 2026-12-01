@@ -1,0 +1,5 @@
+# file opened: 0631.asm
+1     0000                      org $8000
+2     8000 FD 9E 05             SBC A,(IY+$05)
+3     8003
+# file closed: 0631.asm

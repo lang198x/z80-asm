@@ -1,0 +1,10 @@
+# file opened: 0117.asm
+1     0000                      org $8000
+2     8000 FD 29                ADD IY,IY
+3     8002 FD CB 92 46          BIT 0,(IY-$6E)
+4     8006 A9                   XOR C
+5     8007 CB DB                SET 3,E
+6     8009 CB 0C                RRC H
+7     800B DD 96 0B             SUB (IX+$0B)
+8     800E
+# file closed: 0117.asm

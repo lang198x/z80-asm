@@ -1,0 +1,7 @@
+# file opened: 0088.asm
+1     0000 00           top	nop
+2     0001 32 00 00     .end	ld (top),a
+3     0004 18 FB        	jr .end
+4     0006 00           	nop
+5     0007
+# file closed: 0088.asm

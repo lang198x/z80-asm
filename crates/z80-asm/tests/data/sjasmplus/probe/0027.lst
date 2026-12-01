@@ -1,0 +1,11 @@
+# file opened: 0027.asm
+1     0000              A1 equ 1
+2     0000              B1 equ 0
+3     0000               IF (A1 = 1) && (B1 = 0)
+4     0000 3E 01         ld a,1
+5     0002               ENDIF
+6     0002               IF !(A1 && B1)
+7     0002 3E 02         ld a,2
+8     0004               ENDIF
+9     0004
+# file closed: 0027.asm

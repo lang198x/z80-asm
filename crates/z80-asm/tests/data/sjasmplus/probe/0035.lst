@@ -1,0 +1,11 @@
+# file opened: 0035.asm
+1     0000               STRUCT Rec
+2     0000 ~            a BYTE 1
+3     0000 ~            pad DS 2
+4     0000 ~            b BYTE 2
+5     0000               ENDS
+6     0000              n equ 3
+7     0000 04 00 00 24  c Rec { n+1, later*2 }
+8     0004              later equ $12
+9     0004
+# file closed: 0035.asm

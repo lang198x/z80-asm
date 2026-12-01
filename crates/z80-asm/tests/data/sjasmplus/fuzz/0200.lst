@@ -1,0 +1,10 @@
+# file opened: 0200.asm
+1     0000                      org $8000
+2     8000 DD AD                XOR IXL
+3     8002 CB 7C                BIT 7,H
+4     8004 CB 84                RES 0,H
+5     8006 DD 75 6F             LD (IX+$6F),L
+6     8009 97                   SUB A
+7     800A DD CB E0 EE          SET 5,(IX-$20)
+8     800E
+# file closed: 0200.asm

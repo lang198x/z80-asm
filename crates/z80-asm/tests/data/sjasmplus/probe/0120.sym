@@ -1,0 +1,2 @@
+foo.bar: EQU 0x000000DD
+g: EQU 0x000000EE

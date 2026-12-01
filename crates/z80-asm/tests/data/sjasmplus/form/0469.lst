@@ -1,0 +1,5 @@
+# file opened: 0469.asm
+1     0000                      org $8000
+2     8000 D3 12                OUT ($12),A
+3     8002
+# file closed: 0469.asm

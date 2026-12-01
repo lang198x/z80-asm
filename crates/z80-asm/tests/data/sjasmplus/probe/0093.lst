@@ -1,0 +1,4 @@
+# file opened: 0093.asm
+1     0000 00 10 E8 03   dw 0x1'000, 1'000
+2     0004
+# file closed: 0093.asm

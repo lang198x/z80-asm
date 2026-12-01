@@ -1,0 +1,4 @@
+# file opened: 0107.asm
+1     0000 62 6B         ld hl,de
+2     0002
+# file closed: 0107.asm

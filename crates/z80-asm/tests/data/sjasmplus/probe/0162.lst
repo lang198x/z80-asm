@@ -1,0 +1,5 @@
+# file opened: 0162.asm
+1     0000 7E            ld a,[hl]
+2     0001 7E            ld a,(hl)
+3     0002
+# file closed: 0162.asm

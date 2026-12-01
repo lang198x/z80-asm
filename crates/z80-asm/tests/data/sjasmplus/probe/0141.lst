@@ -1,0 +1,13 @@
+# file opened: 0141.asm
+1     0000               MACRO m v
+2     0000 ~            .l djnz .l
+3     0000 ~             ld a,v
+4     0000               ENDM
+5     0000               m 5
+5     0000 10 FE       >.l djnz .l
+5     0002 3E 05       > ld a,5
+6     0004               m 6
+6     0004 10 FE       >.l djnz .l
+6     0006 3E 06       > ld a,6
+7     0008
+# file closed: 0141.asm

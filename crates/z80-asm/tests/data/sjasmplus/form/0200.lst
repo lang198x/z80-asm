@@ -1,0 +1,5 @@
+# file opened: 0200.asm
+1     0000                      org $8000
+2     8000 EB                   EX DE,HL
+3     8001
+# file closed: 0200.asm

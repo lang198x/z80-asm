@@ -1,0 +1,10 @@
+# file opened: 0156.asm
+1     0000                      org $8000
+2     8000 FD CB 79 1E          RR (IY+$79)
+3     8004 FD B4                OR IYH
+4     8006 DD 23                INC IX
+5     8008 DD 77 06             LD (IX+$06),A
+6     800B FD 23                INC IY
+7     800D AB                   XOR E
+8     800E
+# file closed: 0156.asm

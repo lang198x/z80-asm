@@ -1,0 +1,12 @@
+# file opened: 0160.asm
+ 1    0000               IF 0
+ 2    0000 ~             DEFINE SKDEF
+ 3    0000               ENDIF
+ 4    0000               IFDEF SKDEF
+ 5    0000 ~             ld a,1
+ 6    0000               ENDIF
+ 7    0000               IFNDEF SKDEF
+ 8    0000 3E 02         ld a,2
+ 9    0002               ENDIF
+10    0002
+# file closed: 0160.asm

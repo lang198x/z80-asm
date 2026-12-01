@@ -1,0 +1,9 @@
+# file opened: 0129.asm
+1     0000               MACRO m1 v
+2     0000 ~             ld a,v
+3     0000               ENDM
+4     0000              lbl: m1 9
+4     0000 3E 09       > ld a,9
+5     0002 21 00 00      ld hl,lbl
+6     0005
+# file closed: 0129.asm

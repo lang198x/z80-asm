@@ -1,0 +1,5 @@
+# file opened: 0032.asm
+1     0000                      org $8000
+2     8000 FD 85                ADD A,IYL
+3     8002
+# file closed: 0032.asm

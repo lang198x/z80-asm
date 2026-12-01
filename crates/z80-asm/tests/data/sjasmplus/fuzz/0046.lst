@@ -1,0 +1,10 @@
+# file opened: 0046.asm
+1     0000                      org $8000
+2     8000 4C                   LD C,H
+3     8001 DD 4E 87             LD C,(IX-$79)
+4     8004 5B                   LD E,E
+5     8005 06 DA                LD B,$DA
+6     8007 CB 33                SLL E
+7     8009 D6 A1                SUB $A1
+8     800B
+# file closed: 0046.asm

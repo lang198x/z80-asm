@@ -1,0 +1,10 @@
+# file opened: 0163.asm
+1     0000                      org $8000
+2     8000 FD CB 3C 8E          RES 1,(IY+$3C)
+3     8004 CB FA                SET 7,D
+4     8006 DD 35 F5             DEC (IX-$0B)
+5     8009 DD E5                PUSH IX
+6     800B CB 8A                RES 1,D
+7     800D 61                   LD H,C
+8     800E
+# file closed: 0163.asm

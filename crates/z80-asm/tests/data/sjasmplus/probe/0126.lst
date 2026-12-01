@@ -1,0 +1,5 @@
+# file opened: 0126.asm
+1     0000 13 35 FF FE   db high 1234h+1, low 1234h+1, high -1, low -2, high 12345678h, 2*high 300h, high 300h*2
+1     0004 56 06 06
+2     0007
+# file closed: 0126.asm

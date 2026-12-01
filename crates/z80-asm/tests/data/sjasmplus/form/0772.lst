@@ -1,0 +1,5 @@
+# file opened: 0772.asm
+1     0000                      org $8000
+2     8000 97                   SUB A
+3     8001
+# file closed: 0772.asm

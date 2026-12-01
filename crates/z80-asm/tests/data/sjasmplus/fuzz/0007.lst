@@ -1,0 +1,10 @@
+# file opened: 0007.asm
+1     0000                      org $8000
+2     8000 FD 65                LD IYH,IYL
+3     8002 CB 15                RL L
+4     8004 43                   LD B,E
+5     8005 6C                   LD L,H
+6     8006 CB D3                SET 2,E
+7     8008 CB 52                BIT 2,D
+8     800A
+# file closed: 0007.asm

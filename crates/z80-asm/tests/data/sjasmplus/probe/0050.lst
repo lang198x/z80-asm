@@ -1,0 +1,7 @@
+# file opened: 0050.asm
+1     0000 00           later: nop
+2     0001               IF later
+3     0001 ~             ld a,1
+4     0001               ENDIF
+5     0001
+# file closed: 0050.asm
