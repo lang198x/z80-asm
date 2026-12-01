@@ -1,19 +1,18 @@
 //! Preprocessing: turning the files a person wrote into the lines an
 //! assembler reads.
 //!
-//! The first stage is [`Program::load`], which splices every `INCLUDE` into
-//! one text. The second is the [`Expander`], which runs the program's lines,
-//! with its macros, repeats and conditionals, and hands each line that
-//! assembles to a [`Host`].
+//! For PasmoNext, the first stage is [`Program::load`], which splices every
+//! `INCLUDE` into one text. The second is the [`Expander`], which runs the
+//! program's lines, with its macros, repeats and conditionals, and hands
+//! each line that assembles to a [`Host`].
+//!
+//! SjASMPlus preprocesses as it reads, one piece of a line at a time, so its
+//! programs run with [`sjasmplus::Runner`] instead.
 
 mod expander;
 mod head;
 mod include;
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "crate-private until step 4 makes it public")
-)]
-mod sjasmplus;
+pub mod sjasmplus;
 mod substitute;
 
 pub use expander::{ActiveLine, Block, Call, Expander, Host, Limits, Location};

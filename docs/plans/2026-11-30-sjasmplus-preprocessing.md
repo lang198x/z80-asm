@@ -412,9 +412,76 @@ Each pass of a repeat is listed.
 - **It must be able to fail.** Before it is trusted, a deliberate break,
   such as inverting a condition or dropping a macro line, must turn it
   red.
-- **Open for 4f's own design.** Where the corpus and its fixtures live,
-  since they are Asm198x's verdict sources, and whether the curriculum
-  programs due for removal stay in it.
+
+### 4f: agreed 2026-12-01
+
+Agreed with Steve on 2026-12-01, settling what 4f left open.
+
+**The public surface.** Making only the profile public would leave the
+runner unreachable, and the public `Expander`, which is PasmoNext's, would
+run SjASMPlus source by PasmoNext's rules without a word. So 4f makes both
+public, and Asm198x's step 5 drives the runner:
+
+- `Profile::SJASMPLUS_1_24_0` and `Profile::with_zxnext`.
+- `expand::sjasmplus::Runner`, made once per pass from the root file's path
+  and text, the include search paths, a loader and a SjASMPlus profile. It
+  hands over the same `ActiveLine` the PasmoNext expander does, and gives
+  its diagnostics and provenance. It refuses a profile that is not
+  SjASMPlus's.
+- `expand::sjasmplus::Host`, the runner's own host: conditions, repeat
+  counts and indexes, array indexes, `IFUSED`, and macro entry and exit.
+  `Evaluated` gets a constructor, so a host outside this crate can build
+  one.
+- `expand::sjasmplus::Defines`: SjASMPlus's predefined names for a pass,
+  to which the caller adds its own, such as `-D` options, `__DATE__` and
+  `__TIME__`.
+- The PasmoNext `Expander` refuses the SjASMPlus profile with
+  `ParseError::Unsupported`, which names the tool and version. `ParseError`
+  is `#[non_exhaustive]`, so the new variant breaks nothing. `format` and
+  `predefine` refuse it too: on SjASMPlus source the formatter dropped
+  `: nop` after a statement and moved code into a block comment, and
+  SjASMPlus's `-D` defines text, which `Defines::define` does. Lowering
+  stays PasmoNext's until Asm198x's step 5.
+
+**Where the fixtures live.** In this repository, under
+`crates/z80-asm/tests/data/sjasmplus/`, and out of the published crate.
+Asm198x's verdict sources are read through its `verdict-corpus` crate,
+which is never published, and links between repositories go only through
+published versions, so a copy is what lets this test stand in this
+repository's CI. Each source sits beside SjASMPlus 1.24.0's untouched
+listing and symbol table, as the evidence. A script in `scripts/` rebuilds
+them from an Asm198x checkout and refuses any SjASMPlus but 1.24.0. It
+writes a manifest naming the Asm198x commit the sources came from, the
+SjASMPlus version, and the expected count for each suite and outcome; the
+test fails if a count drops, so leaving sources out is a change to the
+manifest, not a quiet filter.
+
+**The curriculum programs due for removal stay out.** Gloaming and The
+Long Night are 96 of the 161 curriculum programs. They are due for
+removal and are not built on, and with them the fixtures would be about
+12 MB rather than about 4 MB. The manifest records that they are left out.
+The gate counts 1,196 `bytes` and 65 `digest` sources. Measured with
+SjASMPlus 1.24.0 on 2026-12-01:
+
+| Suite | Sources | Source text | Listing and symbols |
+|---|---|---|---|
+| form | 826 | 0.03 MB | 0.11 MB |
+| fuzz | 200 | 0.02 MB | 0.07 MB |
+| probe | 170 | 0.01 MB | 0.05 MB |
+| curriculum, kept | 65 | 1.1 MB | 2.5 MB |
+| curriculum, Gloaming and The Long Night | 96 | 3.0 MB | 5.5 MB |
+
+The form and fuzz sources are mostly one instruction, so the probes and the
+curriculum programs carry most of the check.
+
+**Two pull requests.**
+
+1. The public surface above, documented, with the fuzz targets running both
+   profiles: lexing and parsing with each, and expanding with the PasmoNext
+   expander and the SjASMPlus runner. Lowering stays PasmoNext's, as the
+   SjASMPlus walk is Asm198x's step 5.
+2. The recording script, the fixtures and manifest, and the comparison test
+   with its host, shown able to fail.
 
 Each is verified by unit tests of measured cases, citing the probe or the
 source line, and by PasmoNext's unchanged corpus.

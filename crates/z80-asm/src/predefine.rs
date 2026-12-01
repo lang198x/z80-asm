@@ -23,12 +23,19 @@ use crate::{Profile, kinds, lex};
 /// assert!(predefine("size=1+1", profile).is_err());
 /// ```
 ///
+/// SjASMPlus's `-D` defines text rather than a symbol, so it is
+/// [`crate::expand::sjasmplus::Defines::define`] instead, and this refuses
+/// SjASMPlus's profile.
+///
 /// # Errors
 ///
 /// PasmoNext's message, if it refuses `text`: the name is not one a label
 /// could have, the value is not a number, or something else follows the
 /// name.
 pub fn predefine(text: &str, profile: Profile) -> Result<(String, i64), String> {
+    if profile.is_sjasmplus() {
+        return Err("SjASMPlus defines text with `-D`: use `Defines::define`".to_owned());
+    }
     let lexed = lex(text, profile);
     let mut at = 0;
     let mut tokens = lexed

@@ -63,7 +63,8 @@ fn a_label_comes_before_a_dot_repeater() {
         |_: &str| None,
         Profile::SJASMPLUS_1_24_0,
         Defines::default(),
-    );
+    )
+    .expect("a SjASMPlus profile");
     assert!(runner.next_line(&mut host).expect("the label").label_only());
     assert_eq!(host.evaluated, 0);
     assert!(runner.next_line(&mut host).is_some());
@@ -149,7 +150,8 @@ fn the_next_copy_waits_for_the_last_copys_block() {
         |_: &str| None,
         Profile::SJASMPLUS_1_24_0,
         Defines::default(),
-    );
+    )
+    .expect("a SjASMPlus profile");
     assert!(runner.next_line(&mut host).is_some());
     assert_eq!(host.evaluated, 2);
     assert!(runner.next_line(&mut host).is_some());
@@ -311,7 +313,8 @@ fn copies_count_towards_the_repeated_lines() {
         |_: &str| None,
         Profile::SJASMPLUS_1_24_0,
         Defines::default(),
-    );
+    )
+    .expect("a SjASMPlus profile");
     runner.max_repeated = 20;
     let mut count = 0;
     while runner.next_line(&mut host).is_some() {

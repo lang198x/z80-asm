@@ -249,7 +249,8 @@ fn a_label_on_a_repeat_line_reaches_the_host_first() {
         |_: &str| None,
         Profile::SJASMPLUS_1_24_0,
         Defines::default(),
-    );
+    )
+    .expect("a SjASMPlus profile");
     let label = runner.next_line(&mut host).expect("the label");
     assert!(label.label_only());
     assert_eq!(host.evaluated, 0);
@@ -449,7 +450,8 @@ fn lines_brought_in_trace_back_to_the_body_and_the_repeat() {
         |_: &str| None,
         Profile::SJASMPLUS_1_24_0,
         Defines::default(),
-    );
+    )
+    .expect("a SjASMPlus profile");
     let mut host = TestHost::default();
     let _ = runner.next_line(&mut host).expect("the first pass");
     let line = runner.next_line(&mut host).expect("the second pass");
@@ -483,7 +485,8 @@ fn too_many_repeated_lines_stop_the_run() {
         |_: &str| None,
         Profile::SJASMPLUS_1_24_0,
         Defines::default(),
-    );
+    )
+    .expect("a SjASMPlus profile");
     runner.max_repeated = 20;
     let mut count = 0;
     while runner.next_line(&mut host).is_some() {

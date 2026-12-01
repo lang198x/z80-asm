@@ -154,10 +154,6 @@ impl Drop for Running {
 
 impl ActiveLine {
     /// A line outside any macro, repeat or structure, at `offset` in `text`.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "crate-private until step 4 makes it public")
-    )]
     pub(crate) fn plain(line: Line, text: TextId, offset: TextSize, label_only: bool) -> Self {
         Self {
             line,
@@ -343,7 +339,9 @@ impl Expander {
     ///
     /// # Errors
     ///
-    /// Fails only if the program's text is too long to parse.
+    /// Fails if the program's text is too long to parse, or with
+    /// [`ParseError::Unsupported`] for a profile this expander does not run,
+    /// such as SjASMPlus's.
     pub fn new(program: Program, profile: Profile) -> Result<Self, ParseError> {
         Self::with_limits(program, profile, Limits::default())
     }
@@ -352,12 +350,17 @@ impl Expander {
     ///
     /// # Errors
     ///
-    /// Fails only if the program's text is too long to parse.
+    /// Fails if the program's text is too long to parse, or with
+    /// [`ParseError::Unsupported`] for a profile this expander does not run,
+    /// such as SjASMPlus's.
     pub fn with_limits(
         program: Program,
         profile: Profile,
         limits: Limits,
     ) -> Result<Self, ParseError> {
+        if profile.is_sjasmplus() {
+            return Err(ParseError::unsupported(profile));
+        }
         let text = program.text().to_owned();
         let id = TextId::Expansion(program.id());
         let provenance = program.provenance().clone();

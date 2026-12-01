@@ -99,3 +99,21 @@ proptest! {
         prop_assert_eq!(meaning(&fmt(&text)), meaning(&text));
     }
 }
+
+#[test]
+fn sjasmpluss_profile_is_not_formatted_yet() {
+    // It would lose `: nop`, and move `db 1` into the block comment.
+    let profile = Profile::SJASMPLUS_1_24_0;
+    let text = " ld a,1 : nop\n /* a\n b */ db 1\n";
+    assert_eq!(
+        format(text, profile),
+        Err(ParseError::Unsupported {
+            tool: "SjASMPlus",
+            version: "1.24.0"
+        })
+    );
+    assert_eq!(
+        ParseError::unsupported(profile).to_string(),
+        "SjASMPlus 1.24.0 is not supported here"
+    );
+}

@@ -97,7 +97,8 @@ fn run_files(files: &[(&str, &str)], host: &mut TestHost) -> Run {
         |path: &str| files.get(path).map(|text| (*text).to_owned()),
         Profile::SJASMPLUS_1_24_0,
         predefined(3, 0, 0),
-    );
+    )
+    .expect("a SjASMPlus profile");
     let mut lines = Vec::new();
     while let Some(line) = runner.next_line(host) {
         let text = line.line().syntax().text().trim().to_owned();
@@ -378,7 +379,8 @@ fn a_label_reaches_the_host_before_its_condition() {
         |_: &str| None,
         Profile::SJASMPLUS_1_24_0,
         Defines::default(),
-    );
+    )
+    .expect("a SjASMPlus profile");
     let mut host = TestHost {
         values: HashMap::from([("x".to_owned(), 1)]),
         ..TestHost::default()
@@ -471,6 +473,50 @@ fn define_and_undefine_change_what_is_substituted() {
 fn a_comment_trims_a_defines_trailing_spaces() {
     assert_eq!(lines(" DEFINE X 1   ; c\n db X,2\n"), ["db 1,2"]);
     assert_eq!(lines(" DEFINE X 1   \n db X,2\n"), ["db 1   ,2"]);
+}
+
+#[test]
+fn only_sjasmpluss_profile_runs() {
+    let runner = Runner::new(
+        "main.asm",
+        " nop\n",
+        Vec::new(),
+        |_: &str| None,
+        Profile::PASMONEXT_0_1_3,
+        Defines::default(),
+    );
+    assert_eq!(
+        runner.err(),
+        Some(ParseError::Unsupported {
+            tool: "PasmoNext",
+            version: "0.1.3"
+        })
+    );
+}
+
+#[test]
+fn a_caller_defines_text_as_d_does() {
+    // `-DX=5 -DFLAG` with `db X` and `IFDEF FLAG`, `db 1`: 05 01.
+    let mut defines = Defines::predefined(3, 0, 0);
+    defines.define("X", "5");
+    defines.define("FLAG", "1");
+    let mut host = TestHost::default();
+    let mut runner = Runner::new(
+        "main.asm",
+        " db X\n IFDEF FLAG\n db 1\n ENDIF\n",
+        Vec::new(),
+        |_: &str| None,
+        Profile::SJASMPLUS_1_24_0,
+        defines,
+    )
+    .expect("a SjASMPlus profile");
+    let mut lines = Vec::new();
+    while let Some(line) = runner.next_line(&mut host) {
+        lines.push(line.line().syntax().text().trim().to_owned());
+    }
+    assert_eq!(lines, ["db 5", "db 1"]);
+    let evaluated = Evaluated::new(-1, true);
+    assert_eq!((evaluated.value(), evaluated.forward()), (-1, true));
 }
 
 #[test]
@@ -601,7 +647,8 @@ fn every_line_traces_through_its_substitution() {
         |_: &str| None,
         Profile::SJASMPLUS_1_24_0,
         Defines::default(),
-    );
+    )
+    .expect("a SjASMPlus profile");
     let line = runner.next_line(&mut TestHost::default()).expect("a line");
     let five = line.line().syntax().text().find('5').expect("substituted");
     let at = Span::new(

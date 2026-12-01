@@ -34,18 +34,18 @@ use super::line::line;
 use super::reader::Reader;
 use super::substitute::{Defines, Problem, Substituted, Substituter, Value};
 use super::traced::Traced;
-use crate::Profile;
 use crate::ast::{Expr, Line, SourceFile, Statement, View};
 use crate::expand::ActiveLine;
 use crate::parser::{Known, parse_known};
+use crate::{ParseError, Profile};
 
 use conditional::{Block, Kind};
 use dot::Dot;
 use macros::{BodyLine, Call, Macro};
 use repeats::{Collecting, MAX_REPEATED, Repeat};
 
-/// What the runner needs from the assembler.
-pub(crate) trait Host {
+/// What the [`Runner`] needs from the assembler running it.
+pub trait Host {
     /// Evaluates `expr` with what the host knows in this pass, for an `IF`,
     /// `IFN` or `ELSEIF`. A label with no value yet is not an error here:
     /// SjASMPlus warns and carries on.
@@ -98,13 +98,34 @@ pub(crate) trait Host {
 
 /// The value of a repeat's count or condition.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Evaluated {
+pub struct Evaluated {
     /// The value, using what each label is worth in this pass.
     pub(crate) value: i64,
     /// Whether a label in the expression has no value yet in this pass.
     /// SjASMPlus refuses such a count, though it still uses the value, and
     /// stops a `WHILE` whose condition has one.
     pub(crate) forward: bool,
+}
+
+impl Evaluated {
+    /// A `value`, and whether a label in its expression has no value yet in
+    /// this pass.
+    #[must_use]
+    pub const fn new(value: i64, forward: bool) -> Self {
+        Self { value, forward }
+    }
+
+    /// Returns the value.
+    #[must_use]
+    pub const fn value(self) -> i64 {
+        self.value
+    }
+
+    /// Returns whether a label in the expression has no value yet.
+    #[must_use]
+    pub const fn forward(self) -> bool {
+        self.forward
+    }
 }
 
 /// A line read from a file or a macro's body, before substitution.
@@ -165,8 +186,56 @@ enum Pending {
     Dot(Parsed, usize, u32),
 }
 
-/// Runs a SjASMPlus program for one pass.
-pub(crate) struct Runner<L> {
+/// Runs a SjASMPlus 1.24.0 program for one pass.
+///
+/// It reads the program a piece at a time, as SjASMPlus does, and runs its
+/// conditionals, macros, repeats, defines and includes. Each line that
+/// assembles comes back from [`Runner::next_line`], with any label first on
+/// a line of its own when a directive follows it, so the label is defined
+/// before the directive asks about it. Lua is reported as unsupported.
+///
+/// ```
+/// use lang198x_z80_asm::Profile;
+/// use lang198x_z80_asm::ast::{Expr, View};
+/// use lang198x_z80_asm::expand::sjasmplus::{Defines, Evaluated, Host, Runner};
+///
+/// /// Knows numbers and nothing else.
+/// struct Numbers;
+///
+/// impl Host for Numbers {
+///     fn evaluate(&mut self, expr: &Expr) -> Result<i64, String> {
+///         let text = expr.syntax().text();
+///         text.trim().parse().map_err(|_| format!("no value for {text}"))
+///     }
+///     fn is_used(&mut self, _: Option<&str>) -> bool {
+///         false
+///     }
+///     fn evaluate_repeat(&mut self, expr: &Expr) -> Result<Evaluated, String> {
+///         self.evaluate(expr).map(|value| Evaluated::new(value, false))
+///     }
+///     fn set_index(&mut self, _: &str, _: i64) -> Result<(), String> {
+///         Ok(())
+///     }
+/// }
+///
+/// let text = " DEFINE X 2\n DUP X\n nop\n EDUP\n IF 0\n halt\n ENDIF\n";
+/// let mut runner = Runner::new(
+///     "main.asm",
+///     text,
+///     Vec::new(),
+///     |_: &str| None,
+///     Profile::SJASMPLUS_1_24_0,
+///     Defines::predefined(3, 0, 0),
+/// )
+/// .expect("a SjASMPlus profile");
+/// let mut lines = Vec::new();
+/// while let Some(line) = runner.next_line(&mut Numbers) {
+///     lines.push(line.line().syntax().text().trim().to_owned());
+/// }
+/// assert_eq!(lines, ["nop", "nop"]);
+/// assert!(runner.diagnostics().is_empty());
+/// ```
+pub struct Runner<L> {
     reader: Reader<L>,
     profile: Profile,
     provenance: Provenance,
@@ -195,18 +264,29 @@ pub(crate) struct Runner<L> {
 }
 
 impl<L: FnMut(&str) -> Option<String>> Runner<L> {
-    /// Prepares to run `text`, the root file named `path`, with `defines`
-    /// in force. [`predefined`] gives the ones SjASMPlus starts each pass
-    /// with. `search_paths` and `loader` find included files, as
-    /// [`Reader::new`] says.
-    pub(crate) fn new(
+    /// Prepares to run `text`, the root file named `path`, with `profile`
+    /// and with `defines` in force. [`Defines::predefined`] gives the ones
+    /// SjASMPlus starts each pass with.
+    ///
+    /// `loader` reads an included file, given a path, or returns `None` if
+    /// there is none. An `INCLUDE "name"` tries `name` beside the file that
+    /// includes it, then in each of `search_paths`; `INCLUDE <name>` tries
+    /// only `search_paths`.
+    ///
+    /// # Errors
+    ///
+    /// [`ParseError::Unsupported`] if `profile` is not SjASMPlus's.
+    pub fn new(
         path: &str,
         text: &str,
         search_paths: Vec<String>,
         loader: L,
         profile: Profile,
         defines: Defines,
-    ) -> Self {
+    ) -> Result<Self, ParseError> {
+        if !profile.is_sjasmplus() {
+            return Err(ParseError::unsupported(profile));
+        }
         let mut runner = Self {
             reader: Reader::new(path, text, search_paths, loader),
             profile,
@@ -231,21 +311,28 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             diagnostics: Vec::new(),
         };
         runner.set_file_defines(true);
-        runner
+        Ok(runner)
     }
 
-    /// Returns where every expansion's text came from.
-    pub(crate) fn provenance(&self) -> &Provenance {
+    /// Returns where every expansion's text came from, so a line's span
+    /// leads back to the files.
+    #[must_use]
+    pub fn provenance(&self) -> &Provenance {
         &self.provenance
     }
 
     /// Returns the defines in force.
+    #[cfg(test)]
     pub(crate) fn defines(&self) -> &Defines {
         &self.defines
     }
 
-    /// Returns the problems found so far: the reader's, then the runner's.
-    pub(crate) fn diagnostics(&self) -> Vec<(TextId, Diagnostic)> {
+    /// Returns the problems found so far, each in the text it is in: the
+    /// reader's, then the runner's. Problems on lines the runner hands over
+    /// are reported only before the directive's keyword; the rest of such a
+    /// line is the caller's to check.
+    #[must_use]
+    pub fn diagnostics(&self) -> Vec<(TextId, Diagnostic)> {
         self.reader
             .diagnostics()
             .iter()
@@ -256,7 +343,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
 
     /// Runs lines until one is for the host, and returns it. Returns `None`
     /// once the program has finished.
-    pub(crate) fn next_line(&mut self, host: &mut dyn Host) -> Option<ActiveLine> {
+    pub fn next_line(&mut self, host: &mut dyn Host) -> Option<ActiveLine> {
         loop {
             if let Some(line) = self.queue.pop_front() {
                 return Some(line);
@@ -833,6 +920,22 @@ fn open_braces(text: &Traced) -> i64 {
         }
     }
     depth
+}
+
+impl Defines {
+    /// The defines SjASMPlus 1.24.0 starts a pass with: pass `pass`, 1 to
+    /// 3, with `errors` and `warnings` counted before it. `__DATE__` and
+    /// `__TIME__` are left for the caller, which knows the time.
+    #[must_use]
+    pub fn predefined(pass: u32, errors: u32, warnings: u32) -> Self {
+        predefined(pass, errors, warnings)
+    }
+
+    /// Defines `name` as the text `value`, as `-Dname=value` does, replacing
+    /// any value it had. Use `1` for `-Dname` alone.
+    pub fn define(&mut self, name: &str, value: &str) {
+        self.set(name, Value::Text(made(value, nowhere())));
+    }
 }
 
 /// The defines SjASMPlus 1.24.0 starts each pass with, for pass `pass`,

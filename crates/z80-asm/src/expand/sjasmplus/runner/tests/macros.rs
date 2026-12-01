@@ -301,7 +301,8 @@ fn a_label_on_a_call_reaches_the_host_first() {
         |_: &str| None,
         Profile::SJASMPLUS_1_24_0,
         Defines::default(),
-    );
+    )
+    .expect("a SjASMPlus profile");
     let label = runner.next_line(&mut host).expect("the label");
     assert!(label.label_only());
     assert!(host.events.is_empty());
@@ -344,7 +345,8 @@ fn arguments_trace_back_through_the_call() {
         |_: &str| None,
         Profile::SJASMPLUS_1_24_0,
         Defines::default(),
-    );
+    )
+    .expect("a SjASMPlus profile");
     let line = runner.next_line(&mut TestHost::default()).expect("a line");
     let five = line.line().syntax().text().find('5').expect("substituted");
     let at = Span::new(

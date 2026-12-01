@@ -60,9 +60,15 @@ pub(crate) enum Value {
     Array(Vec<Traced>),
 }
 
-/// The defines in force.
+/// The defines a SjASMPlus program starts a pass with, and those it defines
+/// as it runs.
+///
+/// Start from [`Defines::predefined`], which holds the names SjASMPlus
+/// defines itself, and add the caller's own with [`Defines::define`]: `-D`
+/// options, and `__DATE__` and `__TIME__`, which depend on the time.
+/// `Default` gives none at all.
 #[derive(Debug, Clone, Default)]
-pub(crate) struct Defines {
+pub struct Defines {
     values: HashMap<String, Value>,
     counter: i64,
     /// The longest name ever defined. A longer run of name parts cannot
