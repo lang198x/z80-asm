@@ -9,6 +9,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.3.9](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.8...lang198x-z80-asm-v0.3.9) - 2026-12-01
 
+SjASMPlus 1.24.0 becomes public. `Profile::SJASMPLUS_1_24_0` and
+`Profile::with_zxnext` lex and parse SjASMPlus source, and
+`expand::sjasmplus::Runner` runs its programs one pass at a time, with
+its own `Host`, `Evaluated` and `Defines`. The profile is not yet
+supported in the sense this crate uses: Asm198x's walk and byte gate for
+it come next. `Expander`, `format` and `predefine` refuse it, and the
+runner refuses any other profile, with the new
+`ParseError::Unsupported`; `ParseError` was already `#[non_exhaustive]`,
+so nothing breaks. Fuzzing the runner found a macro calling itself could
+run out of memory, which is fixed. PasmoNext's tokens, trees and
+diagnostics are unchanged.
+
 ### Added
 
 - make the SjASMPlus 1.24.0 profile and runner public
