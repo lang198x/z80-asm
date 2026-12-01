@@ -11,21 +11,39 @@
 //! - The rest of the line is substituted again each time, after the
 //!   substitution of the whole line, and may hold another dot repeater, a
 //!   macro call or a `DUP`.
-//!
-//! The runner runs it as a repeat of one line, so a conditional or `MACRO`
-//! in it behaves as in a `DUP` body. SjASMPlus instead reads the lines after
-//! it for an `IF` or `MACRO` there; no program is known to need that.
+//! - Each copy runs where the dot repeater stands. A copy that reads on
+//!   reads the lines after the dot repeater, from the file, macro or repeat
+//!   it is in, before the next copy runs. So `.2 IF 1` takes the next block
+//!   up to `ENDIF`, then the block after that; `.2 MACRO m` defines `m` from
+//!   the lines after it, then is refused, as `m` is taken.
+//! - A copy is never an `ELSE`, `ELSEIF` or `ENDIF` of a block around it,
+//!   and never joins the lines after it to close a `{`.
+//! - Copies still run after `END`.
 
-use lang198x_syntax::Origin;
+use lang198x_syntax::{Origin, Span};
 
 use super::super::traced::Traced;
 use super::super::words::{is_blank, skip_blanks};
 use super::macros::BodyLine;
-use super::repeats::{Repeat, count};
-use super::{Frame, Host, Parsed, Runner, Source};
+use super::repeats::count;
+use super::{Host, Parsed, RawLine, Runner, brought_in};
 use crate::Profile;
 use crate::ast::{Expr, SourceFile, Statement, View};
 use crate::parser::{Known, parse_known};
+
+/// A dot repeater with copies still to run, kept in the frame it was
+/// written in.
+pub(super) struct Dot {
+    /// The rest of the line, which each copy runs.
+    line: BodyLine,
+    /// How many copies are still to run.
+    left: i32,
+    /// The dot repeater's line.
+    site: Span,
+    /// How many blocks its frame had open when it started. While a copy's
+    /// block is open, the next copy waits.
+    blocks: usize,
+}
 
 /// Where a dot repeater starts in `parsed`, if it is one. The parser reads
 /// one as a macro call, named `.3` or `.` before a bracket.
@@ -103,15 +121,67 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
         );
         let rest = self.copy(parsed, skip_blanks(bytes, count_end), bytes.len());
         raw.push_range(&rest, 0, rest.len());
-        let body = BodyLine {
-            raw,
-            line,
-            size_tag: false,
+        let Some(frame) = self.frames.last_mut() else {
+            return;
         };
-        self.frames.push(Frame {
-            source: Source::Repeat(Repeat::counted(times, whole, body)),
-            blocks: Vec::new(),
+        frame.dots.push(Dot {
+            line: BodyLine {
+                raw,
+                line,
+                size_tag: false,
+            },
+            left: times,
+            site: whole,
+            blocks: frame.blocks.len(),
         });
+    }
+
+    /// The next copy of the innermost frame's innermost dot repeater, if
+    /// one is ready. A copy waits while the block or `LUA` block the last
+    /// copy opened is open, unless `END` has run, after which SjASMPlus
+    /// reads no more lines.
+    pub(super) fn next_copy(&mut self) -> Option<RawLine> {
+        let frame = self.frames.last_mut()?;
+        let dot = frame.dots.last_mut()?;
+        if !self.ended && (self.lua || frame.blocks.len() > dot.blocks) {
+            return None;
+        }
+        dot.left -= 1;
+        self.repeated += 1;
+        let mut raw = brought_in(&dot.line, dot.site);
+        raw.copy = true;
+        if dot.left < 1 {
+            frame.dots.pop();
+        }
+        Some(raw)
+    }
+
+    /// Whether the innermost frame has a dot repeater with copies to run.
+    pub(super) fn has_copies(&self) -> bool {
+        self.frames
+            .last()
+            .is_some_and(|frame| !frame.dots.is_empty())
+    }
+
+    /// The innermost frame has no more lines while a copy waits. Reports
+    /// what the last copy left open, as SjASMPlus's `ReadFile` finds no
+    /// `ENDIF` for it, so the next copy can run. Returns whether one waits.
+    pub(super) fn release_copy(&mut self) -> bool {
+        let Some(frame) = self.frames.last_mut() else {
+            return false;
+        };
+        let Some(dot) = frame.dots.last() else {
+            return false;
+        };
+        let open = frame.blocks.split_off(dot.blocks.min(frame.blocks.len()));
+        self.lua = false;
+        for block in open.into_iter().rev() {
+            self.report(
+                block.site,
+                format!("this {} has no ENDIF", block.kind.name()),
+            );
+        }
+        true
     }
 }
 

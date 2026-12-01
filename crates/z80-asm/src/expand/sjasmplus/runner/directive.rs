@@ -100,6 +100,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             self.frames.push(Frame {
                 source: Source::File,
                 blocks: Vec::new(),
+                dots: Vec::new(),
             });
             self.set_file_defines(false);
         }

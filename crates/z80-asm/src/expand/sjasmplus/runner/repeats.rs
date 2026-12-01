@@ -90,23 +90,6 @@ pub(super) struct Repeat {
 }
 
 impl Repeat {
-    /// A repeat of `body` `times` times, started at `site`, ready for its
-    /// first pass.
-    pub(super) fn counted(times: i32, site: Span, body: BodyLine) -> Self {
-        Self {
-            start: Start {
-                name: "dot repeater",
-                test: Test::Count,
-                left: times,
-                index: None,
-                site,
-            },
-            next: 1,
-            body: Rc::new([body]),
-            passes: 0,
-        }
-    }
-
     /// The line that started it.
     pub(super) fn site(&self) -> Span {
         self.start.site
@@ -292,6 +275,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
                         passes: 0,
                     }),
                     blocks: Vec::new(),
+                    dots: Vec::new(),
                 });
                 return;
             }

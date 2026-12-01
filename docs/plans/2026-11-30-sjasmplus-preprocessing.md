@@ -318,6 +318,12 @@ while reading `ParseDirective`, so 4e covers it. Measured on SjASMPlus
 | `.3 nop`, `.(2) db 1`, `.2 .2 db 2`, `.(2)nop`, `.0x3 nop` | 3, 2, 4, 2 and 3 times |
 | `.3nop`, `.(2 nop`, `.2`; `.0 nop` | refused, and the line does nothing |
 | `.X nop` with `X` defined; `.2 m 5`; `.2 DUP 2` | substituted first; a macro call; a `DUP` that reads its own second line |
+| `.2 IF 1`, `nop`, `ENDIF`, `ld a,1`, `ENDIF` | `00 3E 01`: each copy's `IF` takes the next block; the same in a `DUP` or macro |
+| `.3 IF 1`, `nop`, `ENDIF`, then the end of the file, a `DUP` pass or a macro | `00`, then "No ENDIF" for each copy after the first |
+| `.2 MACRO m`, `nop`, `ENDM` | the first copy defines `m`; the second is refused as a duplicate and reads nothing; in a `DUP`, both are refused |
+| `IF 1`, `.2 ENDIF`, `nop`, `ENDIF` | each copy refused as an `ENDIF` with no `IF`; the block ends at the real `ENDIF`; in a `DUP`, each copy ends the repeat |
+| `.2 s {`, `1 }`, for a structure `s` | "closing } missing" for each copy: a copy reads no lines to close a brace |
+| `.3 m`, where `m` runs `END` | all three copies run, `END` and all |
 
 A repeat's body is read raw into the runner, which then pushes a repeat
 frame beside the file and macro frames. Reading is global, not part of a
@@ -328,10 +334,12 @@ sets an index through `set_index`. The runner stops with an unsupported
 report once repeats have run 10,000,000 lines in a pass, as PasmoNext's
 expander does; SjASMPlus sets no limit.
 
-The dot repeater runs as a repeat of one line. In SjASMPlus an `IF` or
-`MACRO` after a dot repeater reads the lines that follow it from the file,
-while the runner reads them as in a `DUP` body. No program is known to
-need that.
+The dot repeater's copies wait in the frame it was written in. Each copy
+runs as a line of that frame, and a copy that reads on, an `IF`, `MACRO`,
+`DUP` or `LUA`, reads the lines after the dot repeater before the next copy
+runs, as `ParseDirective` parses each copy where it stands. 4e first ran
+the dot repeater as a repeat of one line, which refused every `IF` or
+`MACRO` after it; the cases above were measured to fix that.
 
 Over the same corpus, with the same stand-in host, the runner refuses none
 of the 1,357 accepted sources, `bytes` and `digest` alike, and reports
