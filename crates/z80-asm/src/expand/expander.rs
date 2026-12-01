@@ -16,6 +16,7 @@ use std::rc::Rc;
 
 mod locate;
 
+pub(crate) use locate::calls_from;
 pub use locate::{Call, Location};
 
 use lang198x_syntax::{
@@ -129,12 +130,12 @@ pub struct ActiveLine {
 /// A macro call, `REPT` or `IRP` being run, linked to the one around it, so
 /// a line can say what it came through without copying the whole stack.
 #[derive(Debug, PartialEq, Eq)]
-struct Running {
-    name: String,
-    site: Span,
+pub(crate) struct Running {
+    pub(crate) name: String,
+    pub(crate) site: Span,
     /// The `MACRO` line, for a macro call.
-    defined: Option<Span>,
-    outer: Option<Rc<Running>>,
+    pub(crate) defined: Option<Span>,
+    pub(crate) outer: Option<Rc<Running>>,
 }
 
 /// Dropping a deep chain one link at a time, so a chain as deep as the frame
@@ -153,6 +154,17 @@ impl Drop for Running {
 }
 
 impl ActiveLine {
+    /// The macro call or repeat running the line, if any.
+    pub(crate) fn running(&self) -> Option<&Running> {
+        self.running.as_deref()
+    }
+
+    /// The same line, run by `running` and the calls around it.
+    pub(crate) fn with_running(mut self, running: Option<Rc<Running>>) -> Self {
+        self.running = running;
+        self
+    }
+
     /// A line outside any macro, repeat or structure, at `offset` in `text`.
     pub(crate) fn plain(line: Line, text: TextId, offset: TextSize, label_only: bool) -> Self {
         Self {

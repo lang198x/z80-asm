@@ -16,6 +16,7 @@ pub mod sjasmplus;
 mod substitute;
 
 pub use expander::{ActiveLine, Block, Call, Expander, Host, Limits, Location};
+pub(crate) use expander::{Running, calls_from};
 #[cfg(feature = "ir")]
 pub(crate) use include::unquote;
 pub use include::{LoadedFile, Program};

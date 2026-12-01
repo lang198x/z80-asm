@@ -35,7 +35,7 @@ use super::reader::Reader;
 use super::substitute::{Defines, Problem, Substituted, Substituter, Value};
 use super::traced::Traced;
 use crate::ast::{Expr, Line, SourceFile, Statement, View};
-use crate::expand::ActiveLine;
+use crate::expand::{ActiveLine, Location, Running, calls_from};
 use crate::parser::{Known, parse_known};
 use crate::{ParseError, Profile};
 
@@ -171,6 +171,9 @@ struct Frame {
     blocks: Vec<Block>,
     /// The dot repeaters with copies still to run, innermost last.
     dots: Vec<Dot>,
+    /// The macro call or repeat running its lines, linked to those around
+    /// it, or `None` outside them all.
+    running: Option<Rc<Running>>,
 }
 
 /// What runs once the host has seen a line's label.
@@ -299,6 +302,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
                 source: Source::File,
                 blocks: Vec::new(),
                 dots: Vec::new(),
+                running: None,
             }],
             lua: false,
             collecting: None,
@@ -325,6 +329,62 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
     #[cfg(test)]
     pub(crate) fn defines(&self) -> &Defines {
         &self.defines
+    }
+
+    /// Returns where `span` starts in a file the program read, following it
+    /// back through includes, macros, repeats and substitution. Text the
+    /// runner made, such as the blank it puts before a segment after a
+    /// colon, is passed over to the first character a file holds. Returns
+    /// `None` for a span the runner did not make, or one no file holds any
+    /// of, such as a define given by the caller.
+    #[must_use]
+    pub fn locate(&self, span: Span) -> Option<Location> {
+        let from_file = |at: TextSize, len: u32| {
+            let piece = Span::new(span.text(), TextRange::at(at, TextSize::new(len))?);
+            let traced = self.provenance.trace(piece)?;
+            matches!(traced.text(), TextId::File(_)).then_some(traced)
+        };
+        let start = span.range().start();
+        let traced = from_file(start, 0).or_else(|| {
+            (start.get()..span.range().end().get()).find_map(|at| from_file(TextSize::new(at), 1))
+        })?;
+        let TextId::File(file) = traced.text() else {
+            return None;
+        };
+        let offset = traced.range().start().to_usize();
+        let computed;
+        let starts = match self.line_starts.get(&file) {
+            Some(starts) => starts,
+            None => {
+                let text = self.reader.files().get(usize::try_from(file.get()).ok()?)?;
+                computed = line_starts(&text.text);
+                &computed
+            }
+        };
+        let line = starts.partition_point(|&start| start <= offset);
+        let line_start = *starts.get(line.checked_sub(1)?)?;
+        Some(Location {
+            file,
+            line: u32::try_from(line).ok()?,
+            column: u32::try_from(offset - line_start + 1).ok()?,
+        })
+    }
+
+    /// Returns the macro calls and repeats running `line`, innermost first.
+    /// A line outside them has none.
+    #[must_use]
+    pub fn calls(&self, line: &ActiveLine) -> Vec<crate::expand::Call> {
+        calls_from(line.running(), &|span| self.locate(span))
+    }
+
+    /// Returns the path the loader found the file `file` at, or the root's
+    /// name, as [`Runner::locate`] names files.
+    #[must_use]
+    pub fn path(&self, file: FileId) -> Option<&str> {
+        self.reader
+            .files()
+            .get(usize::try_from(file.get()).ok()?)
+            .map(|file| file.path.as_str())
     }
 
     /// Returns the problems found so far, each in the text it is in: the
@@ -792,8 +852,14 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             TextId::Expansion(parsed.id),
             TextSize::ZERO,
             label_only,
-        );
+        )
+        .with_running(self.running());
         self.queue.push_back(line);
+    }
+
+    /// The macro call or repeat running the innermost frame's lines.
+    fn running(&self) -> Option<Rc<Running>> {
+        self.frames.last().and_then(|frame| frame.running.clone())
     }
 
     /// The whole of `parsed`'s text.
