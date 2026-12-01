@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.8](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.7...lang198x-z80-asm-v0.3.8) - 2026-12-01
+
+### Fixed
+
+- end every open block at END, as SjASMPlus does
+- run a dot repeater's copies where it stands, as SjASMPlus does
+
 ## [0.3.7](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.6...lang198x-z80-asm-v0.3.7) - 2026-11-30
 
 The fifth part of SjASMPlus preprocessing: repeats, each rule measured on
