@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.10](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.9...lang198x-z80-asm-v0.3.10) - 2026-12-01
+
+### Added
+
+- place the SjASMPlus runner's lines in their files
+
 ## [0.3.9](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.8...lang198x-z80-asm-v0.3.9) - 2026-12-01
 
 SjASMPlus 1.24.0 becomes public. `Profile::SJASMPLUS_1_24_0` and
