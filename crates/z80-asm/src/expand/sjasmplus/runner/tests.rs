@@ -293,6 +293,43 @@ fn end_stops_everything_even_inside_a_block() {
 }
 
 #[test]
+fn after_end_a_macro_body_runs_with_no_blocks() {
+    // Blocks open end without complaint, and the rest runs as plain lines:
+    // "ELSE without IF", "ENDIF without IF", and 03 02.
+    let run = assemble(" MACRO m\n IF 1\n END\n ELSE\n db 3\n ENDIF\n db 2\n ENDM\n m\n");
+    assert_eq!(run.lines, ["END", "db 3", "db 2"]);
+    assert_eq!(
+        run.problems,
+        [
+            "this ELSE has no IF before it",
+            "this ENDIF has no IF before it"
+        ]
+    );
+    // An IF opens no block, so its branch runs: "ENDIF without IF", and
+    // 04 02.
+    let run = assemble(" MACRO m\n END\n IF 0\n db 4\n ENDIF\n db 2\n ENDM\n m\n");
+    assert_eq!(run.lines, ["END", "db 4", "db 2"]);
+    assert_eq!(run.problems, ["this ENDIF has no IF before it"]);
+    // Its condition is still evaluated: "Syntax error: )", and 04.
+    let run = assemble(" MACRO m\n END\n IF )\n db 4\n ENDM\n m\n");
+    assert_eq!(run.lines, ["END", "db 4"]);
+    assert_eq!(run.problems.len(), 1, "{:?}", run.problems);
+    // A block open in a macro around the one that ran END ends too:
+    // "ELSE without IF", "ENDIF without IF", and 05 06.
+    let run = assemble(
+        " MACRO m2\n END\n ENDM\n MACRO m1\n IF 1\n m2\n ELSE\n db 5\n ENDIF\n db 6\n \
+         ENDM\n m1\n",
+    );
+    assert_eq!(run.lines, ["END", "db 5", "db 6"]);
+    assert_eq!(run.problems.len(), 2, "{:?}", run.problems);
+    // A Lua block reads nothing: "Unexpected end of lua script", "End of
+    // lua script without script", and 04 05.
+    let run = assemble(" MACRO m\n END\n LUA\n db 4\n ENDLUA\n db 5\n ENDM\n m\n");
+    assert_eq!(run.lines, ["END", "db 4", "ENDLUA", "db 5"]);
+    assert_eq!(run.unsupported.len(), 1, "{:?}", run.unsupported);
+}
+
+#[test]
 fn ifdef_asks_the_defines() {
     // gave 01 04.
     let text = " DEFINE X\n IFDEF X\n db 1\n ENDIF\n IFNDEF X\n db 2\n ENDIF\n IFDEF Y\n db 3\n ELSE\n db 4\n ENDIF\n";

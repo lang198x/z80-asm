@@ -138,12 +138,11 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
 
     /// The next copy of the innermost frame's innermost dot repeater, if
     /// one is ready. A copy waits while the block or `LUA` block the last
-    /// copy opened is open, unless `END` has run, after which SjASMPlus
-    /// reads no more lines.
+    /// copy opened is open; after `END` none is.
     pub(super) fn next_copy(&mut self) -> Option<RawLine> {
         let frame = self.frames.last_mut()?;
         let dot = frame.dots.last_mut()?;
-        if !self.ended && (self.lua || frame.blocks.len() > dot.blocks) {
+        if self.lua || frame.blocks.len() > dot.blocks {
             return None;
         }
         dot.left -= 1;

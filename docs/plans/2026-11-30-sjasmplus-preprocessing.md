@@ -212,6 +212,7 @@ The runner follows `dirIfInternal`, `ReadFile`, `SkipFile`, `dirDEFINE`,
 | two `ELSE`s; no `ENDIF`; `ENDIF` alone | refused |
 | `ENDIF junk` | refused; text after `IF`, `ELSE` or `ELSEIF` is ignored |
 | `END` inside an `IF`, or in an included file | stops everything, with no complaint about the open block |
+| `END` in a macro, inside an `IF 1` with an `ELSE`, or before `IF 0` | every open block ends, in every macro level, and a later `IF` opens none: the rest of the body runs as plain lines, so `db 3` after the `ELSE` runs, the `IF 0` branch runs, and each `ELSE` and `ENDIF` is refused (measured while fixing the dot repeater, after 4e) |
 | `IFDEF __COUNTER__`, `IFDEF X junk` | defined; the text after the name is ignored |
 | `x: IF 1` | `x` is defined before the condition is read |
 | an `ENDIF` inside `LUA` ... `ENDLUA` in a skipped branch | not seen |
