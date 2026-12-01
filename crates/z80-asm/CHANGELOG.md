@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.3.10](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.9...lang198x-z80-asm-v0.3.10) - 2026-12-01
 
+The SjASMPlus runner now says where each line came from, as the
+PasmoNext expander does: `Runner::locate` gives a span's file, line and
+column, `Runner::calls` the macro calls and repeats running a line, and
+`Runner::path` a file's name. Asm198x's SjASMPlus walk, the next part of
+SjASMPlus's step 5, places its statements and error frames with them.
+The plans also record step 5, including the freeze on Asm198x's old
+SjASMPlus layer while the move is open. PasmoNext's tokens, trees and
+diagnostics are unchanged.
+
 ### Added
 
 - place the SjASMPlus runner's lines in their files
