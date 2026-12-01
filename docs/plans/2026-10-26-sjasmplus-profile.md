@@ -131,6 +131,9 @@ and includes, all under the expander PasmoNext already uses.
 
 ### 5. Lowering and the walk (Asm198x)
 
+Planned in [2026-12-01-sjasmplus-lowering-and-walk.md](2026-12-01-sjasmplus-lowering-and-walk.md),
+which also freezes Asm198x's old SjASMPlus layer while the move is open.
+
 A SjASMPlus walk beside PasmoNext's: modules, structs, `DEVICE`, `PAGE` and
 `SLOT`, the output directives, and `IF` on a symbol defined later, which
 SjASMPlus warns about and resolves across passes.
