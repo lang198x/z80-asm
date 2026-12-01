@@ -483,5 +483,10 @@ curriculum programs carry most of the check.
 2. The recording script, the fixtures and manifest, and the comparison test
    with its host, shown able to fail.
 
+Fuzzing the runner in the first of these found that a macro calling
+itself copied every outer call's arguments at each level, so 512 levels
+ran out of memory. A call now leaves out the outer arguments its own
+hide, which the first match found anyway, so it keeps one scope's worth.
+
 Each is verified by unit tests of measured cases, citing the probe or the
 source line, and by PasmoNext's unchanged corpus.

@@ -230,6 +230,35 @@ fn a_nested_call_keeps_the_outer_arguments() {
         lines(&format!("{defs} outer 7\n inner\n")),
         ["db 7", "db x"]
     );
+    // An inner argument hides an outer one of the same name: 05 09.
+    let defs = "inner MACRO x\n db x\n ENDM\nouter MACRO x, y\n inner 5\n db y\n ENDM\n";
+    assert_eq!(lines(&format!("{defs} outer 7, 9\n")), ["db 5", "db 9"]);
+}
+
+#[test]
+fn a_macro_calling_itself_keeps_one_scope_of_arguments() {
+    // Each level would otherwise copy every level's arguments around it,
+    // which ran a fuzzed program out of memory.
+    let mut runner = Runner::new(
+        "main.asm",
+        "r MACRO a, b\n db b\n r a, b\n ENDM\n r 1, 2\n",
+        Vec::new(),
+        |_: &str| None,
+        Profile::SJASMPLUS_1_24_0,
+        Defines::default(),
+    )
+    .expect("a SjASMPlus profile");
+    let mut host = TestHost::default();
+    let mut levels = 0;
+    while runner.next_line(&mut host).is_some() {
+        for frame in &runner.frames {
+            if let Source::Macro(call) = &frame.source {
+                assert_eq!(call.args.len(), 2);
+            }
+        }
+        levels += 1;
+    }
+    assert_eq!(levels, 512);
 }
 
 #[test]
