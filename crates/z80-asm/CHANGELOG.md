@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.3.8](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.7...lang198x-z80-asm-v0.3.8) - 2026-12-01
 
+Two fixes to SjASMPlus preprocessing, each measured on SjASMPlus 1.24.0.
+A dot repeater's copies now run where it stands: a copy that reads on,
+such as `.2 IF 1`, takes the lines after it before the next copy runs,
+where 0.3.7 refused every `IF` or `MACRO` in a copy. And `END` now ends
+every open block, so the rest of a macro body after it runs as plain
+lines, as in SjASMPlus. It all stays crate-private, so nothing new is
+public. PasmoNext's tokens, trees and diagnostics are unchanged.
+
 ### Fixed
 
 - end every open block at END, as SjASMPlus does
