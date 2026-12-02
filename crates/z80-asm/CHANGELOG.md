@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.12](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.11...lang198x-z80-asm-v0.3.12) - 2026-12-02
+
+### Added
+
+- *(lower)* give SjASMPlus expressions SjASMPlus's meaning
+
 ## [0.3.11](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.10...lang198x-z80-asm-v0.3.11) - 2026-12-02
 
 Under the SjASMPlus profile, a binary number written with `%` lowers to
