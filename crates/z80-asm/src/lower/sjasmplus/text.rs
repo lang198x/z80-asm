@@ -41,6 +41,29 @@ pub(crate) fn bytes(text: &str) -> Option<Vec<u8>> {
     None
 }
 
+/// Where, in the string literal `text`, each escape SjASMPlus does not know
+/// starts: the byte offset of its backslash. SjASMPlus warns of each one.
+pub(crate) fn unknown_escapes(text: &str) -> Vec<usize> {
+    let mut found = Vec::new();
+    if !text.starts_with('"') {
+        return found;
+    }
+    let mut chars = text.char_indices().skip(1);
+    while let Some((at, c)) = chars.next() {
+        if c == '"' {
+            break;
+        }
+        if c != '\\' {
+            continue;
+        }
+        match chars.next() {
+            Some((_, escaped)) if escape(escaped).is_some() => {}
+            _ => found.push(at),
+        }
+    }
+    found
+}
+
 /// Appends `c` as SjASMPlus reads it from the source: its UTF-8 bytes.
 fn push(bytes: &mut Vec<u8>, c: char) {
     let mut buffer = [0; 4];

@@ -3,8 +3,9 @@ lowering's tests.
 
 Each expression is assembled alone as `dd <expression>` with --raw, and its
 32-bit value, read as signed, or its refusal, is recorded. Each data line is
-assembled alone, and the bytes it wrote, or its refusal, are recorded. Both
-go to crates/z80-asm/src/measured_sjasmplus.rs. Each is assembled twice, and
+assembled alone, and the bytes it wrote, or its refusal, are recorded. Each
+warned line is assembled alone, and its warnings are recorded. All three go
+to crates/z80-asm/src/measured_sjasmplus.rs. Each is assembled twice, and
 the two runs must agree.
 
 Usage: python3 scripts/measure-sjasmplus-expressions.py
@@ -12,6 +13,7 @@ Needs SjASMPlus 1.24.0 on the PATH as `sjasmplus`.
 """
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -70,6 +72,20 @@ DATA = [
     r'dw ""', r'dw "\n"',
 ]
 
+# Lines SjASMPlus accepts with warnings about their quoted literals, written
+# as they stand in the source. None also gives the value-truncated warning,
+# which is not about literals, and none uses `DD`, which Lang198x's path does
+# not lower yet: `EQU` holds a 32-bit value instead.
+WARNINGS = [
+    ' dw ""', ' dw 1,""', " dw ''", ' db "",1', ' db 1,""', " db '',1",
+    ' ld a,""', 'x equ ""', 'x equ "abcde"', "x equ 'abcde'", 'x equ "abcd"',
+    ' db "abcde"', 'x equ "zzzzz"', r'x equ "\0\0\0\0a"',
+    r'x equ "a\0\0\0\0"', r' db "a\qb"', r' db "a\xb"', r' dw "\q"',
+    r' db "\Q"', r' db "\q\z", "\y" ; c', r" db '\q'", ' db 2,"" ; c',
+    'x equ "abcde" ; c', 'x equ "abcde"+1', ' db "ab",""',
+    'x equ "abcde"+""',
+]
+
 
 def fail(message):
     sys.exit(f"measure-sjasmplus-expressions: {message}")
@@ -86,6 +102,24 @@ def written(line):
             return None
         with open(os.path.join(tmp, "m.bin"), "rb") as f:
             return f.read()
+
+
+def warned(line):
+    """The warnings SjASMPlus gives for `line`, each without its location,
+    or None if it refuses the line."""
+    with tempfile.TemporaryDirectory() as tmp:
+        with open(os.path.join(tmp, "m.asm"), "w", encoding="utf-8") as f:
+            f.write(f"{line}\n")
+        result = subprocess.run(["sjasmplus", "--nologo", "--msg=war", "--raw=m.bin", "m.asm"],
+            cwd=tmp, capture_output=True, text=True)
+        if result.returncode != 0:
+            return None
+        found = []
+        for text in result.stdout.splitlines() + result.stderr.splitlines():
+            match = re.match(r"m\.asm\(1\): warning(?:\[\w+\])?: (.*)$", text)
+            if match:
+                found.append(match.group(1))
+        return found
 
 
 def run(expression):
@@ -119,6 +153,17 @@ def main():
             fail(f"{line}: two runs differ")
         shown = "None" if data is None else f"Some({rust(data.hex())})"
         data_rows.append(f"    ({rust(line)}, {shown}),")
+    warning_rows = []
+    for line in WARNINGS:
+        found = warned(line)
+        if found != warned(line):
+            fail(f"{line}: two runs differ")
+        if found is None:
+            fail(f"{line}: refused")
+        if any("truncated to 16bit" in w or "truncated to 8bit" in w for w in found):
+            fail(f"{line}: gives the value-truncated warning")
+        shown = ", ".join(rust(w) for w in found)
+        warning_rows.append(f"    ({rust(line)}, &[{shown}]),")
     with open(OUT, "w") as f:
         f.write("//! Expressions measured on SjASMPlus 1.24.0, each assembled alone as\n"
                 "//! `dd <expression>`, and data lines, each assembled alone. Written by\n"
@@ -130,8 +175,13 @@ def main():
                 "/// Each data line with the bytes it wrote, in hex, or `None` where\n"
                 "/// SjASMPlus refused it.\n"
                 "pub(crate) const SJASMPLUS_DATA: &[(&str, Option<&str>)] = &[\n")
-        f.write("\n".join(data_rows) + "\n];\n")
-    print(f"{len(rows)} expressions and {len(data_rows)} data lines measured")
+        f.write("\n".join(data_rows) + "\n];\n\n"
+                "/// Each line, as it stands in the source, with the warnings SjASMPlus\n"
+                "/// gave for it, without their locations or warning IDs.\n"
+                "pub(crate) const SJASMPLUS_WARNINGS: &[(&str, &[&str])] = &[\n")
+        f.write("\n".join(warning_rows) + "\n];\n")
+    print(f"{len(rows)} expressions, {len(data_rows)} data lines and "
+          f"{len(warning_rows)} warned lines measured")
 
 
 if __name__ == "__main__":

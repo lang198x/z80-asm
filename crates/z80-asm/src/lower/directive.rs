@@ -198,7 +198,7 @@ pub(super) fn lower(
                 Operation::Set(value)
             }))
         }
-        "DEFB" | "DB" | "DEFM" => item(Some(Operation::Bytes(lowering.bytes()?))),
+        k if writes_bytes(k) => item(Some(Operation::Bytes(lowering.bytes()?))),
         "DEFW" | "DW" => {
             lowering.some()?;
             let words = (0..lowering.operands.len())
@@ -593,13 +593,8 @@ impl Lowering<'_> {
         self.some()?;
         let mut bytes = Vec::new();
         for (index, operand) in self.operands.iter().enumerate() {
-            let first = meaningful_tokens(operand.syntax()).into_iter().next();
-            let string = first
-                .filter(|t| t.kind() == kinds::STRING)
-                .and_then(|t| decoded(t.text(), self.profile))
-                .filter(|bytes| bytes.len() != 1);
-            match string {
-                Some(string) => {
+            match data_string(operand, self.profile) {
+                Some((_, string)) => {
                     let alone = matches!(self.expr(index)?, ast::Expr::Literal(_));
                     if !alone {
                         return Err(self.problem("Expected ',' after a string"));
@@ -659,6 +654,24 @@ impl Lowering<'_> {
         };
         binaries(&name).ok_or_else(|| self.problem(format!("File '{name}' not found")))
     }
+}
+
+/// The string that starts a `DB`, `DEFB` or `DEFM` operand and is written as
+/// data, with its bytes: any but a one-byte string, which is a value, as in
+/// `db "a"+1`.
+pub(super) fn data_string(operand: &Operand, profile: &Profile) -> Option<(SyntaxToken, Vec<u8>)> {
+    let first = meaningful_tokens(operand.syntax())
+        .into_iter()
+        .next()
+        .filter(|t| t.kind() == kinds::STRING)?;
+    let bytes = decoded(first.text(), profile).filter(|bytes| bytes.len() != 1)?;
+    Some((first, bytes))
+}
+
+/// Whether `keyword`, in capitals, writes its operands as bytes, strings as
+/// data.
+pub(super) fn writes_bytes(keyword: &str) -> bool {
+    matches!(keyword, "DEFB" | "DB" | "DEFM")
 }
 
 /// The bytes the string literal `text` stands for, as the profile's tool
