@@ -1,15 +1,16 @@
 {
   "sjasmplus": "SjASMPlus Z80 Cross-Assembler v1.24.0 (https://github.com/z00m128/sjasmplus)",
-  "asm198x": "15492fac577d9297b86780b0aadc2a5156da66b0",
+  "asm198x": "ac2e4adeb778f276eaf4c74f72036eba43798308",
   "code_samples": "d33e74f38e34c24f8143c372bddf5dd1bec072de",
   "counts": {
-    "curriculum/digest": 65,
+    "curriculum/digest": 22,
     "form/bytes": 829,
     "fuzz/bytes": 200,
     "probe/bytes": 170
   },
   "left_out": {
     "curriculum/gloaming": 65,
+    "curriculum/shadowkeep": 43,
     "curriculum/the-long-night": 31
   }
 }

@@ -9,8 +9,8 @@ the lines each listing shows SjASMPlus ran.
   `crates/asm198x/tests/verdicts/`.
 - `curriculum/` holds programs from
   [code198x/code-samples](https://github.com/code198x/code-samples), under
-  its MIT licence, in `curriculum/LICENSE`. Gloaming and The Long Night
-  are left out, as they are due for removal.
+  its MIT licence, in `curriculum/LICENSE`. Gloaming, The Long Night and
+  Shadowkeep are left out, as those courses are defunct.
 - `cases.tsv` names each case; `manifest.json` gives the Asm198x and
   code-samples commits, the SjASMPlus version, and the counts.
 
