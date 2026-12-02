@@ -156,6 +156,7 @@ impl Lowering<'_> {
                 .ld(dest, src)
                 .unwrap_or_else(|| vec![one("ld", &[&ops[0], &ops[1]])]),
             ("ldi" | "ldd", []) => vec![one(mnemonic, &[])],
+            ("ldi" | "ldd", [_]) if plain_step(mnemonic, &ops[0]) => vec![one(mnemonic, &[])],
             ("ldi" | "ldd", [dest, src]) => {
                 let step = if mnemonic == "ldi" { "inc" } else { "dec" };
                 step_fake(mnemonic, step, dest, src, &ops).ok_or_else(|| {
@@ -405,6 +406,21 @@ fn groups(mnemonic: &str, operands: &[String]) -> Vec<Text> {
             }
             out
         }
+        // A register with no fake is read alone; anything else takes two.
+        "ldi" | "ldd" => {
+            let mut out = Vec::new();
+            let mut at = 0;
+            while at < operands.len() {
+                let take = if plain_step(mnemonic, &operands[at]) {
+                    1
+                } else {
+                    2.min(operands.len() - at)
+                };
+                out.push(group(&operands[at..at + take]));
+                at += take;
+            }
+            out
+        }
         "jp" | "jr" | "call" => {
             let lead = if is_condition(&first) { 2 } else { 1 };
             std::iter::once(group(&operands[..lead]))
@@ -525,6 +541,20 @@ fn half(operand: &str) -> String {
         "yh" | "hy" => "iyh".to_owned(),
         "yl" | "ly" => "iyl".to_owned(),
         _ => operand.to_owned(),
+    }
+}
+
+/// Whether `operand` is a register `ldi` or `ldd` has no fake for.
+/// SjASMPlus's `OpCode_LDI` and `OpCode_LDD` read such a register alone and
+/// assemble the plain instruction, ignoring it, then go on after a comma:
+/// `ldd bc,de` is `ldd : ldd`, and `ldd bc,(hl),a` is `ldd` and then the
+/// fake `ld (hl),a : dec hl`. `ldi` has fakes that move `bc`, `de` and
+/// `hl`, so for it those three are not plain.
+fn plain_step(mnemonic: &str, operand: &str) -> bool {
+    match half(operand).to_ascii_lowercase().as_str() {
+        "bc" | "de" | "hl" => mnemonic == "ldd",
+        "sp" | "ix" | "iy" | "af" | "i" | "r" | "ixh" | "ixl" | "iyh" | "iyl" => true,
+        _ => false,
     }
 }
 

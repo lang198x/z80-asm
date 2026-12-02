@@ -131,25 +131,8 @@ fn every_measured_data_line_writes_sjasmpluss_bytes() {
 /// `-` where SjASMPlus refused it.
 const INSTRUCTIONS: &str = include_str!("measured-instructions.tsv");
 
-/// `ldi` or `ldd` whose operands form no fake, which SjASMPlus 1.24.0
-/// assembles as the plain instruction once per operand, ignoring them:
-/// `ldd bc,de` is `ldd : ldd`, yet `ldi bc,de` is refused. Under 198x's
-/// decision on reference bugs, lowering refuses these rather than copy the
-/// slip.
-fn ignores_its_operands(line: &str, hex: &str) -> bool {
-    let (mnemonic, operands) = line.split_once(' ').unwrap_or((line, ""));
-    matches!(mnemonic, "ldi" | "ldd")
-        && !operands.is_empty()
-        && hex.len().is_multiple_of(4)
-        && hex
-            .as_bytes()
-            .chunks(4)
-            .all(|op| op == b"eda0" || op == b"eda8")
-}
-
 #[test]
 fn every_measured_instruction_line_matches_sjasmplus() {
-    let mut slips = 0;
     let mut wrong = Vec::new();
     let mut lines = 0;
     for row in INSTRUCTIONS.lines().filter(|row| !row.starts_with('#')) {
@@ -157,9 +140,6 @@ fn every_measured_instruction_line_matches_sjasmplus() {
         lines += 1;
         let got = written(line);
         let right = if hex == "-" {
-            got.is_err()
-        } else if ignores_its_operands(line, hex) {
-            slips += 1;
             got.is_err()
         } else {
             got.as_deref() == Ok(hex)
@@ -169,10 +149,6 @@ fn every_measured_instruction_line_matches_sjasmplus() {
         }
     }
     assert!(lines > 4000, "only {lines} lines");
-    assert_eq!(
-        slips, 65,
-        "SjASMPlus's operand-ignoring `ldi` and `ldd` lines"
-    );
     assert!(
         wrong.is_empty(),
         "{} of {lines} wrong:\n{}",
