@@ -63,7 +63,6 @@ fn broken_lines_stay_in_the_tree() {
         problems,
         [
             "8..10 expected `,` or the end of the line",
-            "16..16 expected a value",
             "17..22 expected an instruction, a directive or a macro name",
             "30..31 `-` cannot follow this operator; put the operand in parentheses",
             "37..42 expected an instruction, a directive or a macro name",

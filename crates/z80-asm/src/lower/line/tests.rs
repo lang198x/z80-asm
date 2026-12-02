@@ -520,11 +520,24 @@ fn a_structures_body_is_read_as_fields_not_run() {
             "{line}"
         );
     }
-    // Fields count only what PasmoNext 0.1.3 meant: no item, a missing item
-    // after a comma, or an item of more than one token is refused.
-    for line in ["fa db", "fa db 1+1", "fa dw 1+1", "fa ds"] {
+    // An item of more than one token, two items with nothing between, or
+    // `ds` with no count, PasmoNext 0.1.3 refuses.
+    for line in ["fa db 1+1", "fa dw 1+1", "fa db 1,,2", "fa ds"] {
         let source = format!(" STRUCT s\n{line}\n ENDS\n");
         assert!(definitions(&source)[1].is_err(), "{line}");
+    }
+    // Measured on PasmoNext 0.1.3: each place between commas is an item, a
+    // missing one or a comma too, so these are sized as it sizes them.
+    for (line, size) in [
+        ("fa db", 1),
+        ("fa db 1,", 2),
+        ("fa dw", 2),
+        ("fa dw 1,", 4),
+        ("fa db \"ab\",", 3),
+        ("fa dw ,", 2),
+    ] {
+        let source = format!(" STRUCT s\n{line}\n ENDS\n");
+        assert_eq!(definitions(&source)[1], field("fa", size), "{line}");
     }
 }
 
@@ -585,10 +598,8 @@ fn rb_rw_rsset_and_stack_are_reported_for_the_assembler() {
 #[test]
 fn rb_rw_rsset_and_stack_take_only_what_pasmonext_reads() {
     // rb_without_label, rw_without_label, stack_label and stack_no_value are
-    // PasmoNext's refusals. rb_symbol_count, rb_no_count and rb_negative
-    // stop PasmoNext without a message, and rsset_symbol, rsset_expression
-    // and rsset_junk_after read something other than what is written; under
-    // 198x's decision on reference bugs, all of these are refused.
+    // PasmoNext's refusals, and rb_symbol_count, rb_no_count, rb_negative
+    // and `RB 1+1` stop it with exit status 1: all are refused.
     for source in [
         " RB 1\n",
         " RW 1\n",
@@ -596,13 +607,24 @@ fn rb_rw_rsset_and_stack_take_only_what_pasmonext_reads() {
         "aa RB\n",
         "aa RB -1\n",
         "aa RB 1+1\n",
-        " RSSET nn\n",
-        " RSSET 2+3\n",
         "here STACK 8000h\n",
         " STACK\n",
         " STACK later\n",
     ] {
         assert!(definitions(source)[0].is_err(), "{source:?}");
+    }
+    // rsset_symbol, rsset_expression and rsset_junk_after: `parseRSSET`
+    // reads its first token, a number or else 0, and nothing after it.
+    for (source, value) in [
+        (" RSSET nn\n", 0),
+        (" RSSET 2+3\n", 2),
+        (" RSSET 4 junk\n", 4),
+    ] {
+        assert_eq!(
+            definitions(source)[0],
+            Ok(Some(Definition::ReserveFrom(value))),
+            "{source:?}"
+        );
     }
     assert_eq!(
         definitions(" RB 1\n")[0],
@@ -800,7 +822,26 @@ fn setbank_and_savebin_are_reported_for_the_assembler() {
             "{text}"
         );
     }
-    rejected("SAVEBIN \"out.bin\",0,(2)", &Names::default());
+    // Measured on PasmoNext 0.1.3: a size that does not start with a number
+    // or a name saves an empty file, an address like that saves nothing, and
+    // text after the size is never read.
+    let quirks = |text: &str| {
+        one(text, &Names::default())
+            .unwrap_or_else(|d| panic!("{text}: {}", d.message()))
+            .quirks
+    };
+    assert_eq!(
+        definition("SAVEBIN \"out.bin\",0,(2)"),
+        Ok(Some(Definition::SaveBinary {
+            file: "out.bin".into(),
+            start: Ir::Num(0),
+            size: Ir::Num(0),
+        }))
+    );
+    assert_eq!(quirks("SAVEBIN \"out.bin\",0,(2)"), [Quirk::NothingSaved]);
+    assert_eq!(definition("SAVEBIN \"out.bin\",(0),2"), Ok(None));
+    assert_eq!(quirks("SAVEBIN \"out.bin\",(0),2"), [Quirk::NothingSaved]);
+    assert_eq!(quirks("SAVEBIN \"out.bin\",0,2 junk"), [Quirk::RestIgnored]);
     // A label is defined where the line stands.
     let lowered = lower_all("here SETBANK 0C000h,5\n", &Names::default())
         .remove(0)
@@ -839,4 +880,29 @@ fn an_unknown_word_is_an_unknown_instruction() {
         problem.message(),
         "unknown instruction `frobnicate`: it is not an instruction or a macro defined above"
     );
+}
+
+#[test]
+fn text_pasmonext_never_reads_is_dropped_with_a_warning() {
+    // Measured on PasmoNext 0.1.3, which accepts each of these and reads
+    // nothing after the directive's operands.
+    for text in [
+        "org 5 junk",
+        "STACK 1 junk",
+        "RSSET 4 junk",
+        "ALIGN 4 junk",
+        "ALIGN 4,5",
+        "SAVEBIN \"o.bin\",0,1 junk",
+    ] {
+        let lowered =
+            one(text, &Names::default()).unwrap_or_else(|d| panic!("{text}: {}", d.message()));
+        assert!(lowered.quirks.contains(&Quirk::RestIgnored), "{text}");
+        let warning = Quirk::RestIgnored.warning().expect("warns");
+        assert!(lowered.warnings().any(|w| w == warning), "{text}");
+    }
+    // The same lines with nothing after them say nothing.
+    for text in ["org 5", "STACK 1", "RSSET 4", "ALIGN 4"] {
+        let lowered = one(text, &Names::default()).expect("lowers");
+        assert_eq!(lowered.warnings().next(), None, "{text}");
+    }
 }

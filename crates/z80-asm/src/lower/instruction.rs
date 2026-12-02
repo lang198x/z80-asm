@@ -79,6 +79,24 @@ pub enum Quirk {
     /// The Next's `push nn`, which PasmoNext writes low byte first, though
     /// the Next reads it high byte first, so `push 1234h` pushes `3412h`.
     PushLowByteFirst,
+    /// Text after a directive's operands that PasmoNext never reads, so it
+    /// drops it: `org 5 junk` is `org 5`.
+    RestIgnored,
+    /// `RSSET` with anything but a number first, which PasmoNext reads as
+    /// 0: `RSSET 2+3` is `RSSET 2`, and `RSSET nn` is `RSSET 0`.
+    NumberOnly,
+    /// A `HEX` pair PasmoNext reads only as far as it is hex digits:
+    /// `HEX 0ABh` is `0A 0B`.
+    HexAsScanned,
+    /// `HEX` before anything but a name, such as a string, which PasmoNext
+    /// writes nothing for.
+    HexNotAName,
+    /// `SAVEBIN` that PasmoNext skips, or saves nothing for, because its
+    /// address or size does not start with a number or a name.
+    NothingSaved,
+    /// A data field in a structure PasmoNext sizes by the places between
+    /// commas, a missing item counting one byte: `fa db 1,` is two bytes.
+    StructItemCounted,
 }
 
 impl Quirk {
@@ -102,6 +120,16 @@ impl Quirk {
             Self::PushIgnoresRest => bug("everything after `push`'s value ignored"),
             Self::PushLowByteFirst => {
                 bug("`push nn` written low byte first, though the Next reads it high byte first")
+            }
+            Self::RestIgnored => bug("the rest of the line ignored"),
+            Self::NumberOnly => bug("only a number read here, and anything else as 0"),
+            Self::HexAsScanned => bug("each pair read only as far as it is hex digits"),
+            Self::HexNotAName => bug("nothing written for anything but a name"),
+            Self::NothingSaved => {
+                bug("nothing saved, as the address or size is not a number or a name")
+            }
+            Self::StructItemCounted => {
+                bug("each place between commas counted as a byte, a missing item too")
             }
         }
     }

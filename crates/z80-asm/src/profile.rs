@@ -459,6 +459,13 @@ pub(crate) struct Grammar {
     pub(crate) temporary_labels: bool,
     /// Whether `:` separates several statements on one line.
     pub(crate) statement_separator: bool,
+    /// Directives, in capitals, after whose operands the tool reads nothing
+    /// more, so text there is dropped rather than refused.
+    pub(crate) rest_ignored_after: &'static [&'static str],
+    /// Data directives, in capitals, whose items may be missing as far as
+    /// the parser is concerned, as in `db 1,`. Lowering refuses them as data
+    /// and counts them in a structure, as the tool does.
+    pub(crate) empty_items: &'static [&'static str],
     /// Whether a known macro's name is a call even where it spells an
     /// instruction or directive, with `@` before the word to skip macros.
     pub(crate) macros_before_instructions: bool,
@@ -1000,6 +1007,12 @@ impl Profile {
             label_rule: LabelRule::ByWord,
             temporary_labels: false,
             statement_separator: false,
+            // Measured on PasmoNext 0.1.3: `parseORG`, `parseSTACK`,
+            // `parseRSSET`, `parseALIGN`, `parseSAVEBIN` and `parseSTRUCT`
+            // never call `checkendline`.
+            rest_ignored_after: &["ORG", "STACK", "RSSET", "ALIGN", "SAVEBIN", "STRUCT"],
+            // `parseSTRUCT` counts `fa db 1,` as two bytes.
+            empty_items: &["DB", "DEFB", "DEFM", "DW", "DEFW"],
             macros_before_instructions: false,
             assignment: false,
             temporary_label_jumps: &[],
@@ -1119,6 +1132,8 @@ impl Profile {
             label_rule: LabelRule::Column0,
             temporary_labels: true,
             statement_separator: true,
+            rest_ignored_after: &[],
+            empty_items: &[],
             macros_before_instructions: true,
             assignment: true,
             // The instructions that read their operand with `GetAddress`.

@@ -182,6 +182,10 @@ kinds! {
     /// structure's name, then values for its members, which braces may group
     /// and spread over several lines.
     STRUCT_INSTANCE,
+    /// Text after a directive that the profile's tool never reads, such as
+    /// `junk` in PasmoNext 0.1.3's `org 5 junk`. It holds no error: the tool
+    /// drops it, and so does lowering, with a warning.
+    IGNORED,
 }
 
 /// Returns the name of a Z80 kind, such as `"IDENT"`, for tree dumps. Shared
@@ -204,8 +208,9 @@ mod tests {
         assert_eq!(name(SOURCE_FILE), Some("SOURCE_FILE"));
         assert_eq!(name(GETBANK_EXPR), Some("GETBANK_EXPR"));
         assert_eq!(name(STRUCT_INSTANCE), Some("STRUCT_INSTANCE"));
+        assert_eq!(name(IGNORED), Some("IGNORED"));
         assert_eq!(
-            usize::from(STRUCT_INSTANCE.get() - IDENT.get()) + 1,
+            usize::from(IGNORED.get() - IDENT.get()) + 1,
             NAMES.len(),
             "the last kind is numbered one below the table's length"
         );

@@ -5,8 +5,9 @@ use lang198x_syntax::{Diagnostic, TextRange};
 
 use super::expr::{self, Known, Problem};
 use super::{Cpu, Quirk, directive, instruction};
-use crate::ast::{self, Statement};
+use crate::ast::{self, Statement, View};
 use crate::expand::ActiveLine;
+use crate::kinds;
 use crate::profile::Profile;
 
 /// A statement a line lowers to: a label, an operation, or both.
@@ -292,8 +293,9 @@ pub fn line(
     }
     if line.in_struct() {
         return directive::field(syntax, profile, known)
-            .map(|definition| Lowered {
+            .map(|(definition, quirks)| Lowered {
                 definition,
+                quirks,
                 ..Lowered::of(Vec::new())
             })
             .map_err(|problem| at_line(line, problem));
@@ -339,6 +341,14 @@ pub fn line(
     };
     lowered
         .map(|mut lowered| {
+            // Text the tool never reads, kept by the parser as `IGNORED`.
+            if syntax
+                .syntax()
+                .children()
+                .any(|child| child.kind() == kinds::IGNORED)
+            {
+                lowered.quirks.push(Quirk::RestIgnored);
+            }
             if profile.is_sjasmplus() {
                 lowered
                     .warned
