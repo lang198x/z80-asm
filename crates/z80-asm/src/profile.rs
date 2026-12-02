@@ -1271,16 +1271,19 @@ impl Profile {
         self.warns_8080
     }
 
-    /// The name `text` means when written as a name: without the characters
-    /// names ignore, and in upper case if names match in any case. Lowering
-    /// gives every name this way; an assembler that reads a name from the
-    /// tree itself, such as a line's label, can use it to agree.
+    /// The name `text` means when written as a name: with the characters
+    /// names ignore stripped as the tool strips them, and in upper case if
+    /// names match in any case. Lowering gives every name this way; an
+    /// assembler that reads a name from the tree itself, such as a line's
+    /// label, can use it to agree. PasmoNext 0.1.3 strips the characters
+    /// before a `$` with it.
     ///
     /// ```
     /// use lang198x_z80_asm::Profile;
     ///
     /// let profile = Profile::PASMONEXT_0_1_3;
-    /// assert_eq!(profile.name("ab$c"), "abc");
+    /// assert_eq!(profile.name("a$b"), "ab");
+    /// assert_eq!(profile.name("ab$c"), "ac");
     /// assert_eq!(profile.with_names_in_any_case().name("Start"), "START");
     /// ```
     #[must_use]

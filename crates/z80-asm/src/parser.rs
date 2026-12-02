@@ -489,9 +489,9 @@ impl Parser<'_> {
 
     /// An instruction or directive followed by a colon. PasmoNext reads the
     /// word as the statement, never as a label, and rejects the colon, so
-    /// `halt:` and `org:` are errors. It also takes `ret:` as `ret`, because
-    /// its `ret` ignores any one word after it; that is its bug, so the
-    /// colon is rejected there too.
+    /// `halt:` and `org:` are errors. It takes `ret:` as `ret`, because its
+    /// `ret` ignores any one word after it; that bug is copied, the colon
+    /// kept as text it never reads.
     fn keyword_with_colon(&mut self, word: String) {
         let kind = if self.is_mnemonic(&word) {
             kinds::INSTRUCTION
@@ -501,6 +501,17 @@ impl Parser<'_> {
         self.builder.start_node(kind);
         self.bump();
         self.builder.finish_node();
+        let ret_alone = kind == kinds::INSTRUCTION
+            && word.eq_ignore_ascii_case("ret")
+            && self.peek_nth(0) == Some(kinds::COLON)
+            && matches!(
+                self.peek_nth(1),
+                None | Some(SyntaxKind::COMMENT | SyntaxKind::NEWLINE)
+            );
+        if ret_alone {
+            self.ignored_to_line_end();
+            return;
+        }
         let what = if kind == kinds::INSTRUCTION {
             "an instruction"
         } else {
