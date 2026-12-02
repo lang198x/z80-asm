@@ -764,13 +764,11 @@ fn parentheses_followed_by_more_of_the_operand_group_an_expression() {
 #[test]
 fn an_instruction_or_directive_with_a_colon_is_never_a_label() {
     // Measured on PasmoNext 0.1.3: each line is its statement, and the colon
-    // is an error. `ret:` assembles there only because PasmoNext's `ret`
-    // ignores any one word after it, which is its bug, not a label.
+    // is an error.
     for (text, word, what) in [
         ("halt:", "halt", "an instruction"),
         ("nop:", "nop", "an instruction"),
         ("di:", "di", "an instruction"),
-        ("ret:", "ret", "an instruction"),
         ("HALT :", "HALT", "an instruction"),
         ("jp:", "jp", "an instruction"),
         ("push:", "push", "an instruction"),
@@ -790,6 +788,12 @@ fn an_instruction_or_directive_with_a_colon_is_never_a_label() {
         );
         assert!(!line(text).contains("LABEL"), "{text}: {}", line(text));
     }
+    // `ret:` assembles as `ret`, because PasmoNext's `ret` ignores any one
+    // word after it; the colon is kept as text it never reads. With more
+    // after the colon, its `ret` checks the end of the line.
+    assert!(problems("ret:").is_empty());
+    assert_eq!(line("ret:"), "(LINE (INSTRUCTION ret) (IGNORED :))");
+    assert!(!problems("ret: nop").is_empty());
     assert_eq!(
         problems("foo: nop: halt"),
         ["8..14 `nop` is an instruction, so `nop:` cannot define a label"]
