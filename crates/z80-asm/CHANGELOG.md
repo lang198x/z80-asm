@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.16](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.15...lang198x-z80-asm-v0.3.16) - 2026-12-02
+
+### Added
+
+- *(lower)* write HEX's bytes as PasmoNext writes them
+- *(parse)* read PasmoNext's ret: as ret
+- *(lower)* strip `$` from names as PasmoNext does
+- *(lower)* read PasmoNext's directives as it reads them, bugs included
+- *(expand)* drop text after ELSE, ENDIF and ENDM as PasmoNext does
+- *(lower)* copy PasmoNext's instruction bugs, with a warning for each
+
 ## [0.3.15](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.14...lang198x-z80-asm-v0.3.15) - 2026-12-02
 
 ### Added
