@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.17](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.16...lang198x-z80-asm-v0.3.17) - 2026-12-02
+
+### Added
+
+- *(lower)* cut SjASMPlus's too-wide values down as SjASMPlus does
+
 ## [0.3.16](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.15...lang198x-z80-asm-v0.3.16) - 2026-12-02
 
 ### Changed
