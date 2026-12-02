@@ -548,7 +548,9 @@ impl Scan<'_> {
             if escaped > 0 {
                 escaped -= 1;
             }
-            let Some(c) = self.at(0).filter(|_| !self.at_line_ending()) else {
+            // A NUL ends the string where it stands, unread, as a line
+            // ending does; the segment goes on after it.
+            let Some(c) = self.at(0).filter(|&c| c != 0 && !self.at_line_ending()) else {
                 return;
             };
             self.pos += 1;

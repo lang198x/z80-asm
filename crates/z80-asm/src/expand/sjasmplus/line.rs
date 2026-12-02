@@ -3,7 +3,8 @@
 //! `ReadBufLine` in `sjio.cpp` does not copy a segment as written. It drops
 //! line continuations, drops the indentation and `>` before a marked label,
 //! and starts a segment after a colon with a space, so that it never has a
-//! label. A size tag keeps the colon before it.
+//! label. A size tag keeps the colon before it. The line ends at its first
+//! NUL.
 
 use lang198x_syntax::{FileId, Origin, Span, TextId, TextRange, TextSize};
 
@@ -74,6 +75,12 @@ pub(crate) fn line(file: &File, id: FileId, segment: &Segment) -> (Traced, Optio
     copy(&mut line, copied, end);
     let problem =
         (line.len() > MAX_LEN).then(|| format!("the line is longer than {MAX_LEN} characters"));
+    // Everything after `ReadBufLine` reads the line as a C string, so it
+    // ends at the first NUL. The segment was still split as written: a
+    // colon after the NUL starts the next one.
+    if let Some(nul) = line.bytes().iter().position(|&b| b == 0) {
+        line.truncate(nul);
+    }
     (line, problem)
 }
 
