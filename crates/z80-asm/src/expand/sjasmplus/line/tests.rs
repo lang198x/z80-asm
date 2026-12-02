@@ -124,3 +124,26 @@ fn an_included_files_bytes_say_where_it_was_included() {
     let from = Span::new(TextId::File(FileId::new(1)), segment.range);
     assert_eq!(line.pieces(), [(0..3, Origin::Included { from, site })]);
 }
+
+#[test]
+fn a_nul_ends_the_line() {
+    // Measured: `db 'A\0B'` and `db "A\0B"` are unterminated strings
+    // (writing 41), ` nop\0 garbage` is `nop`, and ` db 1,\0 2` lacks an
+    // expression.
+    assert_eq!(texts(" db 'A\0B'"), [" db 'A"]);
+    assert_eq!(texts(" db \"A\0B\""), [" db \"A"]);
+    assert_eq!(texts(" nop\0 garbage"), [" nop"]);
+    assert_eq!(texts("\0 db 5\n db 6"), ["", " db 6"]);
+    // The colon after the NUL still splits: ` nop\0 : db 5` wrote 00 05.
+    assert_eq!(texts(" nop\0 : db 5"), [" nop", "  db 5"]);
+    // A continuation joins first: ` db 1,\` then `\0 2` lacks an
+    // expression on line 2.
+    assert_eq!(texts(" db 1,\\\n\0 2"), [" db 1,"]);
+}
+
+#[test]
+fn a_nul_ends_a_quoted_string_where_it_stands() {
+    // `ReadBufLine` stops a string at the NUL without reading it, so the
+    // colon after it splits the segment.
+    assert_eq!(texts(" db 'A\0: nop'"), [" db 'A", "  nop'"]);
+}
