@@ -218,6 +218,14 @@ impl Lowering<'_> {
             kinds::NUMBER => number_value(text, rules)
                 .map(|value| Ir::Num(i64::from(value as u16)))
                 .ok_or_else(|| Problem::at(literal, format!("`{text}` is not a valid number"))),
+            // A binary number written with the operand prefix, `%101`, is two
+            // tokens touching: the prefix and the digits.
+            kinds::PERCENT => {
+                let whole = literal.syntax().text().to_string();
+                number_value(&whole, rules)
+                    .map(|value| Ir::Num(i64::from(value as u16)))
+                    .ok_or_else(|| Problem::at(literal, format!("`{whole}` is not a valid number")))
+            }
             // PasmoNext's characters are signed C `char`s, so one from $80
             // up is sign-extended: `"\x80"` is $FF80.
             kinds::STRING => match string_bytes(text, rules).as_deref() {
@@ -227,8 +235,13 @@ impl Lowering<'_> {
                     format!("{text} is not one character, so it is not a value"),
                 )),
             },
-            // `$` or `PC`: the address of the line's start.
-            _ => Ok(Ir::Pc),
+            // `$`, or a word the profile reads as the address of the line's
+            // start, such as `PC`.
+            kinds::DOLLAR | kinds::IDENT => Ok(Ir::Pc),
+            _ => Err(Problem::at(
+                literal,
+                format!("`{text}` starts no value lowering knows"),
+            )),
         }
     }
 

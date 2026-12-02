@@ -52,8 +52,12 @@ impl Program {
 }
 
 fn operand(source: &str) -> ast::Expr {
+    operand_in(source, Profile::PASMONEXT_0_1_3)
+}
+
+fn operand_in(source: &str, profile: Profile) -> ast::Expr {
     let text = format!(" dw {source}\n");
-    let parse = parse(&text, Profile::PASMONEXT_0_1_3).expect("parses");
+    let parse = parse(&text, profile).expect("parses");
     assert!(
         parse.diagnostics().is_empty(),
         "{source}: {:?}",
@@ -195,6 +199,26 @@ fn a_known_condition_is_decided_while_lowering() {
     assert_eq!(lowered("earlier - 1 ? nowhere : 6"), lowered("6"));
     // A condition that needs a later symbol cannot be decided yet.
     assert_ne!(lowered("later ? 5 : 6"), lowered("5"));
+}
+
+#[test]
+fn a_percent_binary_operand_is_its_value_in_sjasmplus() {
+    // Measured on SjASMPlus 1.24.0, assembled at `org $8000`. Its `%` starts
+    // a binary number only where an operand belongs, so the parser makes it
+    // two tokens; read as `$` instead, `%10101010` here was 0.
+    let profile = Profile::SJASMPLUS_1_24_0;
+    let program = Program::new(&[], &[], 0x8000);
+    for (source, expected) in [
+        ("%10101010", 0xAA),
+        ("%1", 1),
+        ("%1010+1", 11),
+        ("2*%11", 6),
+        ("(%100)", 4),
+    ] {
+        let ir = lower(&operand_in(source, profile), &profile, &program).expect(source);
+        let value = ir.eval_with(&|_| None, Some(program.pc), 0).expect(source);
+        assert_eq!(value, expected, "{source}");
+    }
 }
 
 #[test]
