@@ -4,6 +4,8 @@
 //! was measured on PasmoNext. Directives that shape the flow of lines, such
 //! as `IF` and `REPT`, never reach here: the expander runs them.
 
+use std::cell::RefCell;
+
 use asm198x_ir::{Expr as Ir, Operation};
 
 use super::expr::{self, Known, Problem};
@@ -329,16 +331,30 @@ impl Lowering<'_> {
         expr::lower(&self.expr(index)?, self.profile, self.known)
     }
 
-    /// Operand `index`, which PasmoNext evaluates as it reads the line.
-    /// Lowered operators keep 16 bits, so the value does too.
+    /// Operand `index`, which the tool evaluates as it reads the line.
+    /// Lowered operators keep the tool's width, so the value does too.
     fn required(&self, index: usize) -> Result<i64, Problem> {
+        let missing = RefCell::new(None);
+        let value = |name: &str| {
+            let value = self.known.value(name);
+            if value.is_none() {
+                missing.borrow_mut().get_or_insert_with(|| name.to_owned());
+            }
+            value
+        };
         self.value(index)?
-            .eval_with(&|name| self.known.value(name), self.known.pc(), 0)
-            .map_err(|_| {
-                self.problem(
-                    "PasmoNext evaluates this as it reads the line, so everything it uses must \
-                     be defined above",
-                )
+            .eval_with(&value, self.known.pc(), 0)
+            .map_err(|error| {
+                if !self.profile.is_sjasmplus() {
+                    return self.problem(
+                        "PasmoNext evaluates this as it reads the line, so everything it uses \
+                         must be defined above",
+                    );
+                }
+                match missing.into_inner() {
+                    Some(name) => self.problem(format!("Label not found: {name}")),
+                    None => self.problem(error.message),
+                }
             })
     }
 

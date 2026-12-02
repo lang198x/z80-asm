@@ -31,10 +31,11 @@ pub trait Known {
     /// means defined above the line, in this pass: `db defined later` is 0.
     fn defined(&self, name: &str) -> bool;
 
-    /// The value PasmoNext reads for `name` where it needs one now, or `None`
+    /// The value the tool reads for `name` where it needs one now, or `None`
     /// if that is an error. In PasmoNext a name has a value here once it has
-    /// been defined, above the line or in an earlier pass. Values are
-    /// PasmoNext's 16-bit ones, 0 to `$FFFF`.
+    /// been defined, above the line or in an earlier pass, and values are
+    /// 16-bit, 0 to `$FFFF`. SjASMPlus reads a name not defined yet as 0
+    /// before its last pass, and its values are 32-bit and signed.
     fn value(&self, name: &str) -> Option<i64>;
 
     /// The address of the line being lowered, if it is known.
