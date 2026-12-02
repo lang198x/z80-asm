@@ -194,12 +194,22 @@ impl Lowering<'_> {
         if let Some(index) = indirect.index() {
             let reg = index_register(&index.register().and_then(|r| r.token()))
                 .ok_or_else(|| Problem::at(&index, "expected `ix` or `iy`"))?;
-            let disp = self.value(
-                &index
-                    .displacement()
-                    .ok_or_else(|| Problem::at(&index, "expected a displacement"))?,
-            )?;
+            let expr = index
+                .displacement()
+                .ok_or_else(|| Problem::at(&index, "expected a displacement"))?;
             let minus = index.sign().is_some_and(|s| s.kind() == kinds::MINUS);
+            // SjASMPlus's values are already signed, and its `-` negates
+            // only the displacement's first term, so `(ix-3+1)` is -2 there;
+            // PasmoNext negates the whole of it.
+            if self.profile.is_sjasmplus() {
+                let disp = if minus {
+                    super::sjasmplus::expr::lower_negated(&expr, self.profile)?
+                } else {
+                    self.value(&expr)?
+                };
+                return Ok(Arg::Indexed { reg, disp });
+            }
+            let disp = self.value(&expr)?;
             return Ok(Arg::Indexed {
                 reg,
                 disp: displacement(disp, minus),
@@ -358,9 +368,12 @@ impl Lowering<'_> {
         // no memory form for it; where it has one, PasmoNext reads `(` as the
         // start of an address and rejects what follows the `)` (its routines
         // take `(` to the address path before any expression). Where only
-        // brackets mark an address, parentheses only ever group.
+        // brackets mark an address, parentheses only ever group. SjASMPlus
+        // reads `(` as an address only when it encloses the whole operand,
+        // so `ld a,(1+2)*3` is a value there.
         let paren_indirection = self.profile.grammar.paren_indirection;
-        for (index, operand) in operands.iter().enumerate().filter(|_| paren_indirection) {
+        let address_first = paren_indirection && !self.profile.is_sjasmplus();
+        for (index, operand) in operands.iter().enumerate().filter(|_| address_first) {
             if let Some(Arg::Value { .. }) = args.get(index)
                 && grouped(operand)
             {

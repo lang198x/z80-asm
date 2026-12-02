@@ -26,6 +26,12 @@ pub(crate) fn lower(expr: &ast::Expr, profile: &Profile) -> Result<Ir, Problem> 
     Lowering { profile }.expr(expr)
 }
 
+/// Lowers `expr` read after a `-`, as an index displacement is: the minus
+/// binds to the first term only, so `(ix-3+1)` is -2.
+pub(crate) fn lower_negated(expr: &ast::Expr, profile: &Profile) -> Result<Ir, Problem> {
+    Lowering { profile }.negated(expr)
+}
+
 struct Lowering<'a> {
     profile: &'a Profile,
 }
@@ -61,38 +67,7 @@ impl Lowering<'_> {
             ast::Expr::Binary(binary) => {
                 let lhs = self.expr(&binary.lhs().ok_or_else(missing)?)?;
                 let rhs = self.expr(&binary.rhs().ok_or_else(missing)?)?;
-                let op = upper(binary.op()).ok_or_else(missing)?;
-                let count = || bin(BinOp::And, rhs.clone(), Ir::Num(31));
-                Ok(match op.as_str() {
-                    "+" => wrap(bin(BinOp::Add, lhs, rhs)),
-                    "-" => wrap(bin(BinOp::Sub, lhs, rhs)),
-                    "*" => wrap(bin(BinOp::Mul, lhs, rhs)),
-                    "/" => wrap(bin(BinOp::Div, lhs, rhs)),
-                    "%" | "MOD" => wrap(bin(BinOp::Mod, lhs, rhs)),
-                    "<<" | "SHL" => wrap(bin(BinOp::Shl, lhs, count())),
-                    // `lhs` is already sign-extended, so the IR's shift is
-                    // SjASMPlus's arithmetic one.
-                    ">>" | "SHR" => bin(BinOp::Shr, lhs, count()),
-                    ">>>" => wrap(bin(
-                        BinOp::Shr,
-                        bin(BinOp::And, lhs, Ir::Num(MASK)),
-                        count(),
-                    )),
-                    "&" | "AND" => bin(BinOp::And, lhs, rhs),
-                    "|" | "OR" => bin(BinOp::Or, lhs, rhs),
-                    "^" | "XOR" => bin(BinOp::Xor, lhs, rhs),
-                    "&&" => truth(bin(BinOp::LogAnd, lhs, rhs)),
-                    "||" => truth(bin(BinOp::LogOr, lhs, rhs)),
-                    "=" | "==" => truth(bin(BinOp::Eq, lhs, rhs)),
-                    "!=" => truth(bin(BinOp::Ne, lhs, rhs)),
-                    "<" => truth(bin(BinOp::Lt, lhs, rhs)),
-                    ">" => truth(bin(BinOp::Gt, lhs, rhs)),
-                    "<=" => truth(bin(BinOp::Le, lhs, rhs)),
-                    ">=" => truth(bin(BinOp::Ge, lhs, rhs)),
-                    "<?" => smaller(lhs, rhs),
-                    ">?" => larger(lhs, rhs),
-                    other => return Err(Problem::at(binary, format!("`{other}` is not lowered"))),
-                })
+                self.binary(binary, lhs, rhs)
             }
             ast::Expr::Conditional(cond) => Err(Problem::at(cond, "SjASMPlus has no `?:`")),
             ast::Expr::Defined(defined) => Err(Problem::not_yet(
@@ -107,6 +82,57 @@ impl Lowering<'_> {
                 bank,
                 "`??` is not lowered yet (Lang198x's SjASMPlus front end)",
             )),
+        }
+    }
+
+    /// `lhs op rhs`, for the binary expression `binary`.
+    fn binary(&self, binary: &ast::BinExpr, lhs: Ir, rhs: Ir) -> Result<Ir, Problem> {
+        let missing = || Problem::at(binary, "this expression is incomplete");
+        let op = upper(binary.op()).ok_or_else(missing)?;
+        let count = || bin(BinOp::And, rhs.clone(), Ir::Num(31));
+        Ok(match op.as_str() {
+            "+" => wrap(bin(BinOp::Add, lhs, rhs)),
+            "-" => wrap(bin(BinOp::Sub, lhs, rhs)),
+            "*" => wrap(bin(BinOp::Mul, lhs, rhs)),
+            "/" => wrap(bin(BinOp::Div, lhs, rhs)),
+            "%" | "MOD" => wrap(bin(BinOp::Mod, lhs, rhs)),
+            "<<" | "SHL" => wrap(bin(BinOp::Shl, lhs, count())),
+            // `lhs` is already sign-extended, so the IR's shift is
+            // SjASMPlus's arithmetic one.
+            ">>" | "SHR" => bin(BinOp::Shr, lhs, count()),
+            ">>>" => wrap(bin(
+                BinOp::Shr,
+                bin(BinOp::And, lhs, Ir::Num(MASK)),
+                count(),
+            )),
+            "&" | "AND" => bin(BinOp::And, lhs, rhs),
+            "|" | "OR" => bin(BinOp::Or, lhs, rhs),
+            "^" | "XOR" => bin(BinOp::Xor, lhs, rhs),
+            "&&" => truth(bin(BinOp::LogAnd, lhs, rhs)),
+            "||" => truth(bin(BinOp::LogOr, lhs, rhs)),
+            "=" | "==" => truth(bin(BinOp::Eq, lhs, rhs)),
+            "!=" => truth(bin(BinOp::Ne, lhs, rhs)),
+            "<" => truth(bin(BinOp::Lt, lhs, rhs)),
+            ">" => truth(bin(BinOp::Gt, lhs, rhs)),
+            "<=" => truth(bin(BinOp::Le, lhs, rhs)),
+            ">=" => truth(bin(BinOp::Ge, lhs, rhs)),
+            "<?" => smaller(lhs, rhs),
+            ">?" => larger(lhs, rhs),
+            other => return Err(Problem::at(binary, format!("`{other}` is not lowered"))),
+        })
+    }
+
+    /// `expr` with a `-` before it that binds as SjASMPlus's unary minus
+    /// does, to its first term only: after `(ix-`, `3+1` is -3+1.
+    fn negated(&self, expr: &ast::Expr) -> Result<Ir, Problem> {
+        match expr {
+            ast::Expr::Binary(binary) => {
+                let missing = || Problem::at(binary, "this expression is incomplete");
+                let lhs = self.negated(&binary.lhs().ok_or_else(missing)?)?;
+                let rhs = self.expr(&binary.rhs().ok_or_else(missing)?)?;
+                self.binary(binary, lhs, rhs)
+            }
+            _ => Ok(wrap(Ir::Neg(Box::new(self.expr(expr)?)))),
         }
     }
 

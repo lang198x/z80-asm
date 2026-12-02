@@ -248,6 +248,21 @@ pub fn line(
     }
     let lowered = match syntax.statement() {
         None => Ok(only_label()),
+        // SjASMPlus may turn one instruction into several: a fake, or one
+        // repeated for each operand. The label takes the first.
+        Some(Statement::Instruction(instruction)) if profile.is_sjasmplus() => {
+            super::sjasmplus::instruction::lower(&instruction, profile, cpu, known).map(|real| {
+                let items = real
+                    .into_iter()
+                    .enumerate()
+                    .map(|(at, lowered)| Item {
+                        label: if at == 0 { label.clone() } else { None },
+                        op: Some(lowered.op),
+                    })
+                    .collect();
+                Lowered::of(items)
+            })
+        }
         Some(Statement::Instruction(instruction)) => {
             instruction::lower(&instruction, profile, cpu, known).map(|lowered| Lowered {
                 quirks: lowered.quirks,

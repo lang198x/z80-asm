@@ -1,0 +1,660 @@
+//! Instructions, with what SjASMPlus 1.24.0 adds to the Z80's own.
+//!
+//! SjASMPlus repeats an instruction for each further operand: `sub b,c` is
+//! `sub b : sub c`, `push af,bc` is two pushes, and `call z,1,2` is
+//! `call z,1 : call 2`. It expands fake instructions into real ones, such as
+//! `ld bc,de` into `ld b,d : ld c,e`, and `ldi a,(hl)` into
+//! `ld a,(hl) : inc hl`. It also takes a lone operand to `add`, `adc` or `sbc`
+//! as `a,operand`, spells `sll` as `sli` too, reads `ex af` as `ex af,af'`,
+//! and spells the index registers' halves `xh`, `hx` and `ixh` alike. Each
+//! rule was measured on SjASMPlus 1.24.0; `measured-instructions.tsv` holds
+//! the lines.
+//!
+//! Each real instruction is lowered by the shared instruction lowering,
+//! from its text read again under SjASMPlus's profile. A line that needs
+//! none of this is lowered as written, so its problems keep their place.
+
+use asm198x_ir::{Expr as Ir, Operation, Piece};
+
+use super::super::Cpu;
+use super::super::expr::{Known, Problem};
+use super::super::instruction::{self as shared, Lowered};
+use crate::ast::{self, SourceFile, Statement, View};
+use crate::profile::Profile;
+
+/// Lowers `instruction` to the real instructions SjASMPlus assembles for it,
+/// in order.
+pub(crate) fn lower(
+    instruction: &ast::Instruction,
+    profile: &Profile,
+    cpu: Cpu,
+    known: &dyn Known,
+) -> Result<Vec<Lowered>, Problem> {
+    let mnemonic = instruction
+        .mnemonic()
+        .map(|t| t.text().to_ascii_lowercase())
+        .ok_or_else(|| Problem::at(instruction, "expected a mnemonic"))?;
+    let operands: Vec<String> = instruction
+        .operands()
+        .map(|operand| operand.syntax().text().to_string().trim().to_owned())
+        .collect();
+    let lowering = Lowering {
+        instruction,
+        profile,
+        cpu,
+        known,
+    };
+    if matches!(mnemonic.as_str(), "in" | "out") && operands.iter().any(|o| o.starts_with('[')) {
+        return Err(Problem::at(
+            instruction,
+            "SjASMPlus takes no square brackets around a port",
+        ));
+    }
+    let mut real = Vec::new();
+    for (group_mnemonic, group) in groups(&mnemonic, &operands) {
+        if let Some(built) = lowering.copied(&group_mnemonic, &group)? {
+            real.push(Step::Built(built));
+            continue;
+        }
+        real.extend(
+            lowering
+                .expand(&group_mnemonic, &group)?
+                .into_iter()
+                .map(Step::Text),
+        );
+    }
+    let unchanged = matches!(real.as_slice(),
+        [Step::Text((m, ops))] if *m == mnemonic && *ops == operands);
+    if unchanged {
+        return Ok(vec![quiet(shared::lower(
+            instruction,
+            profile,
+            cpu,
+            known,
+        )?)]);
+    }
+    real.into_iter()
+        .map(|step| match step {
+            Step::Text((m, ops)) => lowering.real(&m, &ops),
+            Step::Built(lowered) => Ok(lowered),
+        })
+        .collect()
+}
+
+/// One real instruction: as text for the shared lowering, or already built.
+enum Step {
+    Text(Text),
+    Built(Lowered),
+}
+
+/// An instruction as text: its mnemonic and operands.
+type Text = (String, Vec<String>);
+
+struct Lowering<'a> {
+    instruction: &'a ast::Instruction,
+    profile: &'a Profile,
+    cpu: Cpu,
+    known: &'a dyn Known,
+}
+
+impl Lowering<'_> {
+    /// The real instructions one group stands for.
+    fn expand(&self, mnemonic: &str, operands: &[String]) -> Result<Vec<Text>, Problem> {
+        let ops: Vec<String> = operands.iter().map(|o| half(o)).collect();
+        let kinds: Vec<Kind> = ops.iter().map(|o| kind(o)).collect();
+        let one = |m: &str, ops: &[&str]| -> Text {
+            (m.to_owned(), ops.iter().map(|o| (*o).to_owned()).collect())
+        };
+        let mnemonic = if mnemonic == "sli" { "sll" } else { mnemonic };
+        Ok(match (mnemonic, kinds.as_slice()) {
+            ("ex", [Kind::Pair(p)]) if p == "af" => vec![one("ex", &["af", "af'"])],
+            ("ex", [Kind::Pair(a), Kind::Pair(b)]) if a == "af" && b == "af" => {
+                vec![one("ex", &["af", "af'"])]
+            }
+            // `jp (5)` jumps to 5: only `(hl)`, `(ix)` and `(iy)` jump
+            // through a register.
+            ("jp", [.., Kind::Other]) if ops.last().is_some_and(|o| o.starts_with('(')) => {
+                let mut ops = ops.clone();
+                if let Some(last) = ops.last_mut()
+                    && let Some(inner) = enclosed(last)
+                {
+                    *last = inner.trim().to_owned();
+                }
+                vec![(mnemonic.to_owned(), ops)]
+            }
+            ("add" | "adc" | "sbc", [kind]) if !matches!(kind, Kind::Pair(_)) => {
+                vec![one(mnemonic, &["a", &ops[0]])]
+            }
+            // `sla hl` is `add hl,hl`, one byte where two shifts take four.
+            ("sla", [Kind::Pair(p)]) if p == "hl" => vec![one("add", &["hl", "hl"])],
+            ("rl" | "rr" | "sla" | "sll" | "sra" | "srl", [Kind::Pair(p)]) if is_main(p) => {
+                let (hi, lo) = halves(p);
+                match mnemonic {
+                    "rl" => vec![one("rl", &[lo]), one("rl", &[hi])],
+                    "rr" => vec![one("rr", &[hi]), one("rr", &[lo])],
+                    "sra" | "srl" => vec![one(mnemonic, &[hi]), one("rr", &[lo])],
+                    _ => vec![one(mnemonic, &[lo]), one("rl", &[hi])],
+                }
+            }
+            ("add" | "adc" | "sbc", [Kind::Pair(d), Kind::Pair(s)]) if d == "de" && is_wide(s) => {
+                vec![
+                    one("ex", &["de", "hl"]),
+                    one(mnemonic, &["hl", swapped(s)]),
+                    one("ex", &["de", "hl"]),
+                ]
+            }
+            ("sub", [Kind::Pair(d), Kind::Pair(s)]) if d == "hl" && is_wide(s) => {
+                vec![one("or", &["a"]), one("sbc", &["hl", s])]
+            }
+            ("sub", [Kind::Pair(d), Kind::Pair(s)]) if d == "de" && is_wide(s) => vec![
+                one("or", &["a"]),
+                one("ex", &["de", "hl"]),
+                one("sbc", &["hl", swapped(s)]),
+                one("ex", &["de", "hl"]),
+            ],
+            ("ld", [dest, src]) => self
+                .ld(dest, src)
+                .unwrap_or_else(|| vec![one("ld", &[&ops[0], &ops[1]])]),
+            ("ldi" | "ldd", []) => vec![one(mnemonic, &[])],
+            ("ldi" | "ldd", [dest, src]) => {
+                let step = if mnemonic == "ldi" { "inc" } else { "dec" };
+                step_fake(mnemonic, step, dest, src, &ops).ok_or_else(|| {
+                    Problem::at(
+                        self.instruction,
+                        format!("`{mnemonic}` has no form for these operands"),
+                    )
+                })?
+            }
+            _ => vec![(mnemonic.to_owned(), ops)],
+        })
+    }
+
+    /// `ld` between register pairs, or a pair and memory, which SjASMPlus
+    /// builds from byte loads, or `push` and `pop` where a byte load cannot
+    /// reach: `ld hl,ix` is `push ix : pop hl`.
+    fn ld(&self, dest: &Kind, src: &Kind) -> Option<Vec<Text>> {
+        let one =
+            |m: &str, ops: [&str; 2]| -> Text { (m.to_owned(), ops.map(str::to_owned).to_vec()) };
+        let single = |m: &str, op: &str| -> Text { (m.to_owned(), vec![op.to_owned()]) };
+        match (dest, src) {
+            (Kind::Pair(d), Kind::Pair(s)) if is_loadable(d) && is_loadable(s) => {
+                let index = |p: &str| matches!(p, "ix" | "iy");
+                if (d == "hl" && index(s)) || (index(d) && (s == "hl" || (index(s) && d != s))) {
+                    return Some(vec![single("push", s), single("pop", d)]);
+                }
+                let ((dh, dl), (sh, sl)) = (halves(d), halves(s));
+                Some(vec![one("ld", [dh, sh]), one("ld", [dl, sl])])
+            }
+            (Kind::Pair(d), Kind::Memory(m)) if is_main(d) => {
+                let (hi, lo) = halves(d);
+                match m {
+                    Memory::Indexed { reg, disp } => Some(vec![
+                        one("ld", [lo, &indexed(reg, disp, 0)]),
+                        one("ld", [hi, &indexed(reg, disp, 1)]),
+                    ]),
+                    Memory::Reg(r) if r == "hl" && d != "hl" => Some(vec![
+                        one("ld", [lo, "(hl)"]),
+                        single("inc", "hl"),
+                        one("ld", [hi, "(hl)"]),
+                        single("dec", "hl"),
+                    ]),
+                    _ => None,
+                }
+            }
+            (Kind::Memory(m), Kind::Pair(s)) if is_main(s) => {
+                let (hi, lo) = halves(s);
+                match m {
+                    Memory::Indexed { reg, disp } => Some(vec![
+                        one("ld", [&indexed(reg, disp, 0), lo]),
+                        one("ld", [&indexed(reg, disp, 1), hi]),
+                    ]),
+                    Memory::Reg(r) if r == "hl" && s != "hl" => Some(vec![
+                        one("ld", ["(hl)", lo]),
+                        single("inc", "hl"),
+                        one("ld", ["(hl)", hi]),
+                        single("dec", "hl"),
+                    ]),
+                    _ => None,
+                }
+            }
+            _ => None,
+        }
+    }
+
+    /// The undocumented indexed forms that also copy the result into a
+    /// register, which the shared lowering has no form for: `set 1,(ix+1),b`
+    /// and `rl (ix+1),c` are `DD CB d op` with the register in the low bits.
+    fn copied(&self, mnemonic: &str, operands: &[String]) -> Result<Option<Lowered>, Problem> {
+        let mnemonic = if mnemonic == "sli" { "sll" } else { mnemonic };
+        let base = |m: &str| -> Option<u8> {
+            Some(match m {
+                "rlc" => 0x00,
+                "rrc" => 0x08,
+                "rl" => 0x10,
+                "rr" => 0x18,
+                "sla" => 0x20,
+                "sra" => 0x28,
+                "sll" => 0x30,
+                "srl" => 0x38,
+                "res" => 0x80,
+                "set" => 0xC0,
+                _ => return None,
+            })
+        };
+        let Some(op) = base(mnemonic) else {
+            return Ok(None);
+        };
+        let (bit, place, target) = match operands {
+            [bit, place, target] if op >= 0x80 => (Some(bit), place, target),
+            [place, target] if op < 0x80 => (None, place, target),
+            _ => return Ok(None),
+        };
+        let (Kind::Memory(Memory::Indexed { reg, disp }), Some(code)) =
+            (kind(place), register_code(target))
+        else {
+            return Ok(None);
+        };
+        let last = match bit {
+            Some(bit) => Piece::Packed {
+                expr: Ir::Bin(
+                    asm198x_ir::BinOp::Mul,
+                    Box::new(self.value(bit)?),
+                    Box::new(Ir::Num(8)),
+                ),
+                bytes: 1,
+                scale: 1,
+                min: 0,
+                max: 56,
+                mask: 0x38,
+                or_bits: u32::from(op | code),
+                what: "bit number",
+            },
+            None => Piece::Lit(op | code),
+        };
+        Ok(Some(Lowered {
+            op: Operation::ComputedInstruction(vec![
+                Piece::Lit(if reg == "ix" { 0xDD } else { 0xFD }),
+                Piece::Lit(0xCB),
+                Piece::Val {
+                    expr: self.displacement(&disp)?,
+                    bytes: 1,
+                    rel: false,
+                    signed: true,
+                },
+                last,
+            ]),
+            quirks: Vec::new(),
+        }))
+    }
+
+    /// The value of the expression `text`, with SjASMPlus's meaning.
+    fn value(&self, text: &str) -> Result<Ir, Problem> {
+        self.read(text, false)
+    }
+
+    /// An index displacement as written after the register: `+5`, `-3`, or
+    /// nothing.
+    fn displacement(&self, disp: &str) -> Result<Ir, Problem> {
+        match disp.chars().next() {
+            None => Ok(Ir::Num(0)),
+            Some('+') => self.read(&disp[1..], false),
+            Some(_) => self.read(&disp[1..], true),
+        }
+    }
+
+    fn read(&self, text: &str, negated: bool) -> Result<Ir, Problem> {
+        let source = format!(" dd {text}\n");
+        let parse = crate::parse(&source, *self.profile)
+            .map_err(|error| Problem::at(self.instruction, format!("{error:?}")))?;
+        let expr = SourceFile::cast(parse.tree().root())
+            .and_then(|file| file.lines().next())
+            .and_then(|line| line.statement())
+            .and_then(|statement| match statement {
+                Statement::Directive(directive) => directive.operands().next(),
+                _ => None,
+            })
+            .and_then(|operand| operand.expr())
+            .ok_or_else(|| Problem::at(self.instruction, format!("`{text}` is not a value")))?;
+        let lowered = if negated {
+            super::expr::lower_negated(&expr, self.profile)
+        } else {
+            super::expr::lower(&expr, self.profile)
+        };
+        lowered.map_err(|problem| Problem::at(self.instruction, problem.message))
+    }
+
+    /// One real instruction, read again under the profile and lowered by the
+    /// shared lowering, with any problem placed on the original line.
+    fn real(&self, mnemonic: &str, operands: &[String]) -> Result<Lowered, Problem> {
+        let text = format!(" {mnemonic} {}\n", operands.join(","));
+        let elsewhere = |problem: Problem| Problem {
+            range: self.instruction.syntax().text_range(),
+            ..problem
+        };
+        let parse = crate::parse(&text, *self.profile)
+            .map_err(|error| Problem::at(self.instruction, format!("{error:?}")))?;
+        if let Some(diagnostic) = parse.diagnostics().first() {
+            return Err(Problem::at(
+                self.instruction,
+                diagnostic.message().to_owned(),
+            ));
+        }
+        let instruction = SourceFile::cast(parse.tree().root())
+            .and_then(|file| file.lines().next())
+            .and_then(|line| line.statement())
+            .and_then(|statement| match statement {
+                Statement::Instruction(instruction) => Some(instruction),
+                _ => None,
+            })
+            .ok_or_else(|| {
+                Problem::at(
+                    self.instruction,
+                    format!("`{mnemonic}` is not an instruction here"),
+                )
+            })?;
+        shared::lower(&instruction, self.profile, self.cpu, self.known)
+            .map(quiet)
+            .map_err(elsewhere)
+    }
+}
+
+/// `lowered` without PasmoNext's quirks, whose warnings are PasmoNext's.
+fn quiet(lowered: Lowered) -> Lowered {
+    Lowered {
+        quirks: Vec::new(),
+        ..lowered
+    }
+}
+
+/// How SjASMPlus splits an instruction's operands into instructions.
+fn groups(mnemonic: &str, operands: &[String]) -> Vec<Text> {
+    let group = |ops: &[String]| (mnemonic.to_owned(), ops.to_vec());
+    let alone = || operands.chunks(1).map(group).collect::<Vec<_>>();
+    if operands.len() < 2 {
+        return vec![group(operands)];
+    }
+    let first = operands[0].to_ascii_lowercase();
+    match mnemonic {
+        "and" | "or" | "xor" | "cp" | "inc" | "dec" | "push" | "pop" | "rst" | "djnz" => alone(),
+        // The undocumented `rl (ix+1),c` keeps its register.
+        "rl" | "rr" | "rlc" | "rrc" | "sla" | "sra" | "sll" | "sli" | "srl" => {
+            let mut out = Vec::new();
+            let mut at = 0;
+            while at < operands.len() {
+                let copy = at + 1 < operands.len()
+                    && matches!(kind(&operands[at]), Kind::Memory(Memory::Indexed { .. }))
+                    && register_code(&operands[at + 1]).is_some();
+                let take = if copy { 2 } else { 1 };
+                out.push(group(&operands[at..at + take]));
+                at += take;
+            }
+            out
+        }
+        "sub" if !matches!(kind(&first), Kind::Pair(_)) => alone(),
+        "add" | "adc" | "sbc" if !matches!(kind(&first), Kind::Pair(_)) => {
+            let mut out = Vec::new();
+            let mut at = 0;
+            while at < operands.len() {
+                let take = if operands[at].eq_ignore_ascii_case("a") && at + 1 < operands.len() {
+                    2
+                } else {
+                    1
+                };
+                out.push(group(&operands[at..at + take]));
+                at += take;
+            }
+            out
+        }
+        "jp" | "jr" | "call" => {
+            let lead = if is_condition(&first) { 2 } else { 1 };
+            std::iter::once(group(&operands[..lead]))
+                .chain(operands[lead..].chunks(1).map(group))
+                .collect()
+        }
+        "bit" | "set" | "res" => {
+            let mut out = Vec::new();
+            let mut at = 0;
+            while at < operands.len() {
+                // The undocumented `set 1,(ix+1),b` takes a third operand.
+                let third = at + 2 < operands.len()
+                    && matches!(
+                        kind(&operands[at + 1]),
+                        Kind::Memory(Memory::Indexed { .. })
+                    )
+                    && register_code(&operands[at + 2]).is_some();
+                let take = (if third { 3 } else { 2 }).min(operands.len() - at);
+                out.push(group(&operands[at..at + take]));
+                at += take;
+            }
+            out
+        }
+        _ => vec![group(operands)],
+    }
+}
+
+/// What an operand is, as the fakes need to know.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Kind {
+    /// An 8-bit register.
+    Byte,
+    /// A register pair, lower case.
+    Pair(String),
+    /// Memory through a register.
+    Memory(Memory),
+    /// Anything else: a value or an address.
+    Other,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Memory {
+    /// `(bc)`, `(de)`, `(hl)`, `(sp)` or `(c)`.
+    Reg(String),
+    /// `(ix+d)` or `(iy+d)`, with `d` as written after the register,
+    /// sign included, or empty.
+    Indexed { reg: String, disp: String },
+}
+
+fn kind(operand: &str) -> Kind {
+    let lower = operand.to_ascii_lowercase();
+    match lower.as_str() {
+        "a" | "b" | "c" | "d" | "e" | "h" | "l" | "ixh" | "ixl" | "iyh" | "iyl" => Kind::Byte,
+        "bc" | "de" | "hl" | "sp" | "ix" | "iy" | "af" => Kind::Pair(lower),
+        _ => enclosed(operand).map_or(Kind::Other, |inner| {
+            let inner = inner.trim();
+            let low = inner.to_ascii_lowercase();
+            match low.as_str() {
+                "bc" | "de" | "hl" | "sp" | "c" => Kind::Memory(Memory::Reg(low)),
+                _ if (low.starts_with("ix") || low.starts_with("iy"))
+                    && inner[2..]
+                        .trim_start()
+                        .chars()
+                        .next()
+                        .is_none_or(|c| c == '+' || c == '-') =>
+                {
+                    Kind::Memory(Memory::Indexed {
+                        reg: low[..2].to_owned(),
+                        disp: inner[2..].trim().to_owned(),
+                    })
+                }
+                _ => Kind::Other,
+            }
+        }),
+    }
+}
+
+/// What is inside `operand`'s brackets, if a pair of `(` `)` or `[` `]`
+/// encloses all of it.
+fn enclosed(operand: &str) -> Option<&str> {
+    let close = match operand.chars().next()? {
+        '(' => ')',
+        '[' => ']',
+        _ => return None,
+    };
+    let mut depth = 0;
+    for (at, c) in operand.char_indices() {
+        match c {
+            '(' | '[' => depth += 1,
+            ')' | ']' => {
+                depth -= 1;
+                if depth == 0 {
+                    return (at + c.len_utf8() == operand.len() && c == close)
+                        .then(|| &operand[1..at]);
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+/// `(ix+d)` written for the byte `step` after it.
+fn indexed(reg: &str, disp: &str, step: u8) -> String {
+    match step {
+        0 if disp.is_empty() => format!("({reg})"),
+        0 => format!("({reg}{disp})"),
+        _ => format!("({reg}{disp}+{step})"),
+    }
+}
+
+/// An index register's half under the name the shared lowering knows:
+/// SjASMPlus also writes `ixh` as `xh` or `hx`, and so on.
+fn half(operand: &str) -> String {
+    match operand.to_ascii_lowercase().as_str() {
+        "xh" | "hx" => "ixh".to_owned(),
+        "xl" | "lx" => "ixl".to_owned(),
+        "yh" | "hy" => "iyh".to_owned(),
+        "yl" | "ly" => "iyl".to_owned(),
+        _ => operand.to_owned(),
+    }
+}
+
+/// The high and low halves of a pair.
+fn halves(pair: &str) -> (&'static str, &'static str) {
+    match pair {
+        "bc" => ("b", "c"),
+        "de" => ("d", "e"),
+        "hl" => ("h", "l"),
+        "ix" => ("ixh", "ixl"),
+        _ => ("iyh", "iyl"),
+    }
+}
+
+/// A main 8-bit register's code in an opcode's low bits.
+fn register_code(operand: &str) -> Option<u8> {
+    Some(match operand.to_ascii_lowercase().as_str() {
+        "b" => 0,
+        "c" => 1,
+        "d" => 2,
+        "e" => 3,
+        "h" => 4,
+        "l" => 5,
+        "a" => 7,
+        _ => return None,
+    })
+}
+
+/// `bc`, `de` or `hl`.
+fn is_main(pair: &str) -> bool {
+    matches!(pair, "bc" | "de" | "hl")
+}
+
+/// A pair a fake `ld` can load from or into.
+fn is_loadable(pair: &str) -> bool {
+    matches!(pair, "bc" | "de" | "hl" | "ix" | "iy")
+}
+
+/// A pair 16-bit arithmetic takes as its second operand.
+fn is_wide(pair: &str) -> bool {
+    matches!(pair, "bc" | "de" | "hl" | "sp")
+}
+
+/// A pair as it is named once `ex de,hl` has swapped `de` and `hl`.
+fn swapped(pair: &str) -> &str {
+    match pair {
+        "de" => "hl",
+        "hl" => "de",
+        other => other,
+    }
+}
+
+fn is_condition(word: &str) -> bool {
+    matches!(word, "nz" | "z" | "nc" | "c" | "po" | "pe" | "p" | "m")
+}
+
+/// `ldi` or `ldd` with operands: a load, then `step` on the register it went
+/// through, once for each byte. `ldi bc,(hl)` is
+/// `ld c,(hl) : inc hl : ld b,(hl) : inc hl`.
+fn step_fake(
+    mnemonic: &str,
+    step: &str,
+    dest: &Kind,
+    src: &Kind,
+    ops: &[String],
+) -> Option<Vec<Text>> {
+    // Only `ldi` moves a pair: SjASMPlus refuses `ldd bc,(hl)`.
+    let pairs = mnemonic == "ldi";
+    let t = |m: &str, ops: &[&str]| -> Text {
+        (m.to_owned(), ops.iter().map(|o| (*o).to_owned()).collect())
+    };
+    let through = |m: &Memory| match m {
+        Memory::Reg(r) => r.clone(),
+        Memory::Indexed { reg, .. } => reg.clone(),
+    };
+    let written = |m: &Memory| match m {
+        Memory::Reg(r) => format!("({r})"),
+        Memory::Indexed { reg, disp } => indexed(reg, disp, 0),
+    };
+    let byte_reg =
+        |k: &Kind, op: &str| matches!(k, Kind::Byte) && !op.to_ascii_lowercase().starts_with('i');
+    match (dest, src) {
+        (Kind::Byte, Kind::Memory(m)) if byte_reg(dest, &ops[0]) => {
+            let ok = match m {
+                Memory::Reg(r) if r == "bc" || r == "de" => ops[0].eq_ignore_ascii_case("a"),
+                Memory::Reg(r) => r == "hl",
+                Memory::Indexed { .. } => true,
+            };
+            ok.then(|| vec![t("ld", &[&ops[0], &written(m)]), t(step, &[&through(m)])])
+        }
+        (Kind::Memory(m), Kind::Byte | Kind::Other) => {
+            let ok = match m {
+                Memory::Reg(r) if r == "bc" || r == "de" => ops[1].eq_ignore_ascii_case("a"),
+                Memory::Reg(r) => r == "hl",
+                Memory::Indexed { .. } => true,
+            } && (matches!(src, Kind::Other) || byte_reg(src, &ops[1]));
+            ok.then(|| vec![t("ld", &[&written(m), &ops[1]]), t(step, &[&through(m)])])
+        }
+        (Kind::Pair(p), Kind::Memory(m)) if pairs && is_main(p) => {
+            let ok = match m {
+                Memory::Reg(r) => r == "hl" && p != "hl",
+                Memory::Indexed { .. } => true,
+            };
+            let (hi, lo) = halves(p);
+            let (at, reg) = (written(m), through(m));
+            ok.then(|| {
+                vec![
+                    t("ld", &[lo, &at]),
+                    t(step, &[&reg]),
+                    t("ld", &[hi, &at]),
+                    t(step, &[&reg]),
+                ]
+            })
+        }
+        (Kind::Memory(m), Kind::Pair(p)) if pairs && is_main(p) => {
+            let ok = match m {
+                Memory::Reg(r) => r == "hl" && p != "hl",
+                Memory::Indexed { .. } => true,
+            };
+            let (hi, lo) = halves(p);
+            let (at, reg) = (written(m), through(m));
+            ok.then(|| {
+                vec![
+                    t("ld", &[&at, lo]),
+                    t(step, &[&reg]),
+                    t("ld", &[&at, hi]),
+                    t(step, &[&reg]),
+                ]
+            })
+        }
+        _ => None,
+    }
+}

@@ -9,9 +9,15 @@ readme = "../../README.md"
 keywords = ["z80", "assembler", "parser", "retro", "zx-spectrum"]
 categories = ["parsing"]
 # SjASMPlus's recorded listings, and the test that reads them, stay in the
-# repository: they are evidence for this crate's tests, not part of it.
+# repository: they are evidence for this crate's tests, not part of it, as
+# is the table of instructions measured on SjASMPlus.
 # changelog.d/ holds release notes until the next release deletes them.
-exclude = ["tests/data/sjasmplus", "tests/sjasmplus_listings.rs", "changelog.d"]
+exclude = [
+    "tests/data/sjasmplus",
+    "tests/sjasmplus_listings.rs",
+    "src/lower/sjasmplus/measured-instructions.tsv",
+    "changelog.d",
+]
 
 [features]
 # Lowering to asm198x-ir, for the Asm198x back end. Off by default, so tools

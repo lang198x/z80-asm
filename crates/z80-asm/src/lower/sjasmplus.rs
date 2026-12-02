@@ -2,6 +2,7 @@
 //! PasmoNext's.
 
 pub(crate) mod expr;
+pub(crate) mod instruction;
 pub(crate) mod text;
 
 #[cfg(test)]
