@@ -11,14 +11,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- *(lower)* give SjASMPlus's warnings for quoted literals
+- **SjASMPlus's warnings for quoted literals.** Lowering a SjASMPlus line
+  now reports the warnings SjASMPlus 1.24.0 gives for its quoted
+  literals, in SjASMPlus's words: each unknown escape (`"\q"`), each empty
+  literal (`db 1,""`) and, where it is read as a value, its conversion to
+  0, and each value of more than four bytes it truncates
+  (`x equ "abcde"`). They come through `Lowered::warnings`, and
+  as the new `Warning` type in `Lowered::warned`.
 
 ### Fixed
 
-- *(lower)* read SjASMPlus's ldi and ldd operands as it does
-- *(lower)* refuse a SjASMPlus value needed now as SjASMPlus does
-- *(expand)* end a SjASMPlus line at its first NUL
-- *(lower)* read both sides of SjASMPlus's && and ||
+- **`&&` and `||` under SjASMPlus read both sides,** as SjASMPlus does, so
+  `0&&(1/0)` is refused for its division and `0&&undefined` for its name.
+- **A SjASMPlus line ends at its first NUL byte.** `db 'A<NUL>B'` is an
+  unterminated string and ` nop<NUL> garbage` is `nop`; a colon after the
+  NUL still starts a new segment.
+- **`ldi` and `ldd` under SjASMPlus read a register they have no fake for
+  alone,** as the plain instruction, and go on after a comma:
+  `ldd bc,de` is `ldd : ldd`. These lines were refused before.
+- **A SjASMPlus value needed as the line is read,** such as a `DS` count,
+  is refused with "Label not found: name" when a name has no value, not
+  with PasmoNext's advice to define it above.
 
 ## [0.3.14](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.13...lang198x-z80-asm-v0.3.14) - 2026-12-02
 
