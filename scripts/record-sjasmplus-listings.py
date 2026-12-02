@@ -14,8 +14,8 @@ must agree.
 
 Curriculum verdicts hold only a key into code198x/code-samples, so the
 programs are read from a checkout of it, each checked against the SHA-256
-in its key. Gloaming and The Long Night are left out, as they are due for
-removal; the manifest counts them. code-samples is MIT-licensed, and its
+in its key. Gloaming, The Long Night and Shadowkeep are left out, as those
+courses are defunct; the manifest counts them. code-samples is MIT-licensed, and its
 licence is copied beside the programs.
 
 Usage: python3 record-sjasmplus-listings.py <asm198x checkout> <code-samples checkout>
@@ -36,7 +36,7 @@ OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)),
 VERDICTS = ["crates/asm198x/tests/verdicts/z80.ndjson",
     "crates/asm198x/tests/verdicts/z80n.ndjson"]
 IDENTITY = "SjASMPlus Z80 Cross-Assembler v1.24.0"
-LEFT_OUT = ["gloaming", "the-long-night"]
+LEFT_OUT = ["gloaming", "the-long-night", "shadowkeep"]
 
 
 def fail(message):

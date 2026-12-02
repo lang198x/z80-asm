@@ -1,8 +1,8 @@
 //! The SjASMPlus runner against SjASMPlus 1.24.0's own listings.
 //!
 //! `tests/data/sjasmplus/` holds every source Asm198x's verdicts record
-//! SjASMPlus 1.24.0 accepting, apart from the curriculum programs due for
-//! removal, each beside the listing and symbol table SjASMPlus wrote for it.
+//! SjASMPlus 1.24.0 accepting, apart from the curriculum programs of defunct
+//! courses, each beside the listing and symbol table SjASMPlus wrote for it.
 //! `scripts/record-sjasmplus-listings.py` records them, and checks each
 //! reproduces its verdict.
 //!
@@ -32,7 +32,7 @@ use lang198x_z80_asm::syntax::{Provenance, Span, TextId, TextRange, TextSize};
 /// How many sources of each suite and outcome there must be. Recording
 /// fewer fails the test, so leaving sources out is a change made here.
 const COUNTS: [(&str, usize); 4] = [
-    ("curriculum/digest", 65),
+    ("curriculum/digest", 22),
     ("form/bytes", 829),
     ("fuzz/bytes", 200),
     ("probe/bytes", 170),

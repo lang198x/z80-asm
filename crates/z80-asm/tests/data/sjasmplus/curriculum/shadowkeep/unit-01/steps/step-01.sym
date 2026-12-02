@@ -1,3 +1,0 @@
-STONE: EQU 0x00000008
-start: EQU 0x00008000
-start.loop: EQU 0x00008014
