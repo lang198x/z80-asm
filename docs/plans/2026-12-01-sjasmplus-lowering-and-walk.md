@@ -164,6 +164,12 @@ step 2; all are in reach of this part.
   repeat counts the runner evaluates give no warnings yet; nor does the
   value-truncated warning (`value 0x615C71 is truncated to 16bit value`),
   which is not about literals and belongs with step 3's data.
+- **`ldi` and `ldd` read a register they have no fake for alone** (decided
+  2026-12-02). `OpCode_LDD`'s `default:` branch assembles the plain
+  instruction for such a register and the loop goes on after a comma, so
+  `ldd bc,de` is `ldd : ldd`. Step 2c refused the 65 measured lines as a
+  slip; they are SjASMPlus's behaviour, not a bug that changes what the
+  code does, so lowering matches them.
 
 ## Measured start, 2026-12-02
 
