@@ -37,14 +37,13 @@ impl Lowered {
     }
 }
 
-/// Something the profile's tool did with a line that another assembler
-/// might read differently, or warned of. A tool that ports source to
-/// another assembler needs these, to know what to rewrite so the bytes stay
-/// the same.
+/// Something PasmoNext 0.1.3 did with a line that another assembler might
+/// read differently. A tool that ports source to another assembler needs
+/// these, to know what to rewrite so the bytes stay the same.
 ///
-/// A tool's obvious bugs are not quirks. Source that hits one is rejected,
-/// with a message saying what the tool would have done, under 198x's
-/// decision to fix reference assemblers' bugs rather than copy them.
+/// PasmoNext's obvious bugs are not quirks. Source that hits one is
+/// rejected, with a message saying what PasmoNext would have done, under
+/// 198x's decision to fix reference assemblers' bugs rather than copy them.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Quirk {
@@ -56,26 +55,6 @@ pub enum Quirk {
     /// "looks like a non existent instruction". It comes with
     /// [`ParenthesisedValue`](Self::ParenthesisedValue).
     LooksLikeAnAddress,
-    /// An empty string literal, which SjASMPlus warns of, as data or a
-    /// value: `db "",1`. The text is the line's code from the literal on,
-    /// as SjASMPlus prints it.
-    EmptyString(String),
-    /// An empty string literal read as a value, which SjASMPlus reads as 0
-    /// and warns of beside [`EmptyString`](Self::EmptyString): `dw ""`. The
-    /// text is the line's code from the literal on.
-    EmptyStringValue(String),
-    /// A string literal read as a value with more than four bytes, of which
-    /// SjASMPlus keeps the last four: `dd "abcde"` is `$62636465`.
-    TruncatedString {
-        /// The value kept, as an unsigned 32-bit number.
-        value: u32,
-        /// The literal, quotes included.
-        literal: String,
-    },
-    /// An escape SjASMPlus does not know, kept with its backslash:
-    /// `db "\q"` is `\` and `q`. The text is the line's code from the
-    /// backslash on.
-    UnknownEscape(String),
 }
 
 impl Quirk {
@@ -85,14 +64,6 @@ impl Quirk {
         match self {
             Self::ParenthesisedValue => None,
             Self::LooksLikeAnAddress => Some("looks like a non existent instruction".into()),
-            Self::EmptyString(rest) => Some(format!("empty string: {rest}")),
-            Self::EmptyStringValue(rest) => Some(format!(
-                "Empty string literal converted to value 0!: {rest}"
-            )),
-            Self::TruncatedString { value, literal } => Some(format!(
-                "String literal truncated to 0x{value:X}: {literal}"
-            )),
-            Self::UnknownEscape(rest) => Some(format!("Unknown escape: {rest}")),
         }
     }
 }

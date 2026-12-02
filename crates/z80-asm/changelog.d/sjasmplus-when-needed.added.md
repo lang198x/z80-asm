@@ -3,5 +3,5 @@
   literals, in SjASMPlus's words: each unknown escape (`"\q"`), each empty
   literal (`db 1,""`) and, where it is read as a value, its conversion to
   0, and each value of more than four bytes it truncates
-  (`x equ "abcde"`). They come through `Lowered::warnings` as new
-  `Quirk` variants.
+  (`x equ "abcde"`). They come through `Lowered::warnings`, and
+  as the new `Warning` type in `Lowered::warned`.
