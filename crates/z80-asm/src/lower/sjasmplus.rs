@@ -4,6 +4,7 @@
 pub(crate) mod expr;
 pub(crate) mod instruction;
 pub(crate) mod text;
+pub(crate) mod warnings;
 
 #[cfg(test)]
 mod tests;

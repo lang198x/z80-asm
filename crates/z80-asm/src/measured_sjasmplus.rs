@@ -173,3 +173,99 @@ pub(crate) const SJASMPLUS_DATA: &[(&str, Option<&str>)] = &[
     ("dw \"\"", Some("0000")),
     ("dw \"\\n\"", Some("0a00")),
 ];
+
+/// Each line, as it stands in the source, with the warnings SjASMPlus
+/// gave for it, without their locations or warning IDs.
+pub(crate) const SJASMPLUS_WARNINGS: &[(&str, &[&str])] = &[
+    (
+        " dw \"\"",
+        &[
+            "empty string: \"\"",
+            "Empty string literal converted to value 0!: \"\"",
+        ],
+    ),
+    (
+        " dw 1,\"\"",
+        &[
+            "empty string: \"\"",
+            "Empty string literal converted to value 0!: \"\"",
+        ],
+    ),
+    (
+        " dw ''",
+        &[
+            "empty string: ''",
+            "Empty string literal converted to value 0!: ''",
+        ],
+    ),
+    (" db \"\",1", &["empty string: \"\",1"]),
+    (" db 1,\"\"", &["empty string: \"\""]),
+    (" db '',1", &["empty string: '',1"]),
+    (
+        " ld a,\"\"",
+        &[
+            "empty string: \"\"",
+            "Empty string literal converted to value 0!: \"\"",
+        ],
+    ),
+    (
+        "x equ \"\"",
+        &[
+            "empty string: \"\"",
+            "Empty string literal converted to value 0!: \"\"",
+        ],
+    ),
+    (
+        "x equ \"abcde\"",
+        &["String literal truncated to 0x62636465: \"abcde\""],
+    ),
+    (
+        "x equ 'abcde'",
+        &["String literal truncated to 0x62636465: 'abcde'"],
+    ),
+    ("x equ \"abcd\"", &[]),
+    (" db \"abcde\"", &[]),
+    (
+        "x equ \"zzzzz\"",
+        &["String literal truncated to 0x7A7A7A7A: \"zzzzz\""],
+    ),
+    (
+        "x equ \"\\0\\0\\0\\0a\"",
+        &["String literal truncated to 0x61: \"\\0\\0\\0\\0a\""],
+    ),
+    (
+        "x equ \"a\\0\\0\\0\\0\"",
+        &["String literal truncated to 0x0: \"a\\0\\0\\0\\0\""],
+    ),
+    (" db \"a\\qb\"", &["Unknown escape: \\qb\""]),
+    (" db \"a\\xb\"", &["Unknown escape: \\xb\""]),
+    (" dw \"\\q\"", &["Unknown escape: \\q\""]),
+    (" db \"\\Q\"", &["Unknown escape: \\Q\""]),
+    (
+        " db \"\\q\\z\", \"\\y\" ; c",
+        &[
+            "Unknown escape: \\q\\z\", \"\\y\"",
+            "Unknown escape: \\z\", \"\\y\"",
+            "Unknown escape: \\y\"",
+        ],
+    ),
+    (" db '\\q'", &[]),
+    (" db 2,\"\" ; c", &["empty string: \"\""]),
+    (
+        "x equ \"abcde\" ; c",
+        &["String literal truncated to 0x62636465: \"abcde\""],
+    ),
+    (
+        "x equ \"abcde\"+1",
+        &["String literal truncated to 0x62636465: \"abcde\""],
+    ),
+    (" db \"ab\",\"\"", &["empty string: \"\""]),
+    (
+        "x equ \"abcde\"+\"\"",
+        &[
+            "String literal truncated to 0x62636465: \"abcde\"",
+            "empty string: \"\"",
+            "Empty string literal converted to value 0!: \"\"",
+        ],
+    ),
+];

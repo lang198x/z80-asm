@@ -285,7 +285,16 @@ pub fn line(
             ),
         )),
     };
-    lowered.map_err(|problem| at_line(line, problem))
+    lowered
+        .map(|mut lowered| {
+            if profile.is_sjasmplus() {
+                lowered
+                    .quirks
+                    .extend(super::sjasmplus::warnings::quoted(syntax, profile));
+            }
+            lowered
+        })
+        .map_err(|problem| at_line(line, problem))
 }
 
 /// `problem`, found in `line`'s tree, as a diagnostic in the line's text.

@@ -8,7 +8,7 @@ use asm198x_ir::{Expr as Ir, Operation};
 use crate::ast::Expr;
 use crate::expand::sjasmplus::{Defines, Evaluated, Host, Runner};
 use crate::lower::{Cpu, Known, line};
-use crate::measured_sjasmplus::SJASMPLUS_DATA;
+use crate::measured_sjasmplus::{SJASMPLUS_DATA, SJASMPLUS_WARNINGS};
 use crate::profile::Profile;
 
 /// A runner host for single lines with no conditions or repeats.
@@ -190,4 +190,46 @@ fn a_value_needed_now_says_what_sjasmplus_says() {
         Err("Label not found: later".to_owned())
     );
     assert!(written("ds 1/0").is_err_and(|message| message.contains("zero")));
+}
+
+/// The warnings lowering gives for `text`, as SjASMPlus's runner hands its
+/// lines over, or why it refuses them.
+fn warned(text: &str) -> Result<Vec<String>, String> {
+    let profile = Profile::SJASMPLUS_1_24_0;
+    let text = format!("{text}\n");
+    let mut runner = Runner::new(
+        "main.asm",
+        &text,
+        Vec::new(),
+        |_: &str| None,
+        profile,
+        Defines::default(),
+    )
+    .map_err(|error| format!("{error:?}"))?;
+    let mut warnings = Vec::new();
+    while let Some(active) = runner.next_line(&mut Plain) {
+        let lowered = line(&active, &profile, Cpu::Z80, &Nothing, &mut |_| None)
+            .map_err(|diagnostic| diagnostic.message().to_owned())?;
+        warnings.extend(lowered.warnings());
+    }
+    Ok(warnings)
+}
+
+#[test]
+fn every_measured_literal_warning_is_given() {
+    let wrong: Vec<String> = SJASMPLUS_WARNINGS
+        .iter()
+        .filter_map(|&(text, expected)| {
+            let got = warned(text);
+            (got != Ok(expected.iter().map(|&w| w.to_owned()).collect()))
+                .then(|| format!("{text}: SjASMPlus gives {expected:?}, lowered {got:?}"))
+        })
+        .collect();
+    assert!(
+        wrong.is_empty(),
+        "{} of {} wrong:\n{}",
+        wrong.len(),
+        SJASMPLUS_WARNINGS.len(),
+        wrong.join("\n")
+    );
 }

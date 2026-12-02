@@ -19,3 +19,15 @@ fn a_value_keeps_the_last_four_bytes_signed() {
     assert_eq!(packed(b"abcde"), 0x6263_6465);
     assert_eq!(packed(&[0xF0, 0x9F, 0x98, 0x80]), -0x0F60_6780);
 }
+
+#[test]
+fn each_unknown_escape_is_found_at_its_backslash() {
+    // Measured: `"\q\z"` warns twice, `"\x41"` and `"\Q"` once, `'\q'` not
+    // at all, and an unterminated `"a\` once.
+    assert_eq!(unknown_escapes(r#""\q\z""#), [1, 3]);
+    assert_eq!(unknown_escapes(r#""\x41""#), [1]);
+    assert_eq!(unknown_escapes(r#""\Q""#), [1]);
+    assert_eq!(unknown_escapes(r#""a\"#), [2]);
+    assert_eq!(unknown_escapes(r"'\q'"), Vec::<usize>::new());
+    assert_eq!(unknown_escapes(r#""\n\\\"\?""#), Vec::<usize>::new());
+}
