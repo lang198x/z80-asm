@@ -822,9 +822,12 @@ fn with_8080_warnings_each_z80_instruction_is_warned_about() {
         assert_eq!(warning(text, warns), not_8080, "{text}");
         assert_eq!(warning(text, Profile::PASMONEXT_0_1_3), None, "{text}");
     }
-    for text in ["ld a,b", "out (12h),a", "in a,(12h)", "jp (hl)", "ex de,hl"] {
+    for text in ["ld a,b", "in a,(12h)", "jp (hl)", "ex de,hl"] {
         assert_eq!(warning(text, warns), None, "{text}");
     }
+    // PasmoNext 0.1.3 warns about the 8080's own `OUT (n),A`, which is
+    // copied. (Its silence on the Next's `JP (C)` is checked by the sweep.)
+    assert_eq!(warning("out (12h),a", warns), not_8080);
     // Directives are not instructions, so they have no warning.
     assert_eq!(warning("db 0", warns), None);
 }

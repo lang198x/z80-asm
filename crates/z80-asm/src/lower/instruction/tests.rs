@@ -1,68 +1,12 @@
 //! Instructions lowered, then encoded the way the back end encodes them, and
 //! compared with what PasmoNext 0.1.3 wrote.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::HashMap;
 
 use super::*;
 use crate::ast::{Line, SourceFile, Statement};
 use crate::lower::encode::encode;
 use crate::parse;
-
-/// The swept lines where lowering deliberately differs from PasmoNext 0.1.3,
-/// because the difference is one of its bugs: what the rejection says, or
-/// the corrected bytes, and how many swept lines show it. A count that moves
-/// fails the sweep, so the list stays true.
-const SWEPT_DEVIATIONS: &[(&str, usize)] = &[
-    ("assembles this as ADD HL,A", 4),
-    ("assembles this as ADD HL,nn", 36),
-    ("assembles this as LD HL,SP", 4),
-    ("assembles this as LD I", 16),
-    ("with no displacement byte", 100),
-    ("ignores everything after `push`'s value", 495),
-    ("ignores the word after `ret`", 30),
-    ("push nn high byte first", 8),
-];
-
-/// [`SWEPT_DEVIATIONS`] with `--bracket`, which rejects the four among them
-/// that indirect through parentheses: `ld (hl),ixh` and the like.
-const SWEPT_DEVIATIONS_BRACKET: &[(&str, usize)] = &[
-    ("assembles this as ADD HL,A", 4),
-    ("assembles this as ADD HL,nn", 36),
-    ("assembles this as LD HL,SP", 4),
-    ("assembles this as LD I", 16),
-    ("with no displacement byte", 96),
-    ("ignores everything after `push`'s value", 495),
-    ("ignores the word after `ret`", 30),
-    ("push nn high byte first", 8),
-];
-
-/// Which of [`SWEPT_DEVIATIONS`] explains `source` giving `ours` where
-/// PasmoNext gave `theirs`, if any.
-fn deviation(
-    source: &str,
-    profile: Profile,
-    theirs: Option<&str>,
-    ours: Option<&str>,
-) -> Option<&'static str> {
-    match (theirs, ours) {
-        // The Next's `push nn`: the same bytes with the value swapped round.
-        (Some(theirs), Some(ours))
-            if theirs.len() == 8
-                && theirs.starts_with("ed8a")
-                && ours == format!("ed8a{}{}", &theirs[6..8], &theirs[4..6]) =>
-        {
-            Some("push nn high byte first")
-        }
-        (Some(_), None) => {
-            let message = rejection_in(source, profile)?;
-            SWEPT_DEVIATIONS
-                .iter()
-                .map(|(kind, _)| *kind)
-                .find(|kind| message.contains("PasmoNext 0.1.3") && message.contains(kind))
-        }
-        _ => None,
-    }
-}
 
 /// Nothing defined, at address 0, as the sweep was measured.
 struct AtZero;
@@ -168,9 +112,8 @@ const MEASURED_BRACKET: &str = include_str!(concat!(
 ));
 
 /// Every swept line lowered under `profile` and encoded, against `measured`:
-/// the lines that differ for no named reason, and how many show each named
-/// deviation.
-fn sweep(profile: Profile, measured: &str) -> (Vec<String>, BTreeMap<&'static str, usize>) {
+/// the lines that differ.
+fn sweep(profile: Profile, measured: &str) -> Vec<String> {
     let measured: HashMap<&str, &str> = measured
         .lines()
         .filter(|line| !line.starts_with('#'))
@@ -181,7 +124,6 @@ fn sweep(profile: Profile, measured: &str) -> (Vec<String>, BTreeMap<&'static st
     assert_eq!(vocab.len(), 55);
     let mut lines = 0;
     let mut wrong = Vec::new();
-    let mut deviations: BTreeMap<&str, usize> = BTreeMap::new();
     for mnemonic in &mnemonics {
         let mut sources = vec![mnemonic.clone()];
         sources.extend(vocab.iter().map(|a| format!("{mnemonic} {a}")));
@@ -195,26 +137,17 @@ fn sweep(profile: Profile, measured: &str) -> (Vec<String>, BTreeMap<&'static st
                 .map(|bytes| hex(&bytes));
             let theirs = measured.get(source.as_str()).map(|hex| (*hex).to_owned());
             if ours != theirs {
-                match deviation(&source, profile, theirs.as_deref(), ours.as_deref()) {
-                    Some(kind) => *deviations.entry(kind).or_default() += 1,
-                    None => {
-                        wrong.push(format!("{source}: PasmoNext {theirs:?}, lowered {ours:?}"));
-                    }
-                }
+                wrong.push(format!("{source}: PasmoNext {theirs:?}, lowered {ours:?}"));
             }
         }
     }
     assert_eq!(lines, 280_371);
-    (wrong, deviations)
+    wrong
 }
 
-fn assert_swept(profile: Profile, measured: &str, expected: &[(&str, usize)]) {
-    let (wrong, deviations) = sweep(profile, measured);
-    let expected: BTreeMap<&str, usize> = expected.iter().copied().collect();
-    assert_eq!(
-        deviations, expected,
-        "PasmoNext's bugs, as the sweep finds them"
-    );
+/// Every swept line gets PasmoNext's verdict and bytes, its bugs included.
+fn assert_swept(profile: Profile, measured: &str) {
+    let wrong = sweep(profile, measured);
     assert!(
         wrong.is_empty(),
         "{} differ:\n{}",
@@ -230,7 +163,7 @@ fn assert_swept(profile: Profile, measured: &str, expected: &[(&str, usize)]) {
 
 #[test]
 fn every_swept_line_gets_pasmonexts_verdict_and_bytes() {
-    assert_swept(Profile::PASMONEXT_0_1_3, MEASURED, SWEPT_DEVIATIONS);
+    assert_swept(Profile::PASMONEXT_0_1_3, MEASURED);
 }
 
 #[test]
@@ -238,7 +171,6 @@ fn with_brackets_only_every_swept_line_gets_pasmonexts_verdict_and_bytes() {
     assert_swept(
         Profile::PASMONEXT_0_1_3.with_brackets_only(),
         MEASURED_BRACKET,
-        SWEPT_DEVIATIONS_BRACKET,
     );
 }
 
@@ -357,15 +289,6 @@ fn a_plain_z80_takes_everything_but_the_nexts_instructions() {
             .collect();
         if is_next(&bytes) {
             assert_eq!(z80, None, "{source} is a Next instruction");
-        } else if deviation(
-            source,
-            Profile::PASMONEXT_0_1_3,
-            Some(measured),
-            z80.as_deref(),
-        )
-        .is_some()
-        {
-            // One of PasmoNext's bugs, which the sweep counts.
         } else {
             assert_eq!(z80.as_deref(), Some(measured), "{source}");
         }
@@ -374,7 +297,7 @@ fn a_plain_z80_takes_everything_but_the_nexts_instructions() {
 
 #[test]
 fn what_is_right_assembles_without_a_warning() {
-    // Beside the bugs in `REJECTED_BUGS`, the same instructions written
+    // Beside the bugs in `COPIED_BUGS`, the same instructions written
     // correctly assemble, and say nothing.
     for source in [
         "add hl,1234h",
@@ -412,15 +335,13 @@ fn each_quirk_is_named_for_a_tool_that_ports_the_source() {
         "jp (hl)",
         "add hl,a",
         "ld (ix+5),12h",
-        "push 1234h",
     ] {
         assert!(quirks(source).is_empty(), "{source}");
     }
-}
-
-/// `source`'s rejection message, if lowering rejects it.
-fn rejection(source: &str) -> Option<String> {
-    rejection_in(source, Profile::PASMONEXT_0_1_3)
+    // Each of PasmoNext's bugs is one too.
+    for (source, _, quirk) in COPIED_BUGS {
+        assert!(quirks(source).contains(quirk), "{source}");
+    }
 }
 
 /// `source`'s rejection message under `profile`, if lowering rejects it.
@@ -436,59 +357,64 @@ fn rejection_in(source: &str, profile: Profile) -> Option<String> {
         .map(|problem| problem.message)
 }
 
-/// PasmoNext 0.1.3's obvious bugs, which lowering rejects rather than
-/// copies: each line, the bytes PasmoNext wrote for it, measured at org 0,
-/// and what the rejection says it did.
-pub(super) const REJECTED_BUGS: &[(&str, &str, &str)] = &[
-    ("ret a", "c9", "ignores the word after `ret`"),
-    ("ret 5", "c9", "ignores the word after `ret`"),
-    (
-        "push 1234h,b",
-        "ed8a3412",
-        "ignores everything after `push`'s value",
-    ),
-    ("sbc hl,a", "ed31", "assembles this as ADD HL,A"),
-    ("adc hl,a", "ed31", "assembles this as ADD HL,A"),
-    ("sbc hl,1234h", "ed343412", "assembles this as ADD HL,nn"),
-    ("add ix,1234h", "ed343412", "assembles this as ADD HL,nn"),
-    ("ld de,sp", "ed25", "assembles this as LD HL,SP"),
-    ("ld h,iyl", "fd65", "assembles this as LD IYH,IYL"),
-    ("ld h,ixh", "dd64", "assembles this as LD IXH,IXH"),
-    ("ld iyl,l", "fd6d", "assembles this as LD IYL,IYL"),
-    ("ld (hl),ixh", "dd74", "with no displacement byte"),
-    ("set 7,ixl", "ddcbfd", "with no displacement byte"),
-    ("bit 0,ixh", "ddcb44", "with no displacement byte"),
-    ("rl ixh", "ddcb14", "with no displacement byte"),
+/// PasmoNext 0.1.3's obvious bugs, which lowering copies: each line, the
+/// bytes PasmoNext wrote for it, measured at org 0, and the quirk that says
+/// what it did.
+pub(super) const COPIED_BUGS: &[(&str, &str, Quirk)] = &[
+    ("ret a", "c9", Quirk::RetIgnoresOperand),
+    ("ret 5", "c9", Quirk::RetIgnoresOperand),
+    ("push 1234h,b", "ed8a3412", Quirk::PushIgnoresRest),
+    ("push 1234h", "ed8a3412", Quirk::PushLowByteFirst),
+    ("sbc hl,a", "ed31", Quirk::AssembledAsAddHlA),
+    ("adc hl,a", "ed31", Quirk::AssembledAsAddHlA),
+    ("sbc hl,1234h", "ed343412", Quirk::AssembledAsAddHlNn),
+    ("add ix,1234h", "ed343412", Quirk::AssembledAsAddHlNn),
+    ("ld de,sp", "ed25", Quirk::AssembledAsLdHlSp),
+    ("ld h,iyl", "fd65", Quirk::IndexHalfForHOrL),
+    ("ld h,ixh", "dd64", Quirk::IndexHalfForHOrL),
+    ("ld iyl,l", "fd6d", Quirk::IndexHalfForHOrL),
+    ("ld (hl),ixh", "dd74", Quirk::NoDisplacement),
+    ("set 7,ixl", "ddcbfd", Quirk::NoDisplacement),
+    ("bit 0,ixh", "ddcb44", Quirk::NoDisplacement),
+    ("rl ixh", "ddcb14", Quirk::NoDisplacement),
 ];
 
 #[test]
-fn pasmonexts_bugs_are_rejected_saying_what_it_would_have_done() {
+fn pasmonexts_bugs_are_copied_with_a_warning_saying_so() {
     let measured: HashMap<&str, &str> = MEASURED
         .lines()
         .filter_map(|line| line.split_once('\t'))
         .collect();
-    for &(source, bytes, says) in REJECTED_BUGS {
+    for &(source, bytes, ref quirk) in COPIED_BUGS {
         // The sweep measured most of these; the rest were measured alone.
         if let Some(theirs) = measured.get(source) {
             assert_eq!(*theirs, bytes, "{source}: the recorded bytes");
         }
-        let message = rejection(source).unwrap_or_else(|| panic!("{source} is accepted"));
-        assert!(message.contains("PasmoNext 0.1.3"), "{source}: {message}");
-        assert!(message.contains(says), "{source}: {message}");
+        assert_eq!(
+            assemble(source, Cpu::Z80N).map(|b| hex(&b)).as_deref(),
+            Some(bytes),
+            "{source}"
+        );
+        let lowered = lowered(source, Cpu::Z80N, &AtZero).expect("copied");
+        let warning = quirk.warning().expect("a bug warns");
+        assert!(warning.contains("PasmoNext 0.1.3"), "{source}: {warning}");
+        assert!(lowered.warnings().any(|w| w == warning), "{source}");
     }
 }
 
 #[test]
-fn the_nexts_push_nn_is_written_high_byte_first() {
-    // The Next reads `PUSH nn` as `ED 8A` and the value high byte first
-    // (198x reference, zx-spectrum-modern-development.md). PasmoNext 0.1.3
-    // writes it low byte first, `ED 8A 34 12`; that bug is not copied.
-    assert_eq!(
-        assemble("push 1234h", Cpu::Z80N)
-            .map(|b| hex(&b))
-            .as_deref(),
-        Some("ed8a1234")
-    );
+fn sjasmplus_refuses_what_pasmonext_miscompiles() {
+    // SjASMPlus's own measurements decide what it takes, and the shared
+    // lowering refuses PasmoNext's bugs for it.
+    for &(source, _, _) in COPIED_BUGS {
+        if source.starts_with("push") {
+            continue;
+        }
+        assert!(
+            rejection_in(source, Profile::SJASMPLUS_1_24_0).is_some(),
+            "{source}"
+        );
+    }
 }
 
 /// The accepted lines PasmoNext 0.1.3 gave no warning under `--w8080`.
@@ -497,17 +423,6 @@ const QUIET_8080: &str = include_str!(concat!(
     "/tests/data/pasmonext-0.1.3-8080.tsv"
 ));
 
-/// The swept lines where the 8080 warning deliberately differs from
-/// PasmoNext 0.1.3's: the 8080's `OUT (n),A`, which it warns about, and the
-/// Next's `JP (C)`, which it does not.
-const WARNING_DEVIATIONS: &[&str] = &[
-    "jp (c)",
-    "jp [c]",
-    "out (1234h),a",
-    "out (12h),a",
-    "out [1234h],a",
-];
-
 #[test]
 fn the_8080_warning_falls_on_the_z80s_additions() {
     let quiet: Vec<&str> = QUIET_8080
@@ -515,26 +430,20 @@ fn the_8080_warning_falls_on_the_z80s_additions() {
         .filter(|line| !line.starts_with('#'))
         .collect();
     let mut wrong = Vec::new();
-    let mut deviating = Vec::new();
     for line in MEASURED.lines().filter(|line| !line.starts_with('#')) {
         let Some((source, _)) = line.split_once('\t') else {
             continue;
         };
-        // PasmoNext's bugs are rejected, so they have no warning to give.
+        // Lines PasmoNext refused have no warning to give.
         let Some(lowered) = lowered(source, Cpu::Z80N, &AtZero) else {
             continue;
         };
         let theirs = quiet.contains(&source);
         if is_8080(&lowered.op, Cpu::Z80N) != theirs {
-            if WARNING_DEVIATIONS.contains(&source) {
-                deviating.push(source);
-            } else {
-                wrong.push(source);
-            }
+            wrong.push(source);
         }
     }
     assert!(wrong.is_empty(), "the warning differs on {wrong:?}");
-    assert_eq!(deviating, WARNING_DEVIATIONS);
 }
 
 /// Measured on PasmoNext 0.1.3 with `--bracket`, at org 0; `None` where it
