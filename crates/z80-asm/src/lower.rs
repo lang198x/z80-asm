@@ -11,6 +11,8 @@
 //! `docs/plans/2026-12-01-sjasmplus-lowering-and-walk.md`.
 
 mod directive;
+#[cfg(test)]
+pub(crate) mod encode;
 mod expr;
 mod instruction;
 mod line;
