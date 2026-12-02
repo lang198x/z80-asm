@@ -180,3 +180,14 @@ fn every_measured_instruction_line_matches_sjasmplus() {
         wrong.join("\n")
     );
 }
+
+#[test]
+fn a_value_needed_now_says_what_sjasmplus_says() {
+    // On the last pass SjASMPlus refuses `ds later` with "Label not found:
+    // later", and `ds 1/0` with "Division by zero".
+    assert_eq!(
+        written("ds later"),
+        Err("Label not found: later".to_owned())
+    );
+    assert!(written("ds 1/0").is_err_and(|message| message.contains("zero")));
+}
