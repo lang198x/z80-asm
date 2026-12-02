@@ -371,9 +371,19 @@ impl Lexer<'_> {
     fn digit_led_number(&mut self, rest: &str) -> usize {
         let len = self.number_run(rest);
         let text = &rest[..len];
+        // Binary digits touching the operand prefix, as in SjASMPlus's
+        // `%101`, may be one binary number, which the parser checks whole
+        // against the prefixed limit when it joins the two. Read as decimal
+        // here, 32 ones would be out of range.
+        let binary_after_prefix = self
+            .rules
+            .operand_binary_prefix
+            .is_some_and(|prefix| self.text[..self.pos].ends_with(prefix))
+            && text.chars().all(|c| matches!(c, '0' | '1'));
         if !valid_digit_led(text, &self.rules) {
             self.report(len, format!("`{text}` is not a valid number"));
-        } else if let Some(max) = self.rules.digit_led_max
+        } else if !binary_after_prefix
+            && let Some(max) = self.rules.digit_led_max
             && number_value(text, &self.rules).is_some_and(|value| value > max)
         {
             self.report(len, format!("`{text}` is out of range"));

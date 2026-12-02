@@ -33,6 +33,8 @@ mod lexer;
 pub mod lower;
 #[cfg(test)]
 mod measured;
+#[cfg(all(test, feature = "ir"))]
+mod measured_sjasmplus;
 mod parser;
 mod predefine;
 mod profile;
