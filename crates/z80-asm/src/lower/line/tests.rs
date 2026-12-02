@@ -699,15 +699,9 @@ fn hex_writes_pairs_of_hex_digits() {
     ] {
         assert_eq!(data(&op(text), &none()), bytes, "{text}");
     }
-    // hex_odd, hex_non_hex, hex_with_h, hex_two_items, hex_junk, hex_string.
-    for text in [
-        "HEX ABC",
-        "HEX ZZ",
-        "HEX 0ABh",
-        "HEX AB,CD",
-        "HEX AB junk",
-        "HEX \"AB\"",
-    ] {
+    // hex_odd is PasmoNext's refusal; hex_non_hex writes a byte that is not
+    // fixed. The rest, hex_with_h and the others, are measured below.
+    for text in ["HEX ABC", "HEX ZZ"] {
         rejected(text, &Names::default());
     }
 }
@@ -920,4 +914,60 @@ fn a_name_pasmonext_strips_its_own_way_warns() {
     assert!(warned("jp ab$c"));
     assert!(!warned("jp a$b"));
     assert!(!warned("jp abc"));
+}
+
+/// `HEX` lines measured on PasmoNext 0.1.3: the bytes it wrote, or `None`
+/// where it refused the line.
+const HEX_MEASURED: &[(&str, Option<&str>)] = &[
+    ("HEX 0ABh", Some("0a0b")),
+    ("HEX 0ABH", Some("0a0b")),
+    ("HEX 12", Some("12")),
+    ("HEX 1A", Some("1a")),
+    ("HEX A1", Some("a1")),
+    ("HEX 0x12", Some("0012")),
+    ("HEX AB12", Some("ab12")),
+    ("HEX aBcD", Some("abcd")),
+    ("HEX FFFF", Some("ffff")),
+    ("HEX AG12", Some("0a12")),
+    ("HEX A.B1", Some("0ab1")),
+    ("HEX AB junk", Some("ab")),
+    ("HEX AB,CD", Some("ab")),
+    ("HEX 12 junk", Some("12")),
+    ("HEX $AB", Some("")),
+    ("HEX A", Some("")),
+    ("HEX", Some("")),
+    ("HEX ;c", Some("")),
+    ("HEX \"AB\"", Some("")),
+    ("HEX ABh", None),
+    ("HEX AB$CD", None),
+    ("HEX ABC", None),
+    ("HEX A$", None),
+    ("HEX 1234h", None),
+    ("HEX 0", None),
+];
+
+#[test]
+fn hex_writes_what_pasmonext_writes() {
+    for &(text, expected) in HEX_MEASURED {
+        let got = one(text, &Names::default()).ok().map(|lowered| {
+            match lowered.items.first().and_then(|item| item.op.as_ref()) {
+                Some(op) => data(op, &BTreeMap::new()),
+                None => String::new(),
+            }
+        });
+        assert_eq!(got.as_deref(), expected, "{text}");
+    }
+    // Measured too, but not copied: a pair that does not start with a hex
+    // digit writes whatever PasmoNext's variable held (`HEX _A` wrote 20,
+    // `HEX ZZ` 00), which is not fixed. Those are refused.
+    for text in ["HEX _A", "HEX ZZ"] {
+        let message = rejected(text, &Names::default()).message().to_owned();
+        assert!(message.contains("uninitialised"), "{text}: {message}");
+    }
+    // Where PasmoNext reads other than what is written, a quirk says so.
+    let quirks = |text: &str| one(text, &Names::default()).expect("lowers").quirks;
+    assert_eq!(quirks("HEX 0ABh"), [Quirk::HexAsScanned]);
+    assert_eq!(quirks("HEX AB,CD"), [Quirk::RestIgnored]);
+    assert_eq!(quirks("HEX \"AB\""), [Quirk::HexNotAName]);
+    assert!(quirks("HEX AB12").is_empty());
 }

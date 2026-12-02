@@ -150,7 +150,13 @@ pub(super) fn lower(
             message: Some(Message::Print(lowering.message()?)),
             ..label_only()
         },
-        "HEX" => item(Some(Operation::Bytes(lowering.hex()?))),
+        "HEX" => {
+            let (bytes, quirks) = lowering.hex()?;
+            Lowered {
+                quirks,
+                ..item(Some(Operation::Bytes(bytes)))
+            }
+        }
         // `parseBANK`: each value must start with a number or a name.
         "SETBANK" => {
             let [address, bank] = lowering.led_by_number_or_name("Error SETBANK Params")?;
@@ -538,37 +544,63 @@ impl Lowering<'_> {
         Ok(pieces)
     }
 
-    /// `parseHEX`: one word of hex digits, two to a byte. PasmoNext writes a
-    /// garbage byte for a pair that is not hex, nothing for a number such
-    /// as `0ABh` that is not a name, and drops what follows the word; under
-    /// 198x's decision on reference bugs, only an even run of hex digits is
-    /// taken. As in a name, `$` is ignored.
-    fn hex(&self) -> Result<Vec<Ir>, Problem> {
+    /// `parseHEX`, as PasmoNext 0.1.3 runs it, measured: one word, read as
+    /// a name is, with `$` stripped as in a name, then each pair of its
+    /// characters as `sscanf ("%2hhx")` reads it, so a pair takes its one or
+    /// two leading hex digits: `HEX 0ABh` is `0A 0B`. Nothing after the word
+    /// is read. A string, a reserved word or a word that starts with `$`
+    /// writes nothing; an odd number of characters is refused. Each of those
+    /// comes with a quirk.
+    ///
+    /// A pair that does not start with a hex digit is refused: `sscanf`
+    /// reads nothing, and PasmoNext writes whatever its variable held, so
+    /// `HEX _A` wrote `20`. That byte is not fixed, so it cannot be copied.
+    fn hex(&self) -> Result<(Vec<Ir>, Vec<Quirk>), Problem> {
         let text = self.raw_text();
-        let word = text
-            .split(';')
-            .next()
-            .unwrap_or_default()
-            .split("//")
-            .next()
-            .unwrap_or_default()
-            .trim();
-        let digits: Vec<char> = word.chars().filter(|&c| c != '$').collect();
-        if !digits.iter().all(char::is_ascii_hexdigit) {
-            return Err(self.problem("`HEX` takes hex digits only, two to a byte"));
+        let text = text.trim_start();
+        let is_word =
+            |c: char| c.is_ascii_alphanumeric() || matches!(c, '_' | '$' | '?' | '@' | '.');
+        let end = text.find(|c: char| !is_word(c)).unwrap_or(text.len());
+        let (word, rest) = text.split_at(end);
+        let rest = rest.trim_start();
+        let commented = rest.is_empty() || rest.starts_with(';') || rest.starts_with("//");
+        let not_a_name = word.starts_with('$')
+            || self.profile.grammar.is_keyword(word)
+            || self.profile.grammar.is_reserved(word);
+        if word.is_empty() || not_a_name {
+            let quirks = if word.is_empty() && commented {
+                Vec::new()
+            } else {
+                vec![Quirk::HexNotAName]
+            };
+            return Ok((Vec::new(), quirks));
         }
-        if !digits.len().is_multiple_of(2) {
+        let mut quirks = Vec::new();
+        if !commented {
+            quirks.push(Quirk::RestIgnored);
+        }
+        let word = crate::profile::strip(word, '$');
+        let chars: Vec<char> = word.chars().collect();
+        if chars.is_empty() || !chars.len().is_multiple_of(2) {
             return Err(self.problem("`HEX` takes an even number of hex digits"));
         }
-        Ok(digits
-            .chunks(2)
-            .map(|pair| {
-                let byte = pair
-                    .iter()
-                    .fold(0, |n, c| n * 16 + c.to_digit(16).unwrap_or(0));
-                Ir::Num(i64::from(byte))
-            })
-            .collect())
+        let mut bytes = Vec::new();
+        for pair in chars.chunks(2) {
+            let digits: Vec<u32> = pair.iter().map_while(|c| c.to_digit(16)).collect();
+            if digits.is_empty() {
+                return Err(self.problem(
+                    "`HEX` takes a hex digit first in each pair: PasmoNext 0.1.3 writes an \
+                     uninitialised byte here",
+                ));
+            }
+            if digits.len() < 2 {
+                quirks.push(Quirk::HexAsScanned);
+            }
+            let byte = digits.iter().fold(0, |n, d| n * 16 + d);
+            bytes.push(Ir::Num(i64::from(byte)));
+        }
+        quirks.dedup();
+        Ok((bytes, quirks))
     }
 
     /// Exactly `N` operands, each of which PasmoNext requires to start with
