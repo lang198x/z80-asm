@@ -1,0 +1,208 @@
+//! Expressions, with SjASMPlus 1.24.0's meaning.
+//!
+//! SjASMPlus computes in 32-bit signed integers. Every result keeps 32 bits
+//! and is read as signed, so comparisons are signed and `$FFFFFFFF < 1` is
+//! true; true is -1. `!` and `NOT` are logical, `~` is bitwise, `>>` and
+//! `SHR` shift arithmetically and `>>>` logically, a shift count is taken
+//! modulo 32, `/` and `%` truncate toward zero and refuse zero, and `<?` and
+//! `>?` are the smaller and the larger. There is no `?:`. Each was measured
+//! on SjASMPlus 1.24.0, as `measured_sjasmplus.rs` records.
+//!
+//! The IR computes in 64 bits, so each result here is wrapped to 32 and
+//! sign-extended.
+
+use asm198x_ir::{BinOp, Expr as Ir};
+
+use crate::ast::{self, View};
+use crate::kinds;
+use crate::lexer::{number_value, string_bytes};
+use crate::lower::expr::Problem;
+use crate::profile::Profile;
+
+/// Lowers `expr` to an IR expression whose value is the one SjASMPlus gives
+/// it, a 32-bit signed integer.
+pub(crate) fn lower(expr: &ast::Expr, profile: &Profile) -> Result<Ir, Problem> {
+    Lowering { profile }.expr(expr)
+}
+
+struct Lowering<'a> {
+    profile: &'a Profile,
+}
+
+impl Lowering<'_> {
+    fn expr(&self, expr: &ast::Expr) -> Result<Ir, Problem> {
+        let missing = || Problem::at(expr, "this expression is incomplete");
+        match expr {
+            ast::Expr::Literal(literal) => self.literal(literal),
+            ast::Expr::Name(name) => {
+                let token = name.token().ok_or_else(missing)?;
+                let text = token.text();
+                let grammar = &self.profile.grammar;
+                if grammar.is_reserved(text) || grammar.is_keyword(text) {
+                    return Err(Problem::at(name, format!("`{text}` is not a value")));
+                }
+                Ok(Ir::Sym(grammar.name(text)))
+            }
+            ast::Expr::Paren(paren) => self.expr(&paren.expr().ok_or_else(missing)?),
+            ast::Expr::Unary(unary) => {
+                let operand = self.expr(&unary.operand().ok_or_else(missing)?)?;
+                let op = upper(unary.op()).ok_or_else(missing)?;
+                Ok(match op.as_str() {
+                    "-" => wrap(Ir::Neg(Box::new(operand))),
+                    "+" => operand,
+                    "~" => Ir::BitNot(Box::new(operand)),
+                    "!" | "NOT" => truth(Ir::LogNot(Box::new(operand))),
+                    "HIGH" => Ir::Hi(Box::new(operand)),
+                    "LOW" => Ir::Lo(Box::new(operand)),
+                    other => return Err(Problem::at(unary, format!("`{other}` is not lowered"))),
+                })
+            }
+            ast::Expr::Binary(binary) => {
+                let lhs = self.expr(&binary.lhs().ok_or_else(missing)?)?;
+                let rhs = self.expr(&binary.rhs().ok_or_else(missing)?)?;
+                let op = upper(binary.op()).ok_or_else(missing)?;
+                let count = || bin(BinOp::And, rhs.clone(), Ir::Num(31));
+                Ok(match op.as_str() {
+                    "+" => wrap(bin(BinOp::Add, lhs, rhs)),
+                    "-" => wrap(bin(BinOp::Sub, lhs, rhs)),
+                    "*" => wrap(bin(BinOp::Mul, lhs, rhs)),
+                    "/" => wrap(bin(BinOp::Div, lhs, rhs)),
+                    "%" | "MOD" => wrap(bin(BinOp::Mod, lhs, rhs)),
+                    "<<" | "SHL" => wrap(bin(BinOp::Shl, lhs, count())),
+                    // `lhs` is already sign-extended, so the IR's shift is
+                    // SjASMPlus's arithmetic one.
+                    ">>" | "SHR" => bin(BinOp::Shr, lhs, count()),
+                    ">>>" => wrap(bin(
+                        BinOp::Shr,
+                        bin(BinOp::And, lhs, Ir::Num(MASK)),
+                        count(),
+                    )),
+                    "&" | "AND" => bin(BinOp::And, lhs, rhs),
+                    "|" | "OR" => bin(BinOp::Or, lhs, rhs),
+                    "^" | "XOR" => bin(BinOp::Xor, lhs, rhs),
+                    "&&" => truth(bin(BinOp::LogAnd, lhs, rhs)),
+                    "||" => truth(bin(BinOp::LogOr, lhs, rhs)),
+                    "=" | "==" => truth(bin(BinOp::Eq, lhs, rhs)),
+                    "!=" => truth(bin(BinOp::Ne, lhs, rhs)),
+                    "<" => truth(bin(BinOp::Lt, lhs, rhs)),
+                    ">" => truth(bin(BinOp::Gt, lhs, rhs)),
+                    "<=" => truth(bin(BinOp::Le, lhs, rhs)),
+                    ">=" => truth(bin(BinOp::Ge, lhs, rhs)),
+                    "<?" => smaller(lhs, rhs),
+                    ">?" => larger(lhs, rhs),
+                    other => return Err(Problem::at(binary, format!("`{other}` is not lowered"))),
+                })
+            }
+            ast::Expr::Conditional(cond) => Err(Problem::at(cond, "SjASMPlus has no `?:`")),
+            ast::Expr::Defined(defined) => Err(Problem::not_yet(
+                defined,
+                "`DEFINED` is not lowered yet (Lang198x's SjASMPlus front end)",
+            )),
+            ast::Expr::Nul(nul) => Err(Problem::not_yet(
+                nul,
+                "`NUL` is not lowered yet (Lang198x's SjASMPlus front end)",
+            )),
+            ast::Expr::GetBank(bank) => Err(Problem::not_yet(
+                bank,
+                "`??` is not lowered yet (Lang198x's SjASMPlus front end)",
+            )),
+        }
+    }
+
+    fn literal(&self, literal: &ast::Literal) -> Result<Ir, Problem> {
+        let token = literal
+            .token()
+            .ok_or_else(|| Problem::at(literal, "this expression is incomplete"))?;
+        let rules = &self.profile.lexical;
+        match token.kind() {
+            // A binary number written with the operand prefix, `%101`, is two
+            // tokens touching: the prefix and the digits.
+            kinds::NUMBER | kinds::PERCENT => {
+                let text = literal.syntax().text().to_string();
+                let value = number_value(&text, rules).ok_or_else(|| {
+                    Problem::at(literal, format!("`{text}` is not a valid number"))
+                })?;
+                // SjASMPlus reads up to 32 bits and keeps them signed:
+                // `$FFFFFFFF` is -1, and `$100000000` is refused.
+                let value = u32::try_from(value)
+                    .map_err(|_| Problem::at(literal, format!("Overflow: {text}")))?;
+                Ok(Ir::Num(i64::from(value.cast_signed())))
+            }
+            kinds::STRING => {
+                let text = token.text();
+                match string_bytes(text, rules).as_deref() {
+                    Some(&[byte]) => Ok(Ir::Num(i64::from(byte))),
+                    _ => Err(Problem::not_yet(
+                        literal,
+                        format!(
+                            "{text} is not one character, which is not lowered yet \
+                             (Lang198x's SjASMPlus front end)"
+                        ),
+                    )),
+                }
+            }
+            // `$`, or a word the profile reads as the address of the line's
+            // start.
+            kinds::DOLLAR | kinds::IDENT => Ok(Ir::Pc),
+            _ => Err(Problem::at(
+                literal,
+                format!("`{}` starts no value lowering knows", token.text()),
+            )),
+        }
+    }
+}
+
+/// The low 32 bits.
+const MASK: i64 = 0xFFFF_FFFF;
+/// The 32-bit sign bit.
+const SIGN: i64 = 0x8000_0000;
+
+/// `expr` kept to 32 bits and read as signed, as SjASMPlus's `int32_t`.
+fn wrap(expr: Ir) -> Ir {
+    bin(
+        BinOp::Sub,
+        bin(
+            BinOp::And,
+            bin(BinOp::Add, expr, Ir::Num(SIGN)),
+            Ir::Num(MASK),
+        ),
+        Ir::Num(SIGN),
+    )
+}
+
+/// An IR truth value, 0 or 1, as SjASMPlus's: 0 or -1.
+fn truth(expr: Ir) -> Ir {
+    Ir::Neg(Box::new(expr))
+}
+
+/// `a <? b`, the smaller: `b + (a - b) * (a < b)`. Both are 32-bit, so the
+/// difference fits the IR's 64 bits.
+fn smaller(a: Ir, b: Ir) -> Ir {
+    let less = bin(BinOp::Lt, a.clone(), b.clone());
+    bin(
+        BinOp::Add,
+        b.clone(),
+        bin(BinOp::Mul, bin(BinOp::Sub, a, b), less),
+    )
+}
+
+/// `a >? b`, the larger: `b + (a - b) * (a > b)`.
+fn larger(a: Ir, b: Ir) -> Ir {
+    let more = bin(BinOp::Gt, a.clone(), b.clone());
+    bin(
+        BinOp::Add,
+        b.clone(),
+        bin(BinOp::Mul, bin(BinOp::Sub, a, b), more),
+    )
+}
+
+fn upper(token: Option<lang198x_syntax::SyntaxToken>) -> Option<String> {
+    token.map(|t| t.text().to_ascii_uppercase())
+}
+
+fn bin(op: BinOp, lhs: Ir, rhs: Ir) -> Ir {
+    Ir::Bin(op, Box::new(lhs), Box::new(rhs))
+}
+
+#[cfg(test)]
+mod tests;

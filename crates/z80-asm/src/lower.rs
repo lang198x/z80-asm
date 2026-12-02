@@ -4,11 +4,17 @@
 //! the meaning PasmoNext 0.1.3 gives it, measured by running PasmoNext, so
 //! the back end assembles the bytes PasmoNext writes. Where Asm198x's own
 //! `pasmo` dialect differs from PasmoNext, PasmoNext is followed.
+//!
+//! SjASMPlus 1.24.0 gives expressions a different meaning, so its profile's
+//! expressions are lowered by `sjasmplus`, measured on SjASMPlus. The rest of
+//! its lowering is being moved there, step by step, under step 5 of
+//! `docs/plans/2026-12-01-sjasmplus-lowering-and-walk.md`.
 
 mod directive;
 mod expr;
 mod instruction;
 mod line;
+mod sjasmplus;
 
 pub use expr::Known;
 pub use instruction::Quirk;

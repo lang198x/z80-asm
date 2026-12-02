@@ -76,9 +76,13 @@ impl Problem {
     }
 }
 
-/// Lowers `expr` to an IR expression whose value, kept to 16 bits, is the
-/// one PasmoNext gives it.
+/// Lowers `expr` to an IR expression whose value is the one the profile's
+/// tool gives it: PasmoNext's, kept to 16 bits, or SjASMPlus's, a 32-bit
+/// signed integer.
 pub(crate) fn lower(expr: &ast::Expr, profile: &Profile, known: &dyn Known) -> Result<Ir, Problem> {
+    if profile.is_sjasmplus() {
+        return super::sjasmplus::expr::lower(expr, profile);
+    }
     Lowering { profile, known }.top(expr)
 }
 
