@@ -124,6 +124,47 @@ gate's list:
   the line and where it waits, and the rest of the named list, including
   the quoted-literal warnings of #857 and #715.
 
+### 2d in detail
+
+Measured on SjASMPlus 1.24.0, 2026-12-02. The gate names 18 cases for
+step 2; all are in reach of this part.
+
+- **`&&` and `||` read both sides** (12 cases). `0&&(1/0)` is refused
+  for its division, and `0&&undefined` for its name. The IR's `LogAnd`
+  and `LogOr` stop early, so each becomes `And` or `Or` of the two sides'
+  truths, as the old layer does.
+- **A NUL ends the line** (1 case). `ReadBufLine` in `sjio.cpp` copies a
+  segment whole, NUL and all, finding colons and block comments as usual,
+  except that a NUL ends a quoted string where it stands. Everything after
+  reads the line as a C string, so it stops at the first NUL: `db 'A\0B'`
+  is an unterminated string, ` nop\0 garbage` is `nop`, and ` nop\0 : db 5`
+  is still two segments. The reader's quote scan stops at a NUL, and the
+  line it builds is cut there. One difference stays: a `/*` before a NUL
+  whose `*/` is after it leaves SjASMPlus's second comment tracker open to
+  the end of the file, which nothing here models.
+- **A value needed now reads a name not defined yet as 0 before the last
+  pass** (5 cases, in Asm198x). The walk's `read` does this already; its
+  `Known::value`, which the `DS` count goes through, does not, so pass 1
+  refuses the line. Under SjASMPlus, the refusal on the last pass says
+  "Label not found", as SjASMPlus does.
+- **The quoted-literal warnings,** carried as quirks on the lowered line.
+  Each piece of text runs to the end of the line's code, without its
+  comment, as SjASMPlus prints it:
+  - `empty string: <rest>` for each empty literal, in data or a value;
+  - `Empty string literal converted to value 0!: <rest>` too, where the
+    empty literal is a value (`dw ""`, `ld a,""`, `x equ ""`), not a `db`
+    item;
+  - `String literal truncated to 0x<hex>: <literal>` where a value has
+    more than four bytes, with the kept value in upper-case hex;
+  - `Unknown escape: <rest>` for each unknown escape in double quotes,
+    from its backslash.
+
+  A literal is data where `bytes()` takes it as data: the start of a `DB`,
+  `DEFB` or `DEFM` operand, other than a one-byte literal. Conditions and
+  repeat counts the runner evaluates give no warnings yet; nor does the
+  value-truncated warning (`value 0x615C71 is truncated to 16bit value`),
+  which is not about literals and belongs with step 3's data.
+
 ## Measured start, 2026-12-02
 
 The gate (`crates/asm198x/tests/sjasmplus_lang198x.rs` in Asm198x) checks

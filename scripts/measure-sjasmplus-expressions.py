@@ -40,6 +40,8 @@ EXPRESSIONS = [
     # Logic and bits.
     "!0", "!5", "not 0", "NOT 2", "~0", "~1", "1 && 2", "0 && 1",
     "0 || 3", "0 || 0", "5 && 0 || 1", "1 == 1 && 2", "!0 + 1",
+    # Both sides are read, so the side that decides nothing can still fail.
+    "0 && (1/0)", "1 || (1/0)", "(1/0) && 0", "0 && undefined", "1 || undefined",
     "5 & 3", "5 | 2", "5 ^ 3", "5 xor 3", "2 and 1", "5 or 2",
     "1 | 2 & 3", "1 ^ 3 & 1", "6 & 3 | 8", "1 | 6 ^ 3",
     # Smaller and larger.

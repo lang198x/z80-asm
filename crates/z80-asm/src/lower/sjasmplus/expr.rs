@@ -108,8 +108,8 @@ impl Lowering<'_> {
             "&" | "AND" => bin(BinOp::And, lhs, rhs),
             "|" | "OR" => bin(BinOp::Or, lhs, rhs),
             "^" | "XOR" => bin(BinOp::Xor, lhs, rhs),
-            "&&" => truth(bin(BinOp::LogAnd, lhs, rhs)),
-            "||" => truth(bin(BinOp::LogOr, lhs, rhs)),
+            "&&" => truth(bin(BinOp::And, nonzero(lhs), nonzero(rhs))),
+            "||" => truth(bin(BinOp::Or, nonzero(lhs), nonzero(rhs))),
             "=" | "==" => truth(bin(BinOp::Eq, lhs, rhs)),
             "!=" => truth(bin(BinOp::Ne, lhs, rhs)),
             "<" => truth(bin(BinOp::Lt, lhs, rhs)),
@@ -190,6 +190,14 @@ fn wrap(expr: Ir) -> Ir {
         ),
         Ir::Num(SIGN),
     )
+}
+
+/// Whether `expr` is not zero, as an IR truth value, 0 or 1. SjASMPlus
+/// reads both sides of `&&` and `||`, so an error on the side that decides
+/// nothing still refuses the line; the IR's `LogAnd` and `LogOr` would stop
+/// early, so these combine two of these with `And` and `Or`.
+fn nonzero(expr: Ir) -> Ir {
+    bin(BinOp::Ne, expr, Ir::Num(0))
 }
 
 /// An IR truth value, 0 or 1, as SjASMPlus's: 0 or -1.
