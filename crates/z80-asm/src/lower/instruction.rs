@@ -97,6 +97,9 @@ pub enum Quirk {
     /// A data field in a structure PasmoNext sizes by the places between
     /// commas, a missing item counting one byte: `fa db 1,` is two bytes.
     StructItemCounted,
+    /// A name with `$` in it that PasmoNext strips other than as its manual
+    /// says, taking the characters before the `$` too: `ab$c` is `ac`.
+    NameStripped,
 }
 
 impl Quirk {
@@ -130,6 +133,9 @@ impl Quirk {
             }
             Self::StructItemCounted => {
                 bug("each place between commas counted as a byte, a missing item too")
+            }
+            Self::NameStripped => {
+                bug("the characters before a `$` in a name stripped with it, so `ab$c` is `ac`")
             }
         }
     }

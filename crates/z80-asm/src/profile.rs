@@ -436,8 +436,8 @@ pub(crate) struct Grammar {
     /// The word that asks which memory bank a name is in, such as `??`. It
     /// takes one name and is a whole expression on its own.
     pub(crate) getbank: Option<&'static str>,
-    /// A character a name may contain that is not part of it, if the
-    /// dialect has one, so `a$b` and `ab` are one name.
+    /// A character a name may contain that the tool strips, if the dialect
+    /// has one, as [`strip`] strips it: `a$b` is `ab`, and `ab$c` is `ac`.
     pub(crate) name_ignores: Option<char>,
     /// Whether names match whatever their case, as with PasmoNext's
     /// `--nocase`. A name then means its upper-case spelling.
@@ -881,11 +881,14 @@ impl Grammar {
     /// upper case if names ignore case. Where a name is written, its text
     /// is kept as written; this is what it is matched and defined as.
     pub(crate) fn name(&self, text: &str) -> String {
-        let kept = text.chars().filter(|c| Some(*c) != self.name_ignores);
+        let kept = match self.name_ignores {
+            Some(c) => strip(text, c),
+            None => text.to_owned(),
+        };
         if self.names_ignore_case {
-            kept.map(|c| c.to_ascii_uppercase()).collect()
+            kept.to_ascii_uppercase()
         } else {
-            kept.collect()
+            kept
         }
     }
 
@@ -996,7 +999,7 @@ impl Profile {
             getbank: Some("??"),
             // The manual: "The '$' are ignored". PasmoNext 0.1.3's
             // `stripdollar` removes the wrong characters, so it reads
-            // `ab$c` as `ac`; that bug is not copied.
+            // `ab$c` as `ac`; that is copied.
             name_ignores: Some('$'),
             names_ignore_case: false,
             keyword_case: KeywordCase::Any,
@@ -1292,6 +1295,24 @@ impl fmt::Debug for Profile {
         // only bury it.
         f.debug_tuple("Profile").field(&self.id).finish()
     }
+}
+
+/// `name` with each `ignored` character stripped as PasmoNext 0.1.3's
+/// `stripdollar` strips it: `str.erase (1, n)` for the one at `n`, which
+/// takes `n` characters from the second on, where the manual means that one
+/// character. So `a$b` is `ab`, as meant, but `ab$c` is `ac` and `ab$` is
+/// `a`. A name cannot start with the character, where PasmoNext would loop.
+pub(crate) fn strip(name: &str, ignored: char) -> String {
+    let mut chars: Vec<char> = name.chars().collect();
+    while let Some(at) = chars.iter().position(|&c| c == ignored) {
+        if at == 0 {
+            chars.remove(0);
+            continue;
+        }
+        let end = (1 + at).min(chars.len());
+        chars.drain(1..end);
+    }
+    chars.into_iter().collect()
 }
 
 #[cfg(test)]
@@ -1593,5 +1614,16 @@ mod tests {
                 .find(|&&earlier| later.len() > earlier.len() && later.starts_with(earlier))
                 .map(|&earlier| (earlier, later))
         })
+    }
+
+    #[test]
+    fn a_dollar_in_a_name_is_stripped_as_pasmonext_strips_it() {
+        // Measured on PasmoNext 0.1.3: `ab$c: nop` is found as `ac`, and
+        // `ab$: nop` as `a`; `a$b` is `ab`, as the manual means.
+        assert_eq!(strip("ab$c", '$'), "ac");
+        assert_eq!(strip("ab$", '$'), "a");
+        assert_eq!(strip("a$b", '$'), "ab");
+        assert_eq!(strip("abc$$d", '$'), "ad");
+        assert_eq!(strip("abc", '$'), "abc");
     }
 }

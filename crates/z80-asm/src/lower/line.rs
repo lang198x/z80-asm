@@ -341,6 +341,22 @@ pub fn line(
     };
     lowered
         .map(|mut lowered| {
+            // A name the tool strips other than as its manual says.
+            if let Some(ignored) = profile.grammar.name_ignores {
+                let differs = syntax
+                    .syntax()
+                    .descendants()
+                    .filter_map(|element| element.into_token())
+                    .filter(|token| token.kind() == kinds::IDENT)
+                    .any(|token| {
+                        let text = token.text();
+                        let manual: String = text.chars().filter(|&c| c != ignored).collect();
+                        crate::profile::strip(text, ignored) != manual
+                    });
+                if differs {
+                    lowered.quirks.push(Quirk::NameStripped);
+                }
+            }
             // Text the tool never reads, kept by the parser as `IGNORED`.
             if syntax
                 .syntax()
