@@ -181,18 +181,34 @@ and `z80.cpp`. The umbrella's
 applies: lowering does what SjASMPlus does, with its warnings.
 
 - **A value too wide is cut down, with a warning.** `check8` accepts
-  -256 to 255, `check16` -65536 to 65535 and `check24` ±16,777,215. Past
-  that, the value keeps its low bits and SjASMPlus warns `value 0x<hex> is
-  truncated to <n>bit value: 0x<hex>`, with the value in upper-case hex
-  as a 32-bit number, so -257 is `0xFFFFFEFF`. So `bit 32768,e` is
-  `bit 0,e` (`CB 43`), `rst 65536` is `rst 0` and `add hl,65536` (Z80N) is
-  `ED 34 00 00`. The same checks serve data, in 3a.
-- **Some Z80N operands are not checked.** `test`, `nextreg` and `push nn`
-  take the low bits without a word: `test -129` is `ED 27 7F`.
-- **Extra `add` operands go on as `add a,…`.** `add hl,a,a` is
-  `ED 31 87`, and `add bc,$1234,$1234` is `add bc,$1234` then
-  `add a,$34`, with the 8-bit warning. A bare `mirror` is `mirror a`.
-- **`srl (ix+5),(ix+5)` is refused,** as `Illegal destination register`.
+  -256 to 255, `check16` -65536 to 65535 and `check24` ±16,777,215,
+  silently. Past that, the value keeps its low bits and SjASMPlus warns
+  `value 0x<hex> is truncated to <n>bit value: 0x<hex>`, with the value
+  in upper-case hex as a 32-bit number, so -257 is `0xFFFFFEFF`. So
+  `add hl,-32769` (Z80N) is `ED 34 FF 7F` with no warning, and
+  `add hl,65536` is `ED 34 00 00` with one. Asm198x's engine holds a
+  byte to -128..255 and an instruction's word to -32768..65535, refusing
+  a word outside that, so the SjASMPlus walk needs SjASMPlus's ranges.
+  The same checks serve data, in 3a.
+- **A bit number, `rst` address and `im` mode are read as a byte first.**
+  The value is cut to 8 bits, with the warning, and only then checked:
+  `bit 256,e` is `bit 0,e` (`CB 43`), `rst 264` is `rst 8`, `im 258` is
+  `im 2`, but `bit 264,e` warns and is still refused. This holds for
+  names defined further on, too.
+- **`test`, `nextreg` and `push nn` (Z80N) take any expression.** PasmoNext
+  wants a number or a name first; SjASMPlus does not, so `test -1` is
+  `ED 27 FF` and `nextreg -1,a` is `ED 92 FF`. Only `nextreg`'s register
+  must be known as the line is read.
+- **`add`, `adc` and `sbc` start over after each instruction.** Each takes
+  two operands when the first is `a` or a register pair, and one
+  otherwise: `add hl,bc,hl,de` is two `add hl`s, `add hl,a,b,c` is
+  `add hl,a : add a,b : add a,c` (`ED 31 80 81`), and `add hl,bc,de` is
+  refused, because `add a,de` is.
+- **A bare `mirror` is `mirror a`** (`ED 24`), and `mirror de` is
+  refused.
+- **An indexed shift or `res`/`set` copies only into a register.**
+  `srl (ix+5),(ix+5)` and `rl (ix+5),5` are refused, as `Illegal
+  destination register`.
 
 ### Step 3 in detail
 
