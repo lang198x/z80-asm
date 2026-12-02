@@ -448,7 +448,10 @@ fn a_question_mark_touching_a_name_character_starts_a_name() {
 #[test]
 fn missing_and_extra_operands_are_reported() {
     assert_eq!(problems("ld a,"), ["5..5 expected a value"]);
-    assert_eq!(problems("db 1,"), ["5..5 expected a value"]);
+    // A missing data item is lowering's to judge: PasmoNext refuses
+    // `db 1,` but counts it in a structure.
+    assert!(problems("db 1,").is_empty());
+    assert_eq!(problems("ld a,"), ["5..5 expected a value"]);
     assert_eq!(
         problems("db 1 2"),
         ["5..6 expected `,` or the end of the line"]

@@ -10,7 +10,7 @@ use asm198x_ir::{Expr as Ir, Operation};
 
 use super::expr::{self, Known, Problem};
 use super::instruction::{low_byte, meaningful_tokens};
-use super::{Definition, Item, Lowered, Message, Piece, Scope};
+use super::{Definition, Item, Lowered, Message, Piece, Quirk, Scope};
 use lang198x_syntax::SyntaxToken;
 
 use crate::ast::{self, Operand, View};
@@ -90,10 +90,15 @@ pub(super) fn lower(
             return Err(lowering.problem(format!("Unexpected '{keyword}' used as instruction")));
         }
         "STRUCT" => definition(Definition::Struct(lowering.struct_name()?)),
-        "ENDS" => {
-            lowering.only(0)?;
-            definition(Definition::EndStruct)
-        }
+        // `parseSTRUCT` stops at `ENDS` and reads nothing after it.
+        "ENDS" => Lowered {
+            quirks: if lowering.operands.is_empty() {
+                Vec::new()
+            } else {
+                vec![Quirk::RestIgnored]
+            },
+            ..definition(Definition::EndStruct)
+        },
         // `parseRB` and `parseRW`. PasmoNext reads the count with
         // `Token::num`, whatever the token is, and stops without a message
         // when it is not a number; a count must be one.
@@ -109,22 +114,25 @@ pub(super) fn lower(
             let size = if keyword == "RW" { count * 2 } else { count };
             definition(Definition::Reserve { name, size })
         }
-        // `parseRSSET`: nothing sets the counter to 0. PasmoNext reads
-        // anything but a number as 0, and drops whatever follows; only a
-        // number is taken.
+        // `parseRSSET`: nothing sets the counter to 0. PasmoNext reads its
+        // first token, a number or else 0, and nothing after it.
         "RSSET" => {
-            let value = if lowering.operands.is_empty() {
-                0
-            } else {
-                lowering.number().ok_or_else(|| {
-                    lowering.problem(
-                        "`RSSET` takes a number; PasmoNext 0.1.3 reads anything else as 0 and \
-                         drops the rest of the line",
-                    )
-                })?
-            };
+            let first = lowering
+                .operands
+                .first()
+                .and_then(|operand| meaningful_tokens(operand.syntax()).into_iter().next());
+            let value = first
+                .filter(|token| token.kind() == kinds::NUMBER)
+                .and_then(|token| number_value(token.text(), &lowering.profile.lexical))
+                .and_then(|n| i64::try_from(n).ok());
+            let exact = lowering.operands.is_empty() || lowering.number().is_some();
             Lowered {
-                definition: Some(Definition::ReserveFrom(value)),
+                definition: Some(Definition::ReserveFrom(value.unwrap_or(0))),
+                quirks: if exact {
+                    Vec::new()
+                } else {
+                    vec![Quirk::NumberOnly]
+                },
                 ..label_only()
             }
         }
@@ -152,18 +160,35 @@ pub(super) fn lower(
             }
         }
         // `parseSAVEBIN`. PasmoNext skips the line without a word when the
-        // address does not start with a number or a name, and saves nothing
-        // when the size does not; under 198x's decision on reference bugs,
-        // both are refused, as is anything after the size, which PasmoNext
-        // drops.
+        // address does not start with a number or a name, saves an empty
+        // file when the size does not, and reads nothing after the size;
+        // lowering does the same, with a quirk for each.
         "SAVEBIN" => {
             let file = lowering.quoted_file()?;
-            let [start, size] = lowering.led_by_number_or_name(
-                "`SAVEBIN` takes an address and a size that start with a number or a name; \
-                 PasmoNext 0.1.3 skips the line or saves nothing otherwise",
-            )?;
+            if lowering.operands.len() < 2 {
+                return Err(lowering.problem("Expected ',' but '(eol)' found"));
+            }
+            let mut quirks = Vec::new();
+            if lowering.operands.len() > 2 {
+                quirks.push(Quirk::RestIgnored);
+            }
+            if !lowering.led_by_number_or_name_at(0) {
+                quirks.push(Quirk::NothingSaved);
+                return Ok(Lowered {
+                    quirks,
+                    ..label_only()
+                });
+            }
+            let start = lowering.value(0)?;
+            let size = if lowering.led_by_number_or_name_at(1) {
+                lowering.value(1)?
+            } else {
+                quirks.push(Quirk::NothingSaved);
+                Ir::Num(0)
+            };
             Lowered {
                 definition: Some(Definition::SaveBinary { file, start, size }),
+                quirks,
                 ..label_only()
             }
         }
@@ -207,10 +232,26 @@ pub(super) fn lower(
             item(Some(Operation::Words(words)))
         }
         "DEFS" | "DS" => item(Some(lowering.space()?)),
-        "ALIGN" => item(Some(Operation::AlignTo {
-            modulus: lowering.alignment()?,
-            fill: vec![0],
-        })),
+        // `parseALIGN` reads one number and nothing after it.
+        "ALIGN" => {
+            let modulus = lowering.alignment()?;
+            let more = lowering.operands.len() > 1
+                || lowering
+                    .operands
+                    .first()
+                    .is_some_and(|operand| meaningful_tokens(operand.syntax()).len() > 1);
+            Lowered {
+                quirks: if more {
+                    vec![Quirk::RestIgnored]
+                } else {
+                    Vec::new()
+                },
+                ..item(Some(Operation::AlignTo {
+                    modulus,
+                    fill: vec![0],
+                }))
+            }
+        }
         "INCBIN" => item(Some(Operation::Binary(lowering.binary(binaries)?))),
         // `parseEND`: the address after it, if any, is where the program
         // starts. The expander stops reading at `END`.
@@ -236,18 +277,19 @@ pub(super) fn lower(
 
 /// Lowers a line of a structure's body (`parseSTRUCT`) to the field it
 /// defines, or to nothing for a blank or comment line. A field is a name and
-/// a `DB`, `DW` or `DS` of what it takes; the values are not kept.
+/// a `DB`, `DW` or `DS` of what it takes; the values are not kept. The
+/// quirks say where PasmoNext sizes it other than as written.
 pub(super) fn field(
     line: &ast::Line,
     profile: &Profile,
     known: &dyn Known,
-) -> Result<Option<Definition>, Problem> {
+) -> Result<(Option<Definition>, Vec<Quirk>), Problem> {
     let not_allowed =
         |word: &str| Problem::at(line, format!("Token '{word}' not allowed within a STRUCT"));
     let statement = line.statement();
     let Some(label) = line.label() else {
         return match statement {
-            None => Ok(None),
+            None => Ok((None, Vec::new())),
             Some(statement) => {
                 let word = meaningful_tokens(statement.syntax())
                     .first()
@@ -285,7 +327,7 @@ pub(super) fn field(
         known,
         operands: directive.operands().collect(),
     };
-    let size = match keyword.as_str() {
+    let (size, quirks) = match keyword.as_str() {
         "DB" | "DEFB" | "DEFM" => lowering.counted(|token| {
             match token
                 .filter(|t| t.kind() == kinds::STRING)
@@ -299,11 +341,11 @@ pub(super) fn field(
         // The count is needed now; a fill after it is not read.
         "DS" | "DEFS" => {
             lowering.some()?;
-            lowering.required(0)?
+            (lowering.required(0)?, Vec::new())
         }
         _ => return Err(not_allowed(&keyword)),
     };
-    Ok(Some(Definition::Field { name, size }))
+    Ok((Some(Definition::Field { name, size }), quirks))
 }
 
 struct Lowering<'a> {
@@ -387,24 +429,48 @@ impl Lowering<'_> {
             .collect()
     }
 
-    /// The bytes a structure's `DB` or `DW` field takes: for each operand,
-    /// which must be one token, what `size` gives that token. PasmoNext
-    /// counts a missing operand, as `fa db` or `fa db 1,`, as a byte; that
-    /// is one of its bugs, and such a field is refused.
-    fn counted(&self, size: impl Fn(Option<&SyntaxToken>) -> i64) -> Result<i64, Problem> {
-        self.some()?;
-        self.operands
-            .iter()
-            .map(
-                |operand| match meaningful_tokens(operand.syntax()).as_slice() {
-                    [token] => Ok(size(Some(token))),
-                    [_, next, ..] => {
-                        Err(self.problem(format!("Expected ',' but '{}' found", next.text())))
-                    }
-                    [] => Err(self.problem("Value expected")),
-                },
-            )
-            .sum()
+    /// The bytes a structure's `DB` or `DW` field takes: for each item,
+    /// which must be one token, what `size` gives it. PasmoNext reads one
+    /// token for each item, whatever it is, then a comma or the end of the
+    /// line, so a missing item counts too: `db` is one byte and `db 1,` two.
+    /// Those come with a quirk.
+    fn counted(
+        &self,
+        size: impl Fn(Option<&SyntaxToken>) -> i64,
+    ) -> Result<(i64, Vec<Quirk>), Problem> {
+        let tokens: Vec<SyntaxToken> = meaningful_tokens(self.directive.syntax())
+            .into_iter()
+            .skip(1)
+            .collect();
+        let mut at = 0;
+        let mut count = 0;
+        let mut missing = false;
+        loop {
+            // Any token is an item, a comma too: `fa dw ,` is two bytes.
+            let item = tokens.get(at);
+            if item.is_some() {
+                at += 1;
+            }
+            if item.is_none_or(|t| t.kind() == kinds::COMMA) {
+                missing = true;
+            }
+            count += size(item);
+            match tokens.get(at) {
+                None => break,
+                Some(t) if t.kind() == kinds::COMMA => at += 1,
+                Some(t) => {
+                    return Err(self.problem(format!("Expected ',' but '{}' found", t.text())));
+                }
+            }
+        }
+        Ok((
+            count,
+            if missing {
+                vec![Quirk::StructItemCounted]
+            } else {
+                Vec::new()
+            },
+        ))
     }
 
     /// A `.ERROR` or `.WARNING` directive's text, to the end of the line,
@@ -524,6 +590,15 @@ impl Lowering<'_> {
         values
             .try_into()
             .map_err(|_| self.problem("Value expected"))
+    }
+
+    /// Whether operand `index` starts with a number or a name, which is all
+    /// PasmoNext's `SAVEBIN` takes.
+    fn led_by_number_or_name_at(&self, index: usize) -> bool {
+        self.operands
+            .get(index)
+            .and_then(|operand| meaningful_tokens(operand.syntax()).into_iter().next())
+            .is_some_and(|t| matches!(t.kind(), kinds::NUMBER | kinds::IDENT))
     }
 
     /// The quoted file a directive such as `SAVEBIN` names.

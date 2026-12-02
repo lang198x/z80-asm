@@ -226,6 +226,7 @@ pub(crate) fn parse_known(
         after_include: false,
         jump: false,
         structs: std::mem::take(&mut known.structs),
+        keyword: None,
     };
     parser.source_file();
     let Parser {
@@ -281,6 +282,8 @@ struct Parser<'t> {
     jump: bool,
     /// Structure names defined above in this text. Names are case-sensitive.
     structs: HashSet<String>,
+    /// The word that starts the statement being read, in capitals.
+    keyword: Option<String>,
 }
 
 impl Parser<'_> {
@@ -303,11 +306,20 @@ impl Parser<'_> {
         if self.profile.grammar.statement_separator {
             self.statements(label.as_deref());
         } else {
+            self.keyword = None;
             if !self.at_line_end() {
                 self.statement(label.as_deref());
             }
+            let ignored = self
+                .keyword
+                .as_deref()
+                .is_some_and(|keyword| self.profile.grammar.rest_ignored_after.contains(&keyword));
             if !self.at_line_end() {
-                self.error_to_line_end("expected `,` or the end of the line");
+                if ignored {
+                    self.ignored_to_line_end();
+                } else {
+                    self.error_to_line_end("expected `,` or the end of the line");
+                }
             }
         }
         self.trivia();
@@ -513,6 +525,7 @@ impl Parser<'_> {
             self.error_to_line_end("expected an instruction, a directive or a macro name");
             return;
         }
+        self.keyword = Some(self.text_at(self.pos).to_ascii_uppercase());
         let written = self.text_at(self.pos);
         // `@` before a word skips macros, so `@nop` is the instruction.
         let (escaped, word) = match written.strip_prefix('@') {
@@ -629,6 +642,19 @@ impl Parser<'_> {
         loop {
             self.trivia();
             self.builder.start_node(kinds::OPERAND);
+            // An empty item, which lowering judges.
+            let empty_allowed = self
+                .keyword
+                .as_deref()
+                .is_some_and(|keyword| self.profile.grammar.empty_items.contains(&keyword));
+            if empty_allowed && (self.at_line_end() || self.current() == Some(kinds::COMMA)) {
+                self.builder.finish_node();
+                if self.current() != Some(kinds::COMMA) {
+                    break;
+                }
+                self.bump_next();
+                continue;
+            }
             let opens = match self.current() {
                 Some(kinds::L_PAREN) => {
                     self.profile.grammar.paren_indirection && !self.group_continues()
@@ -1278,6 +1304,17 @@ impl Parser<'_> {
             .next_index()
             .map_or(self.offset(self.pos), |i| self.offset(i));
         self.report(at, at, message.to_owned());
+    }
+
+    /// The rest of the line, which the tool never reads, as an `IGNORED`
+    /// node with no error.
+    fn ignored_to_line_end(&mut self) {
+        self.trivia();
+        self.builder.start_node(kinds::IGNORED);
+        while !self.at_line_end() {
+            self.bump_next();
+        }
+        self.builder.finish_node();
     }
 
     /// Wraps the rest of the line, up to any comment, in an `ERROR` node and
