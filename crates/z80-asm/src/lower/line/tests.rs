@@ -906,3 +906,18 @@ fn text_pasmonext_never_reads_is_dropped_with_a_warning() {
         assert_eq!(lowered.warnings().next(), None, "{text}");
     }
 }
+
+#[test]
+fn a_name_pasmonext_strips_its_own_way_warns() {
+    // name_dollar_inside_pasmonext_reading: `ab$c` is `ac`, as PasmoNext
+    // 0.1.3 reads it, with a warning; `a$b` is `ab`, as its manual says.
+    let warned = |text: &str| {
+        one(text, &Names::default())
+            .unwrap_or_else(|d| panic!("{text}: {}", d.message()))
+            .quirks
+            .contains(&Quirk::NameStripped)
+    };
+    assert!(warned("jp ab$c"));
+    assert!(!warned("jp a$b"));
+    assert!(!warned("jp abc"));
+}
