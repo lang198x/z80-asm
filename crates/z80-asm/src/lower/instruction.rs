@@ -41,9 +41,9 @@ impl Lowered {
 /// read differently. A tool that ports source to another assembler needs
 /// these, to know what to rewrite so the bytes stay the same.
 ///
-/// PasmoNext's obvious bugs are not quirks. Source that hits one is
-/// rejected, with a message saying what PasmoNext would have done, under
-/// 198x's decision to fix reference assemblers' bugs rather than copy them.
+/// PasmoNext's obvious bugs are quirks too. Lowering assembles each as
+/// PasmoNext does, under 198x's decision to copy the reference's behaviour,
+/// bugs included, and warns that the line does not do what it says.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Quirk {
@@ -55,21 +55,61 @@ pub enum Quirk {
     /// "looks like a non existent instruction". It comes with
     /// [`ParenthesisedValue`](Self::ParenthesisedValue).
     LooksLikeAnAddress,
+    /// On the Next, `adc hl,a` or `sbc hl,a`, which PasmoNext assembles as
+    /// the Next's `ADD HL,A`.
+    AssembledAsAddHlA,
+    /// On the Next, a value after `adc hl`, `sbc hl`, `add ix` or `add iy`,
+    /// which PasmoNext assembles as the Next's `ADD HL,nn`.
+    AssembledAsAddHlNn,
+    /// On the Next, `ld rr,sp` for a pair other than `hl`, which PasmoNext
+    /// assembles as the Next's `LD HL,SP`.
+    AssembledAsLdHlSp,
+    /// A load between `h` or `l` and a half of `ix` or `iy`, where
+    /// PasmoNext reads the `h` or `l` as that half: `ld h,ixh` is
+    /// `LD IXH,IXH`.
+    IndexHalfForHOrL,
+    /// An instruction on a half of `ix` or `iy` that PasmoNext writes as an
+    /// indexed one with no displacement byte, so the Z80 reads the next
+    /// byte as the displacement: `ld (hl),ixh`, `rl ixh`, `bit 0,ixh`.
+    NoDisplacement,
+    /// A word after `ret` that PasmoNext ignores: `ret a` is `ret`.
+    RetIgnoresOperand,
+    /// Text after the Next's `push nn` value, which PasmoNext ignores.
+    PushIgnoresRest,
+    /// The Next's `push nn`, which PasmoNext writes low byte first, though
+    /// the Next reads it high byte first, so `push 1234h` pushes `3412h`.
+    PushLowByteFirst,
 }
 
 impl Quirk {
-    /// The warning PasmoNext gives for the quirk, if any.
+    /// The warning the quirk calls for, if any: PasmoNext's own, or, for one
+    /// of its bugs, what PasmoNext does with the line.
     #[must_use]
     pub fn warning(&self) -> Option<String> {
+        let bug = |what: &str| Some(format!("{what}, as PasmoNext 0.1.3 does"));
         match self {
             Self::ParenthesisedValue => None,
             Self::LooksLikeAnAddress => Some("looks like a non existent instruction".into()),
+            Self::AssembledAsAddHlA => bug("assembled as the Next's ADD HL,A"),
+            Self::AssembledAsAddHlNn => bug("assembled as the Next's ADD HL,nn"),
+            Self::AssembledAsLdHlSp => bug("assembled as the Next's LD HL,SP"),
+            Self::IndexHalfForHOrL => bug("`h` or `l` read as the half of `ix` or `iy` beside it"),
+            Self::NoDisplacement => bug(
+                "written with no displacement byte, so the Z80 reads the next byte as the \
+                 displacement",
+            ),
+            Self::RetIgnoresOperand => bug("the word after `ret` ignored"),
+            Self::PushIgnoresRest => bug("everything after `push`'s value ignored"),
+            Self::PushLowByteFirst => {
+                bug("`push nn` written low byte first, though the Next reads it high byte first")
+            }
         }
     }
 }
 
-/// One of PasmoNext 0.1.3's obvious bugs, which lowering rejects rather than
-/// copies. Each was measured on PasmoNext.
+/// One of PasmoNext 0.1.3's obvious bugs, which lowering copies under
+/// PasmoNext and refuses under SjASMPlus, whose own measurements decide
+/// what it takes. Each was measured on PasmoNext.
 enum Bug {
     /// Invalid source PasmoNext assembles as a different instruction, named
     /// here, such as `ADD HL,nn` for `sbc hl,1234h`.
@@ -271,6 +311,18 @@ impl Lowering<'_> {
         self.problem(bug.message())
     }
 
+    /// One of PasmoNext's bugs, copied: `lowered`, which is what PasmoNext
+    /// writes, with `quirk` saying so. Under SjASMPlus, the shared lowering
+    /// refuses it instead, as `bug` says.
+    fn copied(&self, bug: &Bug, quirk: Quirk, lowered: Lowered) -> Result<Lowered, Problem> {
+        if self.profile.is_sjasmplus() {
+            return Err(self.bug(bug));
+        }
+        let mut lowered = lowered;
+        lowered.quirks.push(quirk);
+        Ok(lowered)
+    }
+
     // Dispatch.
 
     fn instruction(
@@ -332,14 +384,45 @@ impl Lowering<'_> {
             {
                 // `dobyteparamCB` writes the prefix, `CB` and the code for
                 // `h` or `l`, with no displacement byte.
-                Err(self.bug(&Bug::MissingDisplacement))
+                let Some((prefix, code)) = index_half(reg) else {
+                    return Err(self.bug(&Bug::MissingDisplacement));
+                };
+                let base = match mnemonic {
+                    "RLC" => 0x00,
+                    "RRC" => 0x08,
+                    "RL" => 0x10,
+                    "RR" => 0x18,
+                    "SLA" => 0x20,
+                    "SRA" => 0x28,
+                    "SLL" => 0x30,
+                    _ => 0x38,
+                };
+                self.copied(
+                    &Bug::MissingDisplacement,
+                    Quirk::NoDisplacement,
+                    pieces(&[prefix, 0xCB, base | code]),
+                )
             }
             ("BIT" | "RES" | "SET", [_, Arg::Reg(reg)]) if index_half(reg).is_some() => {
                 let bit = self.required(&self.bit_number(args)?)?;
                 if !(0..=7).contains(&bit) {
                     return Err(self.problem("the bit number must be 0 to 7"));
                 }
-                Err(self.bug(&Bug::MissingDisplacement))
+                let Some((prefix, code)) = index_half(reg) else {
+                    return Err(self.bug(&Bug::MissingDisplacement));
+                };
+                let base: u8 = match mnemonic {
+                    "BIT" => 0x40,
+                    "RES" => 0x80,
+                    _ => 0xC0,
+                };
+                // `bit` is 0 to 7, checked above.
+                let bit = u8::try_from(bit).unwrap_or_default();
+                self.copied(
+                    &Bug::MissingDisplacement,
+                    Quirk::NoDisplacement,
+                    pieces(&[prefix, 0xCB, base | (bit << 3) | code]),
+                )
             }
             ("SLL", [Arg::Indexed { reg, disp }]) => Ok(sll_indexed(reg, disp)),
             ("SLL", [Arg::IndirectReg(reg)]) if reg == "IX" || reg == "IY" => Ok(sll_indexed(
@@ -568,9 +651,11 @@ impl Lowering<'_> {
         match args {
             [] => Ok(self.form("RET", "", Vec::new())),
             [Arg::Reg(reg)] if self.is_condition(reg) => Ok(self.form("RET", reg, Vec::new())),
-            [Arg::Reg(_)] | [Arg::Value { tokens: 1, .. }] => {
-                Err(self.bug(&Bug::RetIgnoresOperand))
-            }
+            [Arg::Reg(_)] | [Arg::Value { tokens: 1, .. }] => self.copied(
+                &Bug::RetIgnoresOperand,
+                Quirk::RetIgnoresOperand,
+                self.form("RET", "", Vec::new()),
+            ),
             _ => Err(self.problem("PasmoNext takes at most one word after `ret`")),
         }
     }
@@ -585,17 +670,37 @@ impl Lowering<'_> {
 
     /// `parsePUSHPOP`: on the Next, a number starts `push nn`. PasmoNext
     /// writes the value low byte first, though the Next reads it high byte
-    /// first, and ignores the rest of the line. Lowering writes it as the
-    /// Next reads it, from `isa198x`'s form, and rejects the rest.
+    /// first, and ignores the rest of the line; lowering does the same.
+    /// Under SjASMPlus, which writes it as the Next reads it, the value is
+    /// `isa198x`'s form and the rest is refused.
     fn push_value(&self, value: &Ir, more: bool) -> Result<Lowered, Problem> {
         if self.cpu != Cpu::Z80N {
             return Err(self.problem("`push` with a value is a Spectrum Next instruction"));
         }
         self.required(value)?;
-        if more {
-            return Err(self.bug(&Bug::PushIgnoresRest));
+        if self.profile.is_sjasmplus() {
+            if more {
+                return Err(self.bug(&Bug::PushIgnoresRest));
+            }
+            return Ok(self.form("PUSH", "nn", vec![value.clone()]));
         }
-        Ok(self.form("PUSH", "nn", vec![value.clone()]))
+        let mut quirks = vec![Quirk::PushLowByteFirst];
+        if more {
+            quirks.push(Quirk::PushIgnoresRest);
+        }
+        Ok(Lowered {
+            op: Operation::ComputedInstruction(vec![
+                Piece::Lit(0xED),
+                Piece::Lit(0x8A),
+                Piece::Val {
+                    expr: value.clone(),
+                    bytes: 2,
+                    rel: false,
+                    signed: false,
+                },
+            ]),
+            quirks,
+        })
     }
 
     /// `parseJP_`: after `jp`, a bracket is always an indirect jump, through
@@ -614,10 +719,14 @@ impl Lowering<'_> {
 
     /// `parseLDdouble`: on the Next, PasmoNext writes `ld rr,sp` as `ED 25`,
     /// the Next's `LD HL,SP`, whatever the pair. Only `ld hl,sp` is that
-    /// instruction; the rest are rejected.
+    /// instruction; the rest are its bug, copied.
     fn ld_pair_sp(&self, dest: &str) -> Result<Lowered, Problem> {
         if dest != "HL" {
-            return Err(self.bug(&Bug::AssembledAs("LD HL,SP".to_owned())));
+            return self.copied(
+                &Bug::AssembledAs("LD HL,SP".to_owned()),
+                Quirk::AssembledAsLdHlSp,
+                pieces(&[0xED, 0x25]),
+            );
         }
         Ok(pieces(&[0xED, 0x25]))
     }
@@ -626,7 +735,7 @@ impl Lowering<'_> {
     /// the prefix of whichever side names a half of `ix` or `iy`. Nothing
     /// in PasmoNext checks the other side, so it writes `ld h,ixh` as
     /// `LD IXH,IXH` and `ld (hl),ixh` as `LD (IX+d),H` with no displacement
-    /// byte. Lowering rejects both.
+    /// byte. Lowering copies both.
     fn ld_index_half(
         &self,
         dest: &Arg,
@@ -658,7 +767,11 @@ impl Lowering<'_> {
             if prefixes.0.is_some() {
                 return Err(self.problem("`(hl)` cannot be loaded into a half of `ix` or `iy`"));
             }
-            return Err(self.bug(&Bug::MissingDisplacement));
+            return self.copied(
+                &Bug::MissingDisplacement,
+                Quirk::NoDisplacement,
+                pieces(&[prefix, 0x40 | (dest_code << 3) | src_code]),
+            );
         }
         let real = |c: u8| matches!(c, 4 | 5);
         let both_halves = prefixes.0.is_some() && prefixes.1.is_some();
@@ -679,17 +792,18 @@ impl Lowering<'_> {
             (3, _) => "E",
             _ => "A",
         };
-        Err(self.bug(&Bug::AssembledAs(format!(
-            "LD {},{}",
-            name(dest_code),
-            name(src_code)
-        ))))
+        self.copied(
+            &Bug::AssembledAs(format!("LD {},{}", name(dest_code), name(src_code))),
+            Quirk::IndexHalfForHOrL,
+            pieces(&[prefix, 0x40 | (dest_code << 3) | src_code]),
+        )
     }
 
     /// `parseADDADCSBCHL`: after `hl`, `ix` or `iy`, PasmoNext writes an `a`
     /// as the Next's `ADD HL,A` (`ED 31`), and a value starting with a
     /// number, `-` or a name as its `ADD HL,nn` (`ED 34`), whatever the
-    /// instruction and register. Lowering takes only `add hl,…`.
+    /// instruction and register. Lowering does the same, with a quirk for
+    /// each line that is not the Next's `add hl,…`.
     fn add_pair(
         &self,
         mnemonic: &str,
@@ -703,7 +817,11 @@ impl Lowering<'_> {
         match second {
             Arg::Reg(a) if a == "A" && next => {
                 if !real {
-                    return Err(self.bug(&Bug::AssembledAs("ADD HL,A".to_owned())));
+                    return self.copied(
+                        &Bug::AssembledAs("ADD HL,A".to_owned()),
+                        Quirk::AssembledAsAddHlA,
+                        pieces(&[0xED, 0x31]),
+                    );
                 }
                 Ok(pieces(&[0xED, 0x31]))
             }
@@ -713,10 +831,7 @@ impl Lowering<'_> {
                     return Err(self.problem("PasmoNext takes a number, `-` or a name here"));
                 }
                 self.required(value)?;
-                if !real {
-                    return Err(self.bug(&Bug::AssembledAs("ADD HL,nn".to_owned())));
-                }
-                Ok(Lowered {
+                let lowered = Lowered {
                     quirks: Vec::new(),
                     op: Operation::ComputedInstruction(vec![
                         Piece::Lit(0xED),
@@ -728,7 +843,15 @@ impl Lowering<'_> {
                             signed: false,
                         },
                     ]),
-                })
+                };
+                if !real {
+                    return self.copied(
+                        &Bug::AssembledAs("ADD HL,nn".to_owned()),
+                        Quirk::AssembledAsAddHlNn,
+                        lowered,
+                    );
+                }
+                Ok(lowered)
             }
             _ => Err(self.problem("PasmoNext takes a register pair, `a` or a value here")),
         }
@@ -883,24 +1006,33 @@ fn sets(cpu: Cpu) -> (&'static InstructionSet, Option<&'static InstructionSet>) 
 /// and the `CB`, `DD`, `ED` and `FD` groups, where the Next's instructions
 /// live too. So the first byte says which an instruction is.
 ///
-/// PasmoNext 0.1.3 decides instruction by instruction, and gets two wrong:
-/// it warns about `OUT (n),A`, which is the 8080's `OUT` (`D3`), and not
-/// about the Next's `JP (C)` (`ED 98`). Those two follow the rule here.
+/// PasmoNext 0.1.3 decides instruction by instruction, and gets two wrong,
+/// which are copied: it warns about `OUT (n),A`, which is the 8080's `OUT`
+/// (`D3`), and not about the Next's `JP (C)` (`ED 98`).
 pub(super) fn is_8080(op: &Operation, cpu: Cpu) -> bool {
-    let first = match op {
+    let opcode: Vec<u8> = match op {
         Operation::Instruction { mnemonic, mode, .. } => {
             let (set, ext) = sets(cpu);
             set.find_form(mnemonic, mode)
                 .or_else(|| ext.and_then(|e| e.find_form(mnemonic, mode)))
-                .and_then(|form| form.opcode.first().copied())
+                .map(|form| form.opcode.to_vec())
+                .unwrap_or_default()
         }
-        Operation::ComputedInstruction(pieces) => match pieces.first() {
-            Some(Piece::Lit(byte)) => Some(*byte),
-            _ => None,
-        },
-        _ => None,
+        Operation::ComputedInstruction(pieces) => pieces
+            .iter()
+            .map_while(|piece| match piece {
+                Piece::Lit(byte) => Some(*byte),
+                _ => None,
+            })
+            .collect(),
+        _ => Vec::new(),
     };
-    !first.is_some_and(|byte| {
+    match opcode.as_slice() {
+        [0xD3, ..] => return false,
+        [0xED, 0x98, ..] => return true,
+        _ => {}
+    }
+    !opcode.first().is_some_and(|byte| {
         matches!(
             byte,
             0x08 | 0x10 | 0x18 | 0x20 | 0x28 | 0x30 | 0x38 | 0xCB | 0xD9 | 0xDD | 0xED | 0xFD
