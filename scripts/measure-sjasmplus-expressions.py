@@ -1,13 +1,16 @@
-"""Measures expressions on SjASMPlus 1.24.0 for the SjASMPlus lowering's tests.
+"""Measures expressions and data on SjASMPlus 1.24.0 for the SjASMPlus
+lowering's tests.
 
 Each expression is assembled alone as `dd <expression>` with --raw, and its
-32-bit value, read as signed, or its refusal, is written to
-crates/z80-asm/src/measured_sjasmplus.rs. Each is assembled twice, and the
-two runs must agree.
+32-bit value, read as signed, or its refusal, is recorded. Each data line is
+assembled alone, and the bytes it wrote, or its refusal, are recorded. Both
+go to crates/z80-asm/src/measured_sjasmplus.rs. Each is assembled twice, and
+the two runs must agree.
 
 Usage: python3 scripts/measure-sjasmplus-expressions.py
 Needs SjASMPlus 1.24.0 on the PATH as `sjasmplus`.
 """
+import json
 import os
 import subprocess
 import sys
@@ -46,6 +49,23 @@ EXPRESSIONS = [
     "high $1234 + 1",
     # Not SjASMPlus's.
     "1 ? 2 : 3", "2 eq 2", "1 lt 2",
+    # Strings: their bytes, packed big-endian, the last four kept.
+    r"'a'", r'"a"', r"'ab'", r'"ab"', r"'abc'", r"'abcd'", r"'abcde'", r"''",
+    r'""', r"'é'", r'"é"', r"'😀'", r"'a' + 1", r"'ab' + 1", r"'it''s'",
+    r"""'"'""", r'''"\'"''', r'"\n"', r"'\n'", r'"\q"', r"'\q'", r'"\\"',
+    r'"\x41"', r'"\N"', r'"\e"',
+]
+
+DATA = [
+    r'db "ab"', r"db 'ab'", r'db "a" + 1', r"db 'a' + 1", r'db 1, "ab", 2',
+    r'db "ab", "cd"', r'db "ab" + 1', r'db ""', r"db ''", r'db 1, ""',
+    r'db "", 1', r'db "é"', r"db 'é'", r'db "é" + 1', r'db "😀"',
+    r"db 'it''s'", r'db "it""s"', r"""db 'a"b'""", r'''db "a'b"''',
+    r'db "a\q"', r"db 'a\q'", r'db "\x41"', r'db "\é"',
+    r'db "\0\a\b\d\e\f\n\r\t\v"', r'db "\N\T"', r'db "\\"', r'db "\""',
+    r'db "a\ ;b", 7', 'db "a\\', r"db 'a", r'defb "ab"', r'defm "ab"',
+    r'dw "ab"', r"dw 'ab'", r"dw 'a'", r'dw "é"', r'dw "abc"', r"dw 'abcde'",
+    r'dw ""', r'dw "\n"',
 ]
 
 
@@ -53,16 +73,30 @@ def fail(message):
     sys.exit(f"measure-sjasmplus-expressions: {message}")
 
 
-def run(expression):
+def written(line):
+    """The bytes SjASMPlus writes for `line`, or None if it refuses it."""
     with tempfile.TemporaryDirectory() as tmp:
-        with open(os.path.join(tmp, "m.asm"), "w") as f:
-            f.write(f" dd {expression}\n")
+        with open(os.path.join(tmp, "m.asm"), "w", encoding="utf-8") as f:
+            f.write(f" {line}\n")
         result = subprocess.run(["sjasmplus", "--nologo", "--msg=err", "--raw=m.bin", "m.asm"],
             cwd=tmp, capture_output=True)
         if result.returncode != 0:
             return None
-        value = int.from_bytes(open(os.path.join(tmp, "m.bin"), "rb").read(), "little")
-        return value - (1 << 32) if value & 0x80000000 else value
+        with open(os.path.join(tmp, "m.bin"), "rb") as f:
+            return f.read()
+
+
+def run(expression):
+    data = written(f"dd {expression}")
+    if data is None:
+        return None
+    value = int.from_bytes(data, "little")
+    return value - (1 << 32) if value & 0x80000000 else value
+
+
+def rust(text):
+    """`text` as a Rust string literal."""
+    return json.dumps(text, ensure_ascii=False)
 
 
 def main():
@@ -75,16 +109,27 @@ def main():
         if value != run(expression):
             fail(f"{expression}: two runs differ")
         shown = "None" if value is None else f"Some({value})"
-        rows.append(f"    ({expression!r}, {shown}),".replace("'", '"'))
+        rows.append(f"    ({rust(expression)}, {shown}),")
+    data_rows = []
+    for line in DATA:
+        data = written(line)
+        if data != written(line):
+            fail(f"{line}: two runs differ")
+        shown = "None" if data is None else f"Some({rust(data.hex())})"
+        data_rows.append(f"    ({rust(line)}, {shown}),")
     with open(OUT, "w") as f:
         f.write("//! Expressions measured on SjASMPlus 1.24.0, each assembled alone as\n"
-                "//! `dd <expression>`. Written by\n"
+                "//! `dd <expression>`, and data lines, each assembled alone. Written by\n"
                 "//! `scripts/measure-sjasmplus-expressions.py`; do not edit by hand.\n\n"
                 "/// Each expression with its 32-bit value, read as signed, or `None`\n"
                 "/// where SjASMPlus refused it.\n"
                 "pub(crate) const SJASMPLUS_EXPRESSIONS: &[(&str, Option<i32>)] = &[\n")
-        f.write("\n".join(rows) + "\n];\n")
-    print(f"{len(rows)} expressions measured")
+        f.write("\n".join(rows) + "\n];\n\n"
+                "/// Each data line with the bytes it wrote, in hex, or `None` where\n"
+                "/// SjASMPlus refused it.\n"
+                "pub(crate) const SJASMPLUS_DATA: &[(&str, Option<&str>)] = &[\n")
+        f.write("\n".join(data_rows) + "\n];\n")
+    print(f"{len(rows)} expressions and {len(data_rows)} data lines measured")
 
 
 if __name__ == "__main__":
