@@ -43,9 +43,9 @@ the default, and its gaps are fixed there as ordinary bugs.
   dialect runs through either front end behind a switch, and verdict replay
   checks the new path.
 - **The reference decides,** not the old reader. Where Asm198x's current
-  reader disagrees with SjASMPlus, the new path follows SjASMPlus, or, for an
-  obvious SjASMPlus bug, fixes it under 198x's
-  `reference-bugs-are-fixed-not-copied.md`.
+  reader disagrees with SjASMPlus, the new path follows SjASMPlus, bugs
+  included, under 198x's `reference-behaviour-is-copied.md` (2026-12-02,
+  superseding `reference-bugs-are-fixed-not-copied.md`).
 
 ## What to match
 

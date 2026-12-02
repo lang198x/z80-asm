@@ -343,6 +343,18 @@ Design agreed 2026-10-23.
       the 8 `push nn` lines. Each bug in `REJECTED_BUGS` was measured on
       PasmoNext again, alone. No curriculum program and no Asm198x verdict
       source hits any of them.
+  - **Amended 2026-12-02: the bugs are copied.** The umbrella's
+    [`reference-behaviour-is-copied.md`](https://github.com/stevehill1981/198x/blob/main/decisions/reference-behaviour-is-copied.md)
+    reverses the 2026-10-25 amendment. Every PasmoNext bug this plan fixed
+    is now copied, with a quirk and a warning: the 693 swept lines, the
+    8080 warning on `OUT (n),A` and `JP (C)`, text after `ORG`, `ENDM`
+    and the rest, `ret:`, `RSSET`, `SAVEBIN`, `HEX`, structure sizes and
+    `$` in names (0.3.16). Asm198x copies the passes. Only `HEX` with a
+    pair that does not start with a hex digit stays refused: PasmoNext
+    writes a byte it never set there. The "fixed rather than copied" notes
+    below record the plan as it stood. PasmoNext's `.WARNING` given once a
+    pass is still given once: that is a message, not a byte or a verdict.
+    The steps are Asm198x's `docs/plans/2026-12-02-copy-reference-bugs.md`.
     - **Still to do under the same decision:** the measured text PasmoNext
       ignores after `ELSE` and a repeat's `ENDM`; the warning PasmoNext
       gives for `ld r,(n)`, which lowering does not give yet.
