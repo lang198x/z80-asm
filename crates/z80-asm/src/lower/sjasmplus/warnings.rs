@@ -16,8 +16,8 @@
 
 use lang198x_syntax::{SyntaxKind, SyntaxToken};
 
+use super::super::Warning;
 use super::super::directive::{data_string, writes_bytes};
-use super::super::instruction::Quirk;
 use super::text;
 use crate::ast::{Line, Statement, View};
 use crate::kinds;
@@ -25,7 +25,7 @@ use crate::profile::Profile;
 
 /// The warnings SjASMPlus gives for the quoted literals of `line`, in the
 /// order it gives them.
-pub(crate) fn quoted(line: &Line, profile: &Profile) -> Vec<Quirk> {
+pub(crate) fn quoted(line: &Line, profile: &Profile) -> Vec<Warning> {
     let data: Vec<_> = match line.statement() {
         Some(Statement::Directive(directive))
             if directive
@@ -45,32 +45,32 @@ pub(crate) fn quoted(line: &Line, profile: &Profile) -> Vec<Quirk> {
         .descendants()
         .filter_map(|element| element.into_token())
         .collect();
-    let mut quirks = Vec::new();
+    let mut warnings = Vec::new();
     for (index, token) in tokens.iter().enumerate() {
         if token.kind() != kinds::STRING || token.parent().kind() != kinds::LITERAL {
             continue;
         }
         let rest = |from: usize| code_from(&tokens[index..], from);
         for at in text::unknown_escapes(token.text()) {
-            quirks.push(Quirk::UnknownEscape(rest(at)));
+            warnings.push(Warning::UnknownEscape(rest(at)));
         }
         let Some(bytes) = text::bytes(token.text()) else {
             continue;
         };
         let value = !data.contains(&token.text_range());
         if bytes.is_empty() {
-            quirks.push(Quirk::EmptyString(rest(0)));
+            warnings.push(Warning::EmptyString(rest(0)));
             if value {
-                quirks.push(Quirk::EmptyStringValue(rest(0)));
+                warnings.push(Warning::EmptyStringValue(rest(0)));
             }
         } else if value && bytes.len() > 4 {
-            quirks.push(Quirk::TruncatedString {
+            warnings.push(Warning::TruncatedString {
                 value: text::packed(&bytes) as u32,
                 literal: token.text().to_owned(),
             });
         }
     }
-    quirks
+    warnings
 }
 
 /// The line's code from byte `from` of the first of `tokens` to where its

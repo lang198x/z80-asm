@@ -42,6 +42,52 @@ pub struct Lowered {
     pub definition: Option<Definition>,
     /// What the line asks the assembler to tell whoever runs it.
     pub message: Option<Message>,
+    /// The warnings the tool gives for the line that no quirk explains.
+    pub warned: Vec<Warning>,
+}
+
+/// A warning the profile's tool gives for a line, about how it read the
+/// source rather than what it assembled. Each was measured on the tool.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum Warning {
+    /// An empty string literal, which SjASMPlus warns of, as data or a
+    /// value: `db "",1`. The text is the line's code from the literal on,
+    /// as SjASMPlus prints it.
+    EmptyString(String),
+    /// An empty string literal read as a value, which SjASMPlus reads as 0
+    /// and warns of beside [`EmptyString`](Self::EmptyString): `dw ""`. The
+    /// text is the line's code from the literal on.
+    EmptyStringValue(String),
+    /// A string literal read as a value with more than four bytes, of which
+    /// SjASMPlus keeps the last four: `x equ "abcde"` is `$62636465`.
+    TruncatedString {
+        /// The value kept, as an unsigned 32-bit number.
+        value: u32,
+        /// The literal, quotes included.
+        literal: String,
+    },
+    /// An escape SjASMPlus does not know, kept with its backslash:
+    /// `db "\q"` is `\` and `q`. The text is the line's code from the
+    /// backslash on.
+    UnknownEscape(String),
+}
+
+impl Warning {
+    /// The warning as the tool words it, without its location.
+    #[must_use]
+    pub fn message(&self) -> String {
+        match self {
+            Self::EmptyString(rest) => format!("empty string: {rest}"),
+            Self::EmptyStringValue(rest) => {
+                format!("Empty string literal converted to value 0!: {rest}")
+            }
+            Self::TruncatedString { value, literal } => {
+                format!("String literal truncated to 0x{value:X}: {literal}")
+            }
+            Self::UnknownEscape(rest) => format!("Unknown escape: {rest}"),
+        }
+    }
 }
 
 /// What a `.WARNING` or `MESSAGE` line asks the assembler to say.
@@ -87,6 +133,7 @@ impl Lowered {
             scope: None,
             definition: None,
             message: None,
+            warned: Vec::new(),
         }
     }
 }
@@ -174,10 +221,14 @@ pub enum Scope {
 }
 
 impl Lowered {
-    /// The warnings the quirks call for: what PasmoNext really assembled
-    /// where it differs from what the source says.
+    /// The warnings the line calls for: those its quirks call for, where
+    /// what PasmoNext really assembled differs from what the source says,
+    /// then those the tool gives for how it read the source.
     pub fn warnings(&self) -> impl Iterator<Item = String> + '_ {
-        self.quirks.iter().filter_map(Quirk::warning)
+        self.quirks
+            .iter()
+            .filter_map(Quirk::warning)
+            .chain(self.warned.iter().map(Warning::message))
     }
 }
 
@@ -234,6 +285,7 @@ pub fn line(
         scope: None,
         definition: None,
         message: None,
+        warned: Vec::new(),
     };
     if line.label_only() {
         return Ok(only_label());
@@ -289,7 +341,7 @@ pub fn line(
         .map(|mut lowered| {
             if profile.is_sjasmplus() {
                 lowered
-                    .quirks
+                    .warned
                     .extend(super::sjasmplus::warnings::quoted(syntax, profile));
             }
             lowered
