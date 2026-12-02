@@ -171,6 +171,73 @@ step 2; all are in reach of this part.
   slip; they are SjASMPlus's behaviour, not a bug that changes what the
   code does, so lowering matches them.
 
+### 2e, values out of range
+
+Asm198x's `a1dff7d9` added 6,008 mutant verdicts on 2026-12-02. 32 of
+them reach the gate, so step 2's list is open again: 30 cases name step 2
+and two name step 3. Measured on SjASMPlus 1.24.0 and read in `reader.cpp`
+and `z80.cpp`. The umbrella's
+[reference behaviour decision](https://github.com/stevehill1981/198x/blob/main/decisions/reference-behaviour-is-copied.md)
+applies: lowering does what SjASMPlus does, with its warnings.
+
+- **A value too wide is cut down, with a warning.** `check8` accepts
+  -256 to 255, `check16` -65536 to 65535 and `check24` ±16,777,215. Past
+  that, the value keeps its low bits and SjASMPlus warns `value 0x<hex> is
+  truncated to <n>bit value: 0x<hex>`, with the value in upper-case hex
+  as a 32-bit number, so -257 is `0xFFFFFEFF`. So `bit 32768,e` is
+  `bit 0,e` (`CB 43`), `rst 65536` is `rst 0` and `add hl,65536` (Z80N) is
+  `ED 34 00 00`. The same checks serve data, in 3a.
+- **Some Z80N operands are not checked.** `test`, `nextreg` and `push nn`
+  take the low bits without a word: `test -129` is `ED 27 7F`.
+- **Extra `add` operands go on as `add a,…`.** `add hl,a,a` is
+  `ED 31 87`, and `add bc,$1234,$1234` is `add bc,$1234` then
+  `add a,$34`, with the 8-bit warning. A bare `mirror` is `mirror a`.
+- **`srl (ix+5),(ix+5)` is refused,** as `Illegal destination register`.
+
+### Step 3 in detail
+
+Measured on SjASMPlus 1.24.0 on 2026-12-02, after `a1dff7d9`. The gate
+names 1,345 cases for step 3. SjASMPlus's directives get their own table,
+`lower/sjasmplus/directive.rs`, for the reason step 2 gave its expressions
+one: PasmoNext's table in `lower/directive.rs` now serves SjASMPlus too,
+so a PasmoNext rule reaches SjASMPlus. `ALIGN` needs an operand there, and
+`STRUCT` reads PasmoNext's structures. The new table starts with
+everything SjASMPlus lines pass through today, so nothing that matches now
+stops matching. Each part is a z80-asm release that Asm198x then takes.
+
+- **3a, data** (1,279 cases; `DD` alone is 1,170). `DB`, `DEFB`, `DM`,
+  `DEFM`, `BYTE`; `DW`, `DEFW`, `WORD`; `DD`, `DEFD`, `DWORD`; `D24`;
+  `DC`, which sets bit 7 of each string's last byte; `DZ`, which ends the
+  line's bytes with a 0; `ABYTE`, `ABYTEC` and `ABYTEZ`, which add their
+  first value to each byte; `DH`, hex digits in a string; `DG`, a bit
+  pattern in a string; `DS`, `DEFS` and `BLOCK`; and each of these with a
+  leading dot. Values are cut to their width with 2e's warnings: `db 256`
+  warns and writes 0.
+- **3b, origin, alignment and options** (5 cases). `ORG` and `.ORG`;
+  `EQU` and `.EQU`; `ALIGN`, whose modulus defaults to 4 and which skips
+  without a fill byte (a raw file holds zeros there); and `OPT`, at
+  least `--syntax=abfw`, which the old layer lowers.
+- **3c, names** (30 cases). `MODULE` and `ENDMODULE` with `@` for a global
+  name; a local `.name` under the last plain label, in macros and
+  conditionals too; temporary numeric labels; any word in column 0 is a
+  label, so `nop` there is one and `.end` there is a local label; and the
+  label on a fake instruction binds to its first instruction.
+- **3d, structures** (28 cases). SjASMPlus's `STRUCT` is not
+  PasmoNext's: members have default values, an instance writes bytes and
+  takes initialisers (over several lines, nested, or without braces),
+  structures embed others and flatten their member paths, and a structure
+  may be used before it is defined.
+- **3e, the passes** (3 cases). The `forward-equ` cases `pair_cycle` and
+  `division`, and `local_pc` once 3c lands: what SjASMPlus does with a
+  value that settles only on a later pass, under
+  `forward-conditions-and-passes.md`.
+
+3a and 3b follow step 2's agreed shape. 3c and 3d need their own design
+first, because names and structures depend on lines before: each needs a
+choice of what lowering reports and what the walk keeps, as PasmoNext's
+`Scope` and `Definition` split it. That choice is agreed before either
+part is built.
+
 ## Measured start, 2026-12-02
 
 The gate (`crates/asm198x/tests/sjasmplus_lang198x.rs` in Asm198x) checks
