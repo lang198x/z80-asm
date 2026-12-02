@@ -11,7 +11,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- *(lower)* give SjASMPlus expressions SjASMPlus's meaning
+- **SjASMPlus expressions have SjASMPlus's meaning.** Under the SjASMPlus
+  profile, values are 32-bit and signed, and true is -1. `!` and `NOT` are
+  logical, `>>` shifts arithmetically and `>>>` logically, and `==`, `^`,
+  `<?` and `>?` lower. Dividing by zero and literals over 32 bits are
+  refused. 89 expressions measured on SjASMPlus 1.24.0 hold the module to
+  it. PasmoNext's lowering is unchanged. On Asm198x's SjASMPlus gate this
+  clears 75 named cases.
 
 ## [0.3.11](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.10...lang198x-z80-asm-v0.3.11) - 2026-12-02
 
