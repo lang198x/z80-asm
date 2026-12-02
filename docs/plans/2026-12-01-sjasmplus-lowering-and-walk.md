@@ -77,13 +77,13 @@ Agreed 2026-12-01: the gate comes first, so each step after it is
 measured by how much of the named list it clears.
 
 1. **The walk and its gate, on what lowers today** (Asm198x). The
-   dependency on `lang198x-z80-asm` 0.3.9, the walk behind a hidden
+   dependency on `lang198x-z80-asm` 0.3.10, whose runner says where
+   in the source each line it hands over came from, the walk behind a hidden
    `assemble_sjasmplus_lang198x`, and a gate test that replays every
    SjASMPlus verdict and the integration fixtures through it. Differences
    are named, each with the step that covers it, and the list may only
-   shrink. Recorded at the start, so every later step shows what it fixed.
-   Also amends `reference-versions.md`, which pins 1.21.0 where the
-   verdicts are 1.24.0's.
+   shrink. Recorded at the start, so every later step shows what it fixed;
+   see [the measured start](#measured-start-2026-12-02).
 2. **Expressions and instructions** (z80-asm, then Asm198x takes the
    release). SjASMPlus's values and operators, fake instructions, `OPT
    --syntax`, and the quoted-literal warnings of #857 and #715.
@@ -98,6 +98,51 @@ measured by how much of the named list it clears.
    default for `sjasmplus` and `z80n` in the library, CLI and web shell;
    `fmt` and `convert` move onto Lang198x's tree; the old layer and the
    shared Z80 core are deleted.
+
+## Measured start, 2026-12-02
+
+The gate (`crates/asm198x/tests/sjasmplus_lang198x.rs` in Asm198x) checks
+3,278 cases on the new path: 1,240 verdicts and 2,038 cases from twelve of
+the `sjasmplus_*` fixtures. 1,761 differ, and its list names each one:
+
+| Step | Named |
+|---|---|
+| 2 expressions and instructions | 313 |
+| 3 data, symbols and layout | 1,289 |
+| 4 device and output | 159 |
+
+By source: 98 of the 189 probes, 6 of the 22 curriculum programs, and
+1,657 fixture cases. Every form and fuzz verdict (829 and 200) already
+matches. The step is guessed from the words of each difference and may be
+moved by hand; recording again keeps a step already given.
+
+What the gate does not compare: messages, warnings and `DISPLAY` output;
+`sjasmplus-savenex.json`, whose cases record NEX files, which step 4 adds;
+programs that read other files, which fail on the new path today and are
+named for step 4; and the 139 programs of Gloaming, The Long Night and
+Shadowkeep, which are defunct, as the listing fixtures here leave them out.
+
+Found while recording it:
+
+- **All six curriculum differences are one bug.** Where an operand starts
+  `%`, SjASMPlus's profile reads a binary number as two tokens, `%` and the
+  digits. `lower/expr.rs` reads a literal's first token, finds `%`, and
+  falls through to `_ => Ok(Ir::Pc)`, so `ld a,%10101010` at `$8000`
+  assembles as `ld a,0`, with no error. Every differing program uses `%`
+  literals and none of the 16 matching ones does; so did all 43 Shadowkeep
+  programs before that course was left out. Step 2 fixes it, and
+  turns the catch-all into an error, so an unknown literal token cannot
+  become `$` again.
+- **Eleven of the twelve fixtures were recorded with SjASMPlus 1.21.0**;
+  only packed-single is 1.24.0's. Each case was run again on 1.24.0: 1,703
+  of 1,707 answer the same. The four that do not are `define-numbers`
+  cases 1.21.0 refused and 1.24.0 accepts (a longer `DEFINE` chain, and a
+  digit separator beside a substituted name); the gate holds the walk to
+  1.24.0's bytes for them. The old layer's suite still expects 1.21.0's
+  refusals, which the freeze leaves as they are.
+- **`reference-versions.md` needs no amendment.** It was superseded on
+  2026-10-22 and is kept as history; its 1.21.0 was true when read. The
+  current identity, in `ops/arbiter/identities`, is already 1.24.0.
 
 Each step is verified by unit tests of measured cases in z80-asm, and by
 the gate in Asm198x, which may only shrink its named list. The authority
