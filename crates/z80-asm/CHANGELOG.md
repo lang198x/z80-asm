@@ -9,9 +9,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.3.11](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.10...lang198x-z80-asm-v0.3.11) - 2026-12-02
 
+Under the SjASMPlus profile, a binary number written with `%` lowers to
+its value again. `ld a,%10101010` at `$8000` used to lower to `ld a,0`,
+with no error. This is the first fix of step 2 of the SjASMPlus plan.
+Asm198x's gate found it. The plan also records where that gate starts:
+3,278 cases checked, 1,761 named. PasmoNext's lowering is unchanged.
+
 ### Fixed
 
-- *(lower)* read a `%` binary operand as its value, not as `$`
+- **A `%` binary operand is its value, not `$`.** SjASMPlus's `%` starts a
+  binary number only where an operand belongs, so the parser builds the
+  literal from two tokens. Lowering read the first, `%`, and treated it as
+  the current address. It now reads the whole literal, and any token it
+  does not know is an error, not `$`
+  ([#99](https://github.com/lang198x/z80-asm/pull/99)).
 
 ## [0.3.10](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.9...lang198x-z80-asm-v0.3.10) - 2026-12-01
 
