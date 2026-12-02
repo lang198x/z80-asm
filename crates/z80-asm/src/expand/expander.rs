@@ -333,6 +333,9 @@ pub struct Expander {
     /// Diagnostics already reported, so a line run many times reports each
     /// problem once.
     reported: HashSet<(TextId, Diagnostic)>,
+    /// What PasmoNext 0.1.3 does that the source does not say, each where it
+    /// happens, once.
+    warnings: Vec<(Span, String)>,
     queue: VecDeque<ActiveLine>,
     /// What runs once the host has seen the label line in the queue.
     pending: Option<(Pending, Current)>,
@@ -416,6 +419,7 @@ impl Expander {
             frames: Vec::new(),
             macros: HashMap::new(),
             reported: diagnostics.iter().cloned().collect(),
+            warnings: Vec::new(),
             diagnostic_calls: vec![None; diagnostics.len()],
             diagnostics,
             queue: VecDeque::new(),
@@ -479,6 +483,14 @@ impl Expander {
         &self.diagnostics
     }
 
+    /// Returns the warnings so far: where PasmoNext 0.1.3 does something
+    /// the source does not say, which the expander copies, such as dropping
+    /// the text after `ENDM`. Each is given once, where it happens.
+    #[must_use]
+    pub fn warnings(&self) -> &[(Span, String)] {
+        &self.warnings
+    }
+
     /// Returns where every piece of the program and its expansions came
     /// from.
     #[must_use]
@@ -523,7 +535,7 @@ impl Expander {
                 Word::Block(Role::Endm) => {
                     level -= 1;
                     if level == 0 {
-                        self.check_bare(&tokens, "ENDM", true);
+                        self.check_bare(&tokens, "ENDM");
                         return true;
                     }
                 }
@@ -534,14 +546,22 @@ impl Expander {
         false
     }
 
-    /// Reports text after the `keyword` that ends or steps a block, on the
-    /// line at the cursor, whose tokens are `tokens`. `ignored` says that
-    /// PasmoNext 0.1.3 reads nothing after the keyword here, so it would
-    /// have dropped the text: one of its bugs, under 198x's decision to fix
-    /// reference assemblers' bugs rather than copy them.
-    fn check_bare(&mut self, tokens: &[Tok], keyword: &str, ignored: bool) {
-        if let Some(message) = self.bare(tokens, keyword, ignored) {
-            self.report_here(message);
+    /// Warns of text after the `keyword` that ends or steps a block, on the
+    /// line at the cursor, whose tokens are `tokens`. PasmoNext 0.1.3 reads
+    /// nothing after the keyword here, so it drops the text: one of its
+    /// bugs, copied under 198x's decision to copy the reference, bugs
+    /// included.
+    fn check_bare(&mut self, tokens: &[Tok], keyword: &str) {
+        if let Some(message) = self.bare(tokens, keyword, true) {
+            let span = self
+                .cursor
+                .and_then(|c| self.lines.get(c))
+                .map_or(self.end_span(), |line| {
+                    Span::new(self.program, line.syntax().text_range())
+                });
+            if !self.warnings.iter().any(|(at, _)| *at == span) {
+                self.warnings.push((span, message));
+            }
         }
     }
 
@@ -552,10 +572,7 @@ impl Expander {
             return None;
         }
         Some(if ignored {
-            format!(
-                "expected the end of the line after `{keyword}`: PasmoNext 0.1.3 ignores the \
-                 rest of this line"
-            )
+            format!("the rest of the line after `{keyword}` ignored, as PasmoNext 0.1.3 does")
         } else {
             format!("expected the end of the line after `{keyword}`")
         })
@@ -574,7 +591,7 @@ impl Expander {
         let first = head::word(tokens.first(), &self.profile.grammar);
         let in_macro = matches!(frame.kind, Kind::Macro { .. });
         if first == Word::Block(Role::Endm) {
-            self.check_bare(&tokens, "ENDM", true);
+            self.check_bare(&tokens, "ENDM");
         }
         match first {
             Word::Block(Role::Endm) if in_macro => self.pop(host),
@@ -996,8 +1013,8 @@ impl Expander {
             let tokens = self.raw_tokens(index);
             let word = head::skip_word(&tokens, &grammar);
             match word {
-                Word::Block(Role::Else) => self.check_bare(&tokens, "ELSE", true),
-                Word::Block(Role::Endif) => self.check_bare(&tokens, "ENDIF", true),
+                Word::Block(Role::Else) => self.check_bare(&tokens, "ELSE"),
+                Word::Block(Role::Endif) => self.check_bare(&tokens, "ENDIF"),
                 _ => {}
             }
             match word {
@@ -1089,7 +1106,7 @@ impl Expander {
             if head::word(tokens.first(), &grammar) == Word::Block(Role::Endm) {
                 level -= 1;
                 if level == 0 {
-                    self.check_bare(&tokens, "ENDM", true);
+                    self.check_bare(&tokens, "ENDM");
                     return true;
                 }
             }

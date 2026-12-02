@@ -246,6 +246,7 @@ struct Run {
     lines: Vec<ActiveLine>,
     expander: Expander,
     problems: Vec<String>,
+    warnings: Vec<String>,
 }
 
 fn run_with(text: &str, files: &[(&str, &str)]) -> Run {
@@ -274,11 +275,17 @@ fn run_with(text: &str, files: &[(&str, &str)]) -> Run {
     } else {
         Verdict::Rejected
     };
+    let warnings = expander
+        .warnings()
+        .iter()
+        .map(|(_, message)| message.clone())
+        .collect();
     Run {
         verdict,
         lines,
         expander,
         problems,
+        warnings,
     }
 }
 
@@ -881,9 +888,9 @@ const MEASURED: &[(&str, &str, Option<&str>)] = &[
 ];
 
 /// Measured on PasmoNext 0.1.3, which reads nothing after these `ELSE`,
-/// `ENDIF` and `ENDM` lines and so drops the text: what it wrote, and what
-/// the expander says instead. Dropping part of a line is one of its bugs,
-/// which is fixed rather than copied.
+/// `ENDIF` and `ENDM` lines and so drops the text: what it wrote, and the
+/// keyword the warning names. Dropping part of a line is one of its bugs,
+/// which is copied, with a warning.
 const DROPPED: &[(&str, &str, &str)] = &[
     (" if 0\n db 1\n else junk\n db 2\n endif\n", "02", "`ELSE`"),
     (" if 0\n db 1\n else db 9\n endif\n", "", "`ELSE`"),
@@ -896,15 +903,13 @@ const DROPPED: &[(&str, &str, &str)] = &[
 ];
 
 #[test]
-fn text_pasmonext_drops_after_a_block_keyword_is_rejected() {
-    for (text, _pasmonext, keyword) in DROPPED {
+fn text_pasmonext_drops_after_a_block_keyword_is_dropped_with_a_warning() {
+    for &(text, pasmonext, keyword) in DROPPED {
         let run = run(text);
-        assert_eq!(run.verdict, Verdict::Rejected, "{text}");
-        let expected = format!(
-            "expected the end of the line after {keyword}: PasmoNext 0.1.3 ignores the rest of \
-             this line"
-        );
-        assert_eq!(run.problems.first(), Some(&expected), "{text}");
+        assert_eq!(run.verdict, bytes(pasmonext), "{text}");
+        let expected =
+            format!("the rest of the line after {keyword} ignored, as PasmoNext 0.1.3 does");
+        assert_eq!(run.warnings, [expected], "{text}");
     }
 }
 
