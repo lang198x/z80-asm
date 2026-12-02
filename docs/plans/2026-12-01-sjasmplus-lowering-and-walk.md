@@ -99,6 +99,31 @@ measured by how much of the named list it clears.
    `fmt` and `convert` move onto Lang198x's tree; the old layer and the
    shared Z80 core are deleted.
 
+## Step 2 in detail
+
+Agreed 2026-12-02: SjASMPlus's meaning gets its own module,
+`lower/sjasmplus/`, rather than one lowering steered by a table in the
+profile. Each tool's measured meaning stays separate and readable, and an
+exact PasmoNext quirk cannot leak into SjASMPlus or the other way. The
+shared entry points hand a SjASMPlus profile's work to it; instruction
+lowering stays shared. The authority is `measured_sjasmplus.rs`, written
+by `scripts/measure-sjasmplus-expressions.py` from SjASMPlus 1.24.0 itself.
+
+Each part is a z80-asm release that Asm198x then takes, shrinking the
+gate's list:
+
+- **2a, values and operators.** 32-bit signed values, true as -1, logical
+  `!` and `NOT`, arithmetic and logical shifts with the count modulo 32,
+  `==`, `^`, `>>>`, `<?` and `>?`, division and modulo by zero refused, and
+  literals refused above 32 bits.
+- **2b, strings and characters.** Multi-character constants, UTF-8 bytes,
+  and escapes kept as SjASMPlus keeps them, in expressions and in data.
+- **2c, instructions.** Fake instructions, `sli`, and the operand forms
+  SjASMPlus accepts that PasmoNext does not.
+- **2d, when a value is needed.** Where SjASMPlus reads a value as it reads
+  the line and where it waits, and the rest of the named list, including
+  the quoted-literal warnings of #857 and #715.
+
 ## Measured start, 2026-12-02
 
 The gate (`crates/asm198x/tests/sjasmplus_lang198x.rs` in Asm198x) checks
