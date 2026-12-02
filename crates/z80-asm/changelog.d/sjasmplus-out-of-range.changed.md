@@ -7,4 +7,4 @@
   `add`, `adc` and `sbc` start over after each instruction, so
   `add hl,a,b` is `add hl,a : add a,b`; a bare `mirror` is `mirror a`; and
   an indexed shift or `res`/`set` copies only into a register
-  ([#PR](https://github.com/lang198x/z80-asm/pull/PR)).
+  ([#116](https://github.com/lang198x/z80-asm/pull/116)).
