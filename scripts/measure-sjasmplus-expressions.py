@@ -84,7 +84,14 @@ WARNINGS = [
     r' db "\Q"', r' db "\q\z", "\y" ; c', r" db '\q'", ' db 2,"" ; c',
     'x equ "abcde" ; c', 'x equ "abcde"+1', ' db "ab",""',
     'x equ "abcde"+""',
+    # A bit number, `rst` address or `im` mode is cut to a byte first.
+    ' bit 256,e', ' set 7+256,(hl)', ' rst 264', ' im 258', ' res -512,b',
+    ' bit 32768,(hl)',
 ]
+
+# The instructions whose value-truncated warnings lowering gives. The
+# engine gives those for operands and data, which lowering leaves alone.
+READ_AS_BYTE = {"bit", "res", "set", "rst", "im"}
 
 
 def fail(message):
@@ -160,7 +167,8 @@ def main():
             fail(f"{line}: two runs differ")
         if found is None:
             fail(f"{line}: refused")
-        if any("truncated to 16bit" in w or "truncated to 8bit" in w for w in found):
+        truncates = any("truncated to 16bit" in w or "truncated to 8bit" in w for w in found)
+        if truncates and line.split()[0] not in READ_AS_BYTE:
             fail(f"{line}: gives the value-truncated warning")
         shown = ", ".join(rust(w) for w in found)
         warning_rows.append(f"    ({rust(line)}, &[{shown}]),")

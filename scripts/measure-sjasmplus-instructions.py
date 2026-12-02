@@ -3,7 +3,9 @@
 Every combination of the operands below with each mnemonic that SjASMPlus
 repeats or expands into fakes is assembled alone, as are the lines in LINES,
 and each line's bytes, or `-` where SjASMPlus refused it, is written to
-crates/z80-asm/src/lower/sjasmplus/measured-instructions.tsv. Each line is
+crates/z80-asm/src/lower/sjasmplus/measured-instructions.tsv. The lines in
+NEXT are assembled for the Z80N, with --zxnext, into
+measured-next-instructions.tsv. Each line is
 assembled twice, and the two runs must agree.
 
 Usage: python3 scripts/measure-sjasmplus-instructions.py
@@ -80,6 +82,38 @@ LINES = [
     "ldi hl", "ldd sp,sp,sp", "ldd bc,(hl),a", "ldi sp,(hl),a",
     "ldi a,(hl),b,(hl)", "ldd bc,a", "ldd bc,5", "ldd 5", "ldd af'",
     "ldd sp,ixh", "ldi sp,bc", "ldd sp,a,b", "ldd (bc),a,sp", "ldi ix,(ix+1)",
+    # A bit number, `rst` address and `im` mode are cut to a byte, with a
+    # warning, before they are checked.
+    "bit 32768,(hl)", "bit 32768,e", "res 256,b", "res 32768,c", "bit 256,e",
+    "bit 264,e", "set 7+256,(hl)", "bit -1,e", "bit 8,e", "rst 65536",
+    "rst 256", "rst 264", "rst $108", "rst -1", "rst 72", "im 256", "im 258",
+    "im 3",
+    # After an indexed operand, a copy goes only into a register.
+    "srl (ix+5),(ix+5)", "srl (ix+5),(iy+1)", "rl (ix+5),5", "rl (ix+5),(hl)",
+    "rl (ix+5),b,c", "set 1,(ix+5),(ix+5)", "set 1,(ix+5),2,(hl)",
+    "set 1,(ix+5),b,2,(hl)", "bit 1,(ix+5),2,(hl)",
+    # `add`, `adc` and `sbc` start over after each instruction.
+    "add hl,bc,a,b", "add hl,bc,hl,de", "add hl,bc,a", "adc hl,bc,a,1",
+    "adc hl,bc,b", "sbc hl,de,1", "add ix,bc,1", "add a,b,hl,de",
+]
+
+# Lines for the Z80N, assembled with --zxnext.
+NEXT_OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+    "../crates/z80-asm/src/lower/sjasmplus/measured-next-instructions.tsv")
+NEXT = [
+    # Values past a width's range are cut down; others are not checked
+    # against PasmoNext's rules for what may start them.
+    "add hl,-32769", "add hl,65536", "add hl,-65537", "add de,-1",
+    "nextreg $12,-1", "nextreg $12,-129", "nextreg $12,-32769",
+    "nextreg -1,$12", "nextreg -1,a", "nextreg -129,a", "nextreg -32769,a",
+    "nextreg 300,1", "push -1", "push -129", "push -32769", "push 70000",
+    "push -70000", "push 5", "test -1", "test -129", "test -32769",
+    "test 1000", "test 1,2",
+    # Operands after the first instruction.
+    "add hl,a,a", "add hl,a,b,c", "add bc,$1234,$1234", "add bc,a,a,b",
+    "add de,a,1", "add bc,a,b", "add hl,$1234,b",
+    # `mirror`.
+    "mirror", "mirror a", "mirror de", "mirror a,a",
 ]
 
 
@@ -87,24 +121,36 @@ def fail(message):
     sys.exit(f"measure-sjasmplus-instructions: {message}")
 
 
-def written(line):
+def written(line, next_cpu=False):
     """The bytes SjASMPlus writes for `line`, as hex, or `-` if it refuses it."""
     with tempfile.TemporaryDirectory() as tmp:
         with open(os.path.join(tmp, "m.asm"), "w", encoding="utf-8") as f:
             f.write(f" {line}\n")
-        result = subprocess.run(["sjasmplus", "--nologo", "--msg=err", "--raw=m.bin", "m.asm"],
-            cwd=tmp, capture_output=True)
+        cpu = ["--zxnext"] if next_cpu else []
+        result = subprocess.run(["sjasmplus", *cpu, "--nologo", "--msg=err", "--raw=m.bin",
+            "m.asm"], cwd=tmp, capture_output=True)
         if result.returncode != 0:
             return "-"
         with open(os.path.join(tmp, "m.bin"), "rb") as f:
             return f.read().hex()
 
 
-def measured(line):
-    first = written(line)
-    if first != written(line):
+def measured(line, next_cpu=False):
+    first = written(line, next_cpu)
+    if first != written(line, next_cpu):
         fail(f"{line}: two runs differ")
     return line, first
+
+
+def write(path, rows, cpu):
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(f"# Lines assembled alone on SjASMPlus 1.24.0{cpu}, each with the bytes\n"
+                "# it wrote or - where it refused it. Written by\n"
+                "# scripts/measure-sjasmplus-instructions.py; do not edit by hand.\n")
+        for line, hex_bytes in rows:
+            f.write(f"{line}\t{hex_bytes}\n")
+    accepted = sum(1 for _, b in rows if b != "-")
+    print(f"{len(rows)} lines measured{cpu}, {accepted} accepted")
 
 
 def main():
@@ -117,14 +163,9 @@ def main():
     lines = list(dict.fromkeys(lines))
     with concurrent.futures.ThreadPoolExecutor(16) as pool:
         rows = list(pool.map(measured, lines))
-    with open(OUT, "w", encoding="utf-8") as f:
-        f.write("# Lines assembled alone on SjASMPlus 1.24.0, each with the bytes it\n"
-                "# wrote or - where it refused it. Written by\n"
-                "# scripts/measure-sjasmplus-instructions.py; do not edit by hand.\n")
-        for line, hex_bytes in rows:
-            f.write(f"{line}\t{hex_bytes}\n")
-    accepted = sum(1 for _, b in rows if b != "-")
-    print(f"{len(rows)} lines measured, {accepted} accepted")
+        next_rows = list(pool.map(lambda line: measured(line, True), NEXT))
+    write(OUT, rows, "")
+    write(NEXT_OUT, next_rows, " for the Z80N")
 
 
 if __name__ == "__main__":

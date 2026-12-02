@@ -268,4 +268,25 @@ pub(crate) const SJASMPLUS_WARNINGS: &[(&str, &[&str])] = &[
             "Empty string literal converted to value 0!: \"\"",
         ],
     ),
+    (
+        " bit 256,e",
+        &["value 0x100 is truncated to 8bit value: 0x00"],
+    ),
+    (
+        " set 7+256,(hl)",
+        &["value 0x107 is truncated to 8bit value: 0x07"],
+    ),
+    (
+        " rst 264",
+        &["value 0x108 is truncated to 8bit value: 0x08"],
+    ),
+    (" im 258", &["value 0x102 is truncated to 8bit value: 0x02"]),
+    (
+        " res -512,b",
+        &["value 0xFFFFFE00 is truncated to 8bit value: 0x00"],
+    ),
+    (
+        " bit 32768,(hl)",
+        &["value 0x8000 is truncated to 8bit value: 0x00"],
+    ),
 ];

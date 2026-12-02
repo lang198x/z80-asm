@@ -62,7 +62,11 @@ fn written(source: &str) -> Result<String, String> {
 
 /// As [`written`], for `cpu`.
 fn written_with(source: &str, cpu: Cpu) -> Result<String, String> {
-    let profile = Profile::SJASMPLUS_1_24_0;
+    let profile = if cpu == Cpu::Z80N {
+        Profile::SJASMPLUS_1_24_0.with_zxnext()
+    } else {
+        Profile::SJASMPLUS_1_24_0
+    };
     let text = format!(" {source}\n");
     let mut runner = Runner::new(
         "main.asm",
@@ -131,14 +135,42 @@ fn every_measured_data_line_writes_sjasmpluss_bytes() {
 /// `-` where SjASMPlus refused it.
 const INSTRUCTIONS: &str = include_str!("measured-instructions.tsv");
 
+/// The same, for the Z80N.
+const NEXT_INSTRUCTIONS: &str = include_str!("measured-next-instructions.tsv");
+
 #[test]
 fn every_measured_instruction_line_matches_sjasmplus() {
+    let (lines, wrong) = measured(INSTRUCTIONS, Cpu::Z80);
+    assert!(lines > 4000, "only {lines} lines");
+    assert!(
+        wrong.is_empty(),
+        "{} of {lines} wrong:\n{}",
+        wrong.len(),
+        wrong.join("\n")
+    );
+}
+
+#[test]
+fn every_measured_z80n_line_matches_sjasmplus() {
+    let (lines, wrong) = measured(NEXT_INSTRUCTIONS, Cpu::Z80N);
+    assert!(lines > 30, "only {lines} lines");
+    assert!(
+        wrong.is_empty(),
+        "{} of {lines} wrong:\n{}",
+        wrong.len(),
+        wrong.join("\n")
+    );
+}
+
+/// How many of `table`'s lines there are, and those lowered for `cpu`
+/// other than as SjASMPlus wrote them.
+fn measured(table: &str, cpu: Cpu) -> (usize, Vec<String>) {
     let mut wrong = Vec::new();
     let mut lines = 0;
-    for row in INSTRUCTIONS.lines().filter(|row| !row.starts_with('#')) {
+    for row in table.lines().filter(|row| !row.starts_with('#')) {
         let (line, hex) = row.split_once('\t').expect("a line and its bytes");
         lines += 1;
-        let got = written(line);
+        let got = written_with(line, cpu);
         let right = if hex == "-" {
             got.is_err()
         } else {
@@ -148,13 +180,7 @@ fn every_measured_instruction_line_matches_sjasmplus() {
             wrong.push(format!("{line}: SjASMPlus wrote {hex}, lowered {got:?}"));
         }
     }
-    assert!(lines > 4000, "only {lines} lines");
-    assert!(
-        wrong.is_empty(),
-        "{} of {lines} wrong:\n{}",
-        wrong.len(),
-        wrong.join("\n")
-    );
+    (lines, wrong)
 }
 
 #[test]

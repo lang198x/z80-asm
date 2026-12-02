@@ -17,19 +17,21 @@
 use asm198x_ir::{Expr as Ir, Operation, Piece};
 
 use super::super::Cpu;
+use super::super::Warning;
 use super::super::expr::{Known, Problem};
 use super::super::instruction::{self as shared, Lowered};
+use super::warnings::truncated;
 use crate::ast::{self, SourceFile, Statement, View};
 use crate::profile::Profile;
 
 /// Lowers `instruction` to the real instructions SjASMPlus assembles for it,
-/// in order.
+/// in order, with the warnings SjASMPlus gives as it reads them.
 pub(crate) fn lower(
     instruction: &ast::Instruction,
     profile: &Profile,
     cpu: Cpu,
     known: &dyn Known,
-) -> Result<Vec<Lowered>, Problem> {
+) -> Result<(Vec<Lowered>, Vec<Warning>), Problem> {
     let mnemonic = instruction
         .mnemonic()
         .map(|t| t.text().to_ascii_lowercase())
@@ -51,7 +53,11 @@ pub(crate) fn lower(
         ));
     }
     let mut real = Vec::new();
-    for (group_mnemonic, group) in groups(&mnemonic, &operands) {
+    let mut warned = Vec::new();
+    let split =
+        groups(&mnemonic, &operands).map_err(|refused| Problem::at(instruction, refused))?;
+    for (group_mnemonic, mut group) in split {
+        lowering.byte_first(&group_mnemonic, &mut group, &mut warned);
         if let Some(built) = lowering.copied(&group_mnemonic, &group)? {
             real.push(Step::Built(built));
             continue;
@@ -66,19 +72,17 @@ pub(crate) fn lower(
     let unchanged = matches!(real.as_slice(),
         [Step::Text((m, ops))] if *m == mnemonic && *ops == operands);
     if unchanged {
-        return Ok(vec![quiet(shared::lower(
-            instruction,
-            profile,
-            cpu,
-            known,
-        )?)]);
+        let lowered = quiet(shared::lower(instruction, profile, cpu, known)?);
+        return Ok((vec![lowered], warned));
     }
-    real.into_iter()
+    let lowered = real
+        .into_iter()
         .map(|step| match step {
             Step::Text((m, ops)) => lowering.real(&m, &ops),
             Step::Built(lowered) => Ok(lowered),
         })
-        .collect()
+        .collect::<Result<_, _>>()?;
+    Ok((lowered, warned))
 }
 
 /// One real instruction: as text for the shared lowering, or already built.
@@ -121,6 +125,14 @@ impl Lowering<'_> {
                     *last = inner.trim().to_owned();
                 }
                 vec![(mnemonic.to_owned(), ops)]
+            }
+            // `mirror a` is the only form, and a bare `mirror` is it.
+            ("mirror", []) => vec![one("mirror", &["a"])],
+            ("mirror", [Kind::Pair(_)]) => {
+                return Err(Problem::at(
+                    self.instruction,
+                    "[MIRROR] Illegal operand (can be only register A)",
+                ));
             }
             ("add" | "adc" | "sbc", [kind]) if !matches!(kind, Kind::Pair(_)) => {
                 vec![one(mnemonic, &["a", &ops[0]])]
@@ -288,6 +300,30 @@ impl Lowering<'_> {
         }))
     }
 
+    /// SjASMPlus reads a bit number, an `rst` address and an `im` mode as
+    /// a byte, cut to 8 bits with `check8`'s warning, and checks it only
+    /// then: `bit 256,e` is `bit 0,e`. A value not known yet is left to the
+    /// shared lowering.
+    fn byte_first(&self, mnemonic: &str, operands: &mut [String], warned: &mut Vec<Warning>) {
+        if !matches!(mnemonic, "bit" | "res" | "set" | "rst" | "im") {
+            return;
+        }
+        let Some(first) = operands.first_mut() else {
+            return;
+        };
+        let Some(value) = self.value(first).ok().and_then(|ir| {
+            ir.eval_with(&|name| self.known.value(name), self.known.pc(), 0)
+                .ok()
+        }) else {
+            return;
+        };
+        if (0..=0xFF).contains(&value) {
+            return;
+        }
+        warned.extend(truncated(value, 8));
+        *first = (value & 0xFF).to_string();
+    }
+
     /// The value of the expression `text`, with SjASMPlus's meaning.
     fn value(&self, text: &str) -> Result<Ir, Problem> {
         self.read(text, false)
@@ -367,24 +403,32 @@ fn quiet(lowered: Lowered) -> Lowered {
     }
 }
 
-/// How SjASMPlus splits an instruction's operands into instructions.
-fn groups(mnemonic: &str, operands: &[String]) -> Vec<Text> {
+/// SjASMPlus's refusal of a copy into anything but a register.
+const ILLEGAL_DESTINATION: &str = "Illegal destination register";
+
+/// How SjASMPlus splits an instruction's operands into instructions, or
+/// why it refuses them.
+fn groups(mnemonic: &str, operands: &[String]) -> Result<Vec<Text>, &'static str> {
     let group = |ops: &[String]| (mnemonic.to_owned(), ops.to_vec());
     let alone = || operands.chunks(1).map(group).collect::<Vec<_>>();
     if operands.len() < 2 {
-        return vec![group(operands)];
+        return Ok(vec![group(operands)]);
     }
     let first = operands[0].to_ascii_lowercase();
-    match mnemonic {
+    Ok(match mnemonic {
         "and" | "or" | "xor" | "cp" | "inc" | "dec" | "push" | "pop" | "rst" | "djnz" => alone(),
         // The undocumented `rl (ix+1),c` keeps its register.
+        // After an indexed operand, a comma means a register to copy the
+        // result into, and nothing else.
         "rl" | "rr" | "rlc" | "rrc" | "sla" | "sra" | "sll" | "sli" | "srl" => {
             let mut out = Vec::new();
             let mut at = 0;
             while at < operands.len() {
                 let copy = at + 1 < operands.len()
-                    && matches!(kind(&operands[at]), Kind::Memory(Memory::Indexed { .. }))
-                    && register_code(&operands[at + 1]).is_some();
+                    && matches!(kind(&operands[at]), Kind::Memory(Memory::Indexed { .. }));
+                if copy && register_code(&operands[at + 1]).is_none() {
+                    return Err(ILLEGAL_DESTINATION);
+                }
                 let take = if copy { 2 } else { 1 };
                 out.push(group(&operands[at..at + take]));
                 at += take;
@@ -392,11 +436,15 @@ fn groups(mnemonic: &str, operands: &[String]) -> Vec<Text> {
             out
         }
         "sub" if !matches!(kind(&first), Kind::Pair(_)) => alone(),
-        "add" | "adc" | "sbc" if !matches!(kind(&first), Kind::Pair(_)) => {
+        // Each instruction takes two operands when the first is `a` or a
+        // register pair, and one otherwise, which is `a,operand`.
+        "add" | "adc" | "sbc" => {
             let mut out = Vec::new();
             let mut at = 0;
             while at < operands.len() {
-                let take = if operands[at].eq_ignore_ascii_case("a") && at + 1 < operands.len() {
+                let leads = operands[at].eq_ignore_ascii_case("a")
+                    || matches!(kind(&operands[at]), Kind::Pair(_));
+                let take = if leads && at + 1 < operands.len() {
                     2
                 } else {
                     1
@@ -431,13 +479,17 @@ fn groups(mnemonic: &str, operands: &[String]) -> Vec<Text> {
             let mut out = Vec::new();
             let mut at = 0;
             while at < operands.len() {
-                // The undocumented `set 1,(ix+1),b` takes a third operand.
-                let third = at + 2 < operands.len()
+                // The undocumented `set 1,(ix+1),b` takes a third operand,
+                // which must be a register; `bit` has no such form.
+                let third = mnemonic != "bit"
+                    && at + 2 < operands.len()
                     && matches!(
                         kind(&operands[at + 1]),
                         Kind::Memory(Memory::Indexed { .. })
-                    )
-                    && register_code(&operands[at + 2]).is_some();
+                    );
+                if third && register_code(&operands[at + 2]).is_none() {
+                    return Err(ILLEGAL_DESTINATION);
+                }
                 let take = (if third { 3 } else { 2 }).min(operands.len() - at);
                 out.push(group(&operands[at..at + take]));
                 at += take;
@@ -445,7 +497,7 @@ fn groups(mnemonic: &str, operands: &[String]) -> Vec<Text> {
             out
         }
         _ => vec![group(operands)],
-    }
+    })
 }
 
 /// What an operand is, as the fakes need to know.

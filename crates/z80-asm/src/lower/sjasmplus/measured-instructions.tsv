@@ -1,5 +1,5 @@
-# Lines assembled alone on SjASMPlus 1.24.0, each with the bytes it
-# wrote or - where it refused it. Written by
+# Lines assembled alone on SjASMPlus 1.24.0, each with the bytes
+# it wrote or - where it refused it. Written by
 # scripts/measure-sjasmplus-instructions.py; do not edit by hand.
 and b,c	a0a1
 or b,c	b0b1
@@ -194,6 +194,41 @@ ldi sp,bc	-
 ldd sp,a,b	-
 ldd (bc),a,sp	020beda8
 ldi ix,(ix+1)	-
+bit 32768,(hl)	cb46
+bit 32768,e	cb43
+res 256,b	cb80
+res 32768,c	cb81
+bit 256,e	cb43
+bit 264,e	-
+set 7+256,(hl)	cbfe
+bit -1,e	-
+bit 8,e	-
+rst 65536	c7
+rst 256	c7
+rst 264	cf
+rst $108	cf
+rst -1	-
+rst 72	-
+im 256	ed46
+im 258	ed5e
+im 3	-
+srl (ix+5),(ix+5)	-
+srl (ix+5),(iy+1)	-
+rl (ix+5),5	-
+rl (ix+5),(hl)	-
+rl (ix+5),b,c	ddcb0510cb11
+set 1,(ix+5),(ix+5)	-
+set 1,(ix+5),2,(hl)	-
+set 1,(ix+5),b,2,(hl)	ddcb05c8cbd6
+bit 1,(ix+5),2,(hl)	ddcb054ecb56
+add hl,bc,a,b	0980
+add hl,bc,hl,de	0919
+add hl,bc,a	0987
+adc hl,bc,a,1	ed4ace01
+adc hl,bc,b	ed4a88
+sbc hl,de,1	ed52de01
+add ix,bc,1	dd09c601
+add a,b,hl,de	8019
 ld a,a	7f
 ld a,b	78
 ld a,c	79
