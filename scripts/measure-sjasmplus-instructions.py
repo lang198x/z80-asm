@@ -73,6 +73,13 @@ LINES = [
     # Jumps to a value in parentheses.
     "jp (5)", "jp z,(5)", "jp (1+1)", "jp [5]", "call (5)", "jp (hl)",
     "jp [hl]", "jp (ix)", "ex af,AF", "EX AF",
+    # `ldi` and `ldd` read a register they have no fake for alone, as the
+    # plain instruction, then go on after a comma.
+    "ldd bc", "ldd hl", "ldd sp", "ldd af", "ldd i", "ldd r", "ldd ixh",
+    "ldd xh", "ldd LY", "ldi sp", "ldi ix", "ldi af", "ldi I", "ldi hx",
+    "ldi hl", "ldd sp,sp,sp", "ldd bc,(hl),a", "ldi sp,(hl),a",
+    "ldi a,(hl),b,(hl)", "ldd bc,a", "ldd bc,5", "ldd 5", "ldd af'",
+    "ldd sp,ixh", "ldi sp,bc", "ldd sp,a,b", "ldd (bc),a,sp", "ldi ix,(ix+1)",
 ]
 
 
