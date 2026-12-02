@@ -1,0 +1,37 @@
+# Lines assembled alone on SjASMPlus 1.24.0 for the Z80N, each with the bytes
+# it wrote or - where it refused it. Written by
+# scripts/measure-sjasmplus-instructions.py; do not edit by hand.
+add hl,-32769	ed34ff7f
+add hl,65536	ed340000
+add hl,-65537	ed34ffff
+add de,-1	ed35ffff
+nextreg $12,-1	ed9112ff
+nextreg $12,-129	ed91127f
+nextreg $12,-32769	ed9112ff
+nextreg -1,$12	ed91ff12
+nextreg -1,a	ed92ff
+nextreg -129,a	ed927f
+nextreg -32769,a	ed92ff
+nextreg 300,1	ed912c01
+push -1	ed8affff
+push -129	ed8aff7f
+push -32769	ed8a7fff
+push 70000	ed8a1170
+push -70000	ed8aee90
+push 5	ed8a0005
+test -1	ed27ff
+test -129	ed277f
+test -32769	ed27ff
+test 1000	ed27e8
+test 1,2	-
+add hl,a,a	ed3187
+add hl,a,b,c	ed318081
+add bc,$1234,$1234	ed363412c634
+add bc,a,a,b	ed3380
+add de,a,1	ed32c601
+add bc,a,b	ed3380
+add hl,$1234,b	ed34341280
+mirror	ed24
+mirror a	ed24
+mirror de	-
+mirror a,a	-

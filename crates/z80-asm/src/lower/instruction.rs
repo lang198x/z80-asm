@@ -195,10 +195,11 @@ pub(crate) fn lower(
     };
     let mut args = operands.iter().map(|operand| lowering.arg(operand));
     // The Next's `push nn`: PasmoNext reads nothing after the value, so
-    // whatever follows it is the bug, not an operand to check.
+    // whatever follows it is the bug, not an operand to check. PasmoNext
+    // wants a number first; SjASMPlus takes any value.
     if mnemonic == "PUSH"
         && let Some(Ok(Arg::Value { value, first, .. })) = args.next()
-        && first == Some(kinds::NUMBER)
+        && (first == Some(kinds::NUMBER) || profile.is_sjasmplus())
     {
         return lowering.push_value(&value, operands.len() > 1);
     }
@@ -397,6 +398,11 @@ impl Lowering<'_> {
                 self.add_bc_de(second, args)
             }
             ("NEXTREG", _) => self.nextreg(args),
+            // SjASMPlus's `test` takes any value, which may be defined
+            // further on.
+            ("TEST", [Arg::Value { .. }]) if self.profile.is_sjasmplus() => {
+                self.matched(mnemonic, operands, args)
+            }
             // `parseTest` takes only a number, evaluated in the first pass.
             ("TEST", [arg]) => match arg {
                 Arg::Value {
@@ -711,13 +717,13 @@ impl Lowering<'_> {
         if self.cpu != Cpu::Z80N {
             return Err(self.problem("`push` with a value is a Spectrum Next instruction"));
         }
-        self.required(value)?;
         if self.profile.is_sjasmplus() {
             if more {
                 return Err(self.bug(&Bug::PushIgnoresRest));
             }
             return Ok(self.form("PUSH", "nn", vec![value.clone()]));
         }
+        self.required(value)?;
         let mut quirks = vec![Quirk::PushLowByteFirst];
         if more {
             quirks.push(Quirk::PushIgnoresRest);
@@ -896,6 +902,8 @@ impl Lowering<'_> {
     fn add_bc_de(&self, second: &Arg, args: &[Arg]) -> Result<Lowered, Problem> {
         match second {
             Arg::Reg(a) if a == "A" => {}
+            // SjASMPlus takes any value, which may be defined further on.
+            Arg::Value { .. } if self.profile.is_sjasmplus() => {}
             Arg::Value { value, first, .. }
                 if matches!(*first, Some(kinds::NUMBER | kinds::MINUS | kinds::IDENT)) =>
             {
@@ -908,9 +916,14 @@ impl Lowering<'_> {
 
     /// `parseNextReg`: the register is a number or a name, evaluated in the
     /// first pass; the value is `a`, or a number or a name.
+    ///
+    /// SjASMPlus takes any value for either, but it too needs the register
+    /// as it reads the line.
     fn nextreg(&self, args: &[Arg]) -> Result<Lowered, Problem> {
-        let numberish =
-            |first: &Option<SyntaxKind>| matches!(*first, Some(kinds::NUMBER | kinds::IDENT));
+        let sjasmplus = self.profile.is_sjasmplus();
+        let numberish = |first: &Option<SyntaxKind>| {
+            sjasmplus || matches!(*first, Some(kinds::NUMBER | kinds::IDENT))
+        };
         match args {
             [Arg::Value { value, first, .. }, second] if numberish(first) => {
                 self.required(value)?;

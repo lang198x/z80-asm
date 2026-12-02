@@ -9,6 +9,9 @@
 //! - Each literal read as a value with more than four bytes, as in
 //!   `dd "abcde"`: `String literal truncated`, with the value kept.
 //!
+//! - Each value too wide for where it goes, by `check8`, `check16` or
+//!   `check24` in `reader.cpp`: `value 0x… is truncated to 8bit value`.
+//!
 //! A literal is data where `DB`, `DEFB` or `DEFM` writes it as bytes, and a
 //! value everywhere else it is part of an expression. The line's code ends
 //! where its comment starts. Conditions and repeat counts, which the runner
@@ -90,4 +93,13 @@ fn code_from(tokens: &[SyntaxToken], from: usize) -> String {
     }
     code.truncate(code.trim_end().len());
     code
+}
+
+/// The warning `check8`, `check16` or `check24` gives for `value` where it
+/// must fit in `bits` bits, if any. Each takes a value from minus the
+/// width's size to the width's largest unsigned number without a word:
+/// -256 to 255 for 8 bits.
+pub(crate) fn truncated(value: i64, bits: u8) -> Option<Warning> {
+    let size = 1i64 << bits;
+    (!(-size..size).contains(&value)).then_some(Warning::Truncated { value, bits })
 }

@@ -72,6 +72,14 @@ pub enum Warning {
     /// `db "\q"` is `\` and `q`. The text is the line's code from the
     /// backslash on.
     UnknownEscape(String),
+    /// A value too wide for where it goes, of which SjASMPlus keeps the low
+    /// bits: `bit 256,e` is `bit 0,e`.
+    Truncated {
+        /// The value as written, before it was cut down.
+        value: i64,
+        /// How many bits it was cut to: 8, 16 or 24.
+        bits: u8,
+    },
 }
 
 impl Warning {
@@ -87,6 +95,15 @@ impl Warning {
                 format!("String literal truncated to 0x{value:X}: {literal}")
             }
             Self::UnknownEscape(rest) => format!("Unknown escape: {rest}"),
+            // SjASMPlus prints both as 32-bit numbers.
+            Self::Truncated { value, bits } => {
+                let mask = (1u64 << bits) - 1;
+                #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+                let whole = *value as u32;
+                let kept = u64::from(whole) & mask;
+                let digits = usize::from(*bits / 4);
+                format!("value 0x{whole:X} is truncated to {bits}bit value: 0x{kept:0digits$X}")
+            }
         }
     }
 }
@@ -305,17 +322,22 @@ pub fn line(
         // SjASMPlus may turn one instruction into several: a fake, or one
         // repeated for each operand. The label takes the first.
         Some(Statement::Instruction(instruction)) if profile.is_sjasmplus() => {
-            super::sjasmplus::instruction::lower(&instruction, profile, cpu, known).map(|real| {
-                let items = real
-                    .into_iter()
-                    .enumerate()
-                    .map(|(at, lowered)| Item {
-                        label: if at == 0 { label.clone() } else { None },
-                        op: Some(lowered.op),
-                    })
-                    .collect();
-                Lowered::of(items)
-            })
+            super::sjasmplus::instruction::lower(&instruction, profile, cpu, known).map(
+                |(real, warned)| {
+                    let items = real
+                        .into_iter()
+                        .enumerate()
+                        .map(|(at, lowered)| Item {
+                            label: if at == 0 { label.clone() } else { None },
+                            op: Some(lowered.op),
+                        })
+                        .collect();
+                    Lowered {
+                        warned,
+                        ..Lowered::of(items)
+                    }
+                },
+            )
         }
         Some(Statement::Instruction(instruction)) => {
             instruction::lower(&instruction, profile, cpu, known).map(|lowered| Lowered {
