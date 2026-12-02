@@ -5,8 +5,9 @@
 //! true; true is -1. `!` and `NOT` are logical, `~` is bitwise, `>>` and
 //! `SHR` shift arithmetically and `>>>` logically, a shift count is taken
 //! modulo 32, `/` and `%` truncate toward zero and refuse zero, and `<?` and
-//! `>?` are the smaller and the larger. There is no `?:`. Each was measured
-//! on SjASMPlus 1.24.0, as `measured_sjasmplus.rs` records.
+//! `>?` are the smaller and the larger. There is no `?:`. A string is its
+//! bytes packed into a number, as `text.rs` reads them. Each was measured on
+//! SjASMPlus 1.24.0, as `measured_sjasmplus.rs` records.
 //!
 //! The IR computes in 64 bits, so each result here is wrapped to 32 and
 //! sign-extended.
@@ -15,7 +16,7 @@ use asm198x_ir::{BinOp, Expr as Ir};
 
 use crate::ast::{self, View};
 use crate::kinds;
-use crate::lexer::{number_value, string_bytes};
+use crate::lexer::number_value;
 use crate::lower::expr::Problem;
 use crate::profile::Profile;
 
@@ -128,18 +129,13 @@ impl Lowering<'_> {
                     .map_err(|_| Problem::at(literal, format!("Overflow: {text}")))?;
                 Ok(Ir::Num(i64::from(value.cast_signed())))
             }
+            // A string is its bytes packed big-endian, keeping the last four:
+            // `'ab'` is $6162.
             kinds::STRING => {
                 let text = token.text();
-                match string_bytes(text, rules).as_deref() {
-                    Some(&[byte]) => Ok(Ir::Num(i64::from(byte))),
-                    _ => Err(Problem::not_yet(
-                        literal,
-                        format!(
-                            "{text} is not one character, which is not lowered yet \
-                             (Lang198x's SjASMPlus front end)"
-                        ),
-                    )),
-                }
+                super::text::bytes(text)
+                    .map(|bytes| Ir::Num(super::text::packed(&bytes)))
+                    .ok_or_else(|| Problem::at(literal, format!("{text} is not a whole string")))
             }
             // `$`, or a word the profile reads as the address of the line's
             // start.

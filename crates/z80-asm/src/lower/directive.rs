@@ -287,7 +287,7 @@ pub(super) fn field(
         "DB" | "DEFB" | "DEFM" => lowering.counted(|token| {
             match token
                 .filter(|t| t.kind() == kinds::STRING)
-                .and_then(|t| string_bytes(t.text(), &profile.lexical))
+                .and_then(|t| decoded(t.text(), profile))
             {
                 Some(bytes) => bytes.len() as i64,
                 None => 1,
@@ -580,7 +580,7 @@ impl Lowering<'_> {
             let first = meaningful_tokens(operand.syntax()).into_iter().next();
             let string = first
                 .filter(|t| t.kind() == kinds::STRING)
-                .and_then(|t| string_bytes(t.text(), &self.profile.lexical))
+                .and_then(|t| decoded(t.text(), self.profile))
                 .filter(|bytes| bytes.len() != 1);
             match string {
                 Some(string) => {
@@ -592,6 +592,11 @@ impl Lowering<'_> {
                 }
                 None => bytes.push(low_byte(self.value(index)?)),
             }
+        }
+        // SjASMPlus writes nothing for an empty string, and refuses a line
+        // that writes nothing at all: `db ""` is an error, `db 1,""` is 1.
+        if bytes.is_empty() && self.profile.is_sjasmplus() {
+            return Err(self.problem("no arguments"));
         }
         Ok(bytes)
     }
@@ -637,5 +642,15 @@ impl Lowering<'_> {
             None => name.text().to_owned(),
         };
         binaries(&name).ok_or_else(|| self.problem(format!("File '{name}' not found")))
+    }
+}
+
+/// The bytes the string literal `text` stands for, as the profile's tool
+/// reads it.
+fn decoded(text: &str, profile: &Profile) -> Option<Vec<u8>> {
+    if profile.is_sjasmplus() {
+        super::sjasmplus::text::bytes(text)
+    } else {
+        string_bytes(text, &profile.lexical)
     }
 }
