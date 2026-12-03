@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.27](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.26...lang198x-z80-asm-v0.3.27) - 2026-12-03
+
+### Added
+
+- *(lexer)* read a SjASMPlus number's decimal part
+- *(lower)* read SjASMPlus's ABS, U16, NOREL, PAIR, EXIST and ?name
+
 ## [0.3.26](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.25...lang198x-z80-asm-v0.3.26) - 2026-12-03
 
 ### Fixed
