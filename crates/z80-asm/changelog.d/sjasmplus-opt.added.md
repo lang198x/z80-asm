@@ -6,4 +6,4 @@
   `(hl)`) and `--reversepop`. `w`, `i`, `s`, `--dirbol`, `--zxnext` and
   `-W` are refused as not supported yet; `w` waits until every warning
   SjASMPlus gives is given here
-  ([#PR](https://github.com/lang198x/z80-asm/pull/PR)).
+  ([#129](https://github.com/lang198x/z80-asm/pull/129)).
