@@ -11,8 +11,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- *(lower)* cut a SjASMPlus ORG address to 16 bits
-- *(lower)* assemble SjASMPlus's out (c),0
+- **SjASMPlus's `out (c),0`.** It assembles as the undocumented `ED 71`,
+  with SjASMPlus 1.24.0's warning that a CMOS Z80 runs it as
+  `out (c),255`, where it was refused. Any byte that comes to 0 counts, and
+  any other value is still an illegal instruction
+  ([#137](https://github.com/lang198x/z80-asm/pull/137)).
+- **A SjASMPlus `ORG` outside 0 to $FFFF.** It is cut to 16 bits with
+  SjASMPlus 1.24.0's truncation warning, as `dirORG` does without
+  `--longptr`: `org $10000` is 0 and `org -1` is $FFFF. Asm198x refused it
+  ([#138](https://github.com/lang198x/z80-asm/pull/138)).
 
 ## [0.3.25](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.24...lang198x-z80-asm-v0.3.25) - 2026-12-03
 
