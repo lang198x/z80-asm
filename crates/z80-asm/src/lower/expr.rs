@@ -49,6 +49,14 @@ pub trait Known {
         let _ = name;
         None
     }
+
+    /// The name the tool's symbol table holds for `name` as written on the
+    /// line being lowered. PasmoNext keeps names as written, the default;
+    /// SjASMPlus qualifies them under the module, the last label or the
+    /// macro call, and searches its table for which is meant.
+    fn resolve(&self, name: &str) -> String {
+        name.to_owned()
+    }
 }
 
 /// Why an expression could not be lowered, and where.
@@ -82,7 +90,7 @@ impl Problem {
 /// signed integer.
 pub(crate) fn lower(expr: &ast::Expr, profile: &Profile, known: &dyn Known) -> Result<Ir, Problem> {
     if profile.is_sjasmplus() {
-        return super::sjasmplus::expr::lower(expr, profile);
+        return super::sjasmplus::expr::lower(expr, profile, known);
     }
     Lowering { profile, known }.top(expr)
 }

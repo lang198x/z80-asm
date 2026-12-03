@@ -7,6 +7,7 @@ use super::expr::{self, Known, Problem};
 use super::{Cpu, Quirk, directive, instruction};
 use crate::ast::{self, Statement, View};
 use crate::expand::ActiveLine;
+use crate::expand::sjasmplus::{Naming, names};
 use crate::kinds;
 use crate::profile::Profile;
 
@@ -291,10 +292,21 @@ pub fn line(
     binaries: &mut dyn FnMut(&str) -> Option<Vec<u8>>,
 ) -> Result<Lowered, Diagnostic> {
     let syntax = line.line();
+    // SjASMPlus names the line's label and the names it uses under the
+    // module, the last label and the macro call its runner says it is in.
+    let named = line.naming().map(|naming| Named { known, naming });
+    let known: &dyn Known = match &named {
+        Some(named) => named,
+        None => known,
+    };
     let label = syntax
         .label()
         .and_then(|label| label.name())
-        .map(|name| profile.grammar.name(name.text()));
+        .map(|name| profile.grammar.name(name.text()))
+        .map(|name| match line.naming() {
+            Some(naming) => names::definition(&name, naming).name,
+            None => name,
+        });
     let only_label = || Lowered {
         items: label
             .iter()
@@ -355,7 +367,14 @@ pub fn line(
             })
         }
         Some(Statement::Directive(d)) if profile.is_sjasmplus() => {
-            super::sjasmplus::directive::lower(&d, label.clone(), profile, known, binaries)
+            super::sjasmplus::directive::lower(
+                &d,
+                label.clone(),
+                profile,
+                known,
+                line.naming(),
+                binaries,
+            )
         }
         Some(Statement::Directive(d)) => {
             directive::lower(&d, label.clone(), profile, known, binaries)
@@ -402,6 +421,37 @@ pub fn line(
             lowered
         })
         .map_err(|problem| at_line(line, problem))
+}
+
+/// `Known` for a line SjASMPlus names: each name resolves as
+/// `SearchLabel` finds it, the first of its qualified forms the table holds.
+struct Named<'a> {
+    known: &'a dyn Known,
+    naming: &'a Naming,
+}
+
+impl Known for Named<'_> {
+    fn defined(&self, name: &str) -> bool {
+        self.known.defined(name)
+    }
+
+    fn value(&self, name: &str) -> Option<i64> {
+        self.known.value(name)
+    }
+
+    fn pc(&self) -> Option<i64> {
+        self.known.pc()
+    }
+
+    fn bank(&self, name: &str) -> Option<i64> {
+        self.known.bank(name)
+    }
+
+    fn resolve(&self, name: &str) -> String {
+        names::resolve(name, self.naming, &|candidate| {
+            self.known.defined(candidate)
+        })
+    }
 }
 
 /// `problem`, found in `line`'s tree, as a diagnostic in the line's text.

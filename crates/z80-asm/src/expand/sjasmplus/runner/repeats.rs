@@ -284,6 +284,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
                     blocks: Vec::new(),
                     dots: Vec::new(),
                     running: Some(running),
+                    instance: None,
                 });
                 return;
             }

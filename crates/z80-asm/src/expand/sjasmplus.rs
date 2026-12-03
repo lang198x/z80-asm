@@ -13,6 +13,7 @@
 
 mod args;
 mod line;
+pub(crate) mod names;
 mod reader;
 mod runner;
 mod substitute;
@@ -21,3 +22,30 @@ mod words;
 
 pub use runner::{Evaluated, Host, Runner};
 pub use substitute::Defines;
+
+/// What SjASMPlus names a line's labels and references by, as the runner
+/// keeps it from line to line: its `ModuleName`, `vorlab` and
+/// `macrolabp`.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub(crate) struct Naming {
+    /// The module, its parts joined with dots, or empty outside one.
+    pub(crate) module: String,
+    /// The last plain label, fully qualified: `_`, or `Module._`, until
+    /// one is defined.
+    pub(crate) last_label: String,
+    /// The macro call the line runs in, as a number counted from 0 each
+    /// pass, with the calls around it after dots: `3.1`.
+    pub(crate) macro_instance: Option<String>,
+}
+
+impl Naming {
+    /// The last label SjASMPlus starts `module` with, as `InitVorlab`
+    /// sets it.
+    pub(crate) fn first_label(module: &str) -> String {
+        if module.is_empty() {
+            "_".to_owned()
+        } else {
+            format!("{module}._")
+        }
+    }
+}

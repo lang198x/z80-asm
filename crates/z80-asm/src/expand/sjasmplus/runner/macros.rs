@@ -259,11 +259,25 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             defined: Some(call.macro_.defined),
             outer: self.running(),
         });
+        // SjASMPlus names each call's local labels by a number counted
+        // from 0 each pass, with the call around it after a dot.
+        let mut instance = self.macro_calls.to_string();
+        self.macro_calls += 1;
+        if let Some(outer) = self
+            .frames
+            .iter()
+            .rev()
+            .find_map(|frame| frame.instance.as_ref())
+        {
+            instance.push('.');
+            instance.push_str(outer);
+        }
         self.frames.push(Frame {
             source: Source::Macro(call),
             blocks: Vec::new(),
             dots: Vec::new(),
             running: Some(running),
+            instance: Some(instance),
         });
     }
 
