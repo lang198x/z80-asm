@@ -31,9 +31,12 @@ artifacts and the verdict corpus belong to Asm198x.
 - **Profiles name the tool version they describe,** and so does everything
   written about them. The first is PasmoNext 0.1.3, C Kirby's fork. "Pasmo"
   means only Julian Albo's original, which has no profile yet. Asm198x's
-  dialect names appear as code: its `pasmo` is PasmoNext 0.1.3 for a plain
-  Z80, and its `pasmonext` is the same tool targeting the Z80N. A CPU target
-  is never part of a dialect's name.
+  dialect names appear as code: its `pasmonext` is PasmoNext 0.1.3, and its
+  `pasmo` is Julian Albo's Pasmo, which waits for its own profile and
+  verdicts, under 198x's
+  [`pasmo-means-albos-pasmo.md`](https://github.com/stevehill1981/198x/blob/main/decisions/pasmo-means-albos-pasmo.md).
+  PasmoNext has no plain-Z80 mode. A CPU target is never part of a
+  dialect's name.
 - **Lowering to `asm198x-ir` sits behind the optional `ir` feature, off by
   default.** The parser, preprocessing, typed views and profiles must build
   without any Asm198x crate, so tools that need only the tree stay

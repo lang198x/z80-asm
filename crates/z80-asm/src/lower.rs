@@ -2,8 +2,8 @@
 //!
 //! This module is built only with the `ir` feature. Lowering gives each line
 //! the meaning PasmoNext 0.1.3 gives it, measured by running PasmoNext, so
-//! the back end assembles the bytes PasmoNext writes. Where Asm198x's own
-//! `pasmo` dialect differs from PasmoNext, PasmoNext is followed.
+//! the back end assembles the bytes PasmoNext writes. Where Asm198x's old
+//! PasmoNext reader differs from PasmoNext, PasmoNext is followed.
 //!
 //! SjASMPlus 1.24.0 gives expressions a different meaning, so its profile's
 //! expressions are lowered by `sjasmplus`, measured on SjASMPlus. The rest of
@@ -24,10 +24,10 @@ pub use line::{Definition, Item, Lowered, Message, Piece, Scope, Warning, expres
 
 /// Which instructions lowering accepts.
 ///
-/// PasmoNext 0.1.3 always accepts the Spectrum Next's extra instructions.
-/// Asm198x's `pasmo` dialect assembles for a plain Z80 and its `pasmonext`
-/// dialect for the Next, so the CPU is a lowering option, not part of the
-/// profile.
+/// PasmoNext 0.1.3 always accepts the Spectrum Next's extra instructions,
+/// so Asm198x's `pasmonext` lowers for the Z80N. SjASMPlus takes them only
+/// when asked, and a profile for a tool that never takes them can lower for
+/// the Z80. The CPU is a lowering option, not part of the profile.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Cpu {

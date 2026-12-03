@@ -920,8 +920,8 @@ impl Grammar {
 impl Profile {
     /// PasmoNext 0.1.3, C Kirby's fork of Julian Albo's Pasmo with the ZX
     /// Spectrum Next's extra instructions. The 198x curriculum builds with it,
-    /// and Asm198x's verdicts for its `pasmo` and `pasmonext` dialects were
-    /// recorded with it.
+    /// and Asm198x's `pasmonext` verdicts were recorded with it. It is not
+    /// Julian Albo's Pasmo, which Asm198x's `pasmo` names.
     ///
     /// Its lexical details were measured by running PasmoNext 0.1.3, not read
     /// from a manual:
