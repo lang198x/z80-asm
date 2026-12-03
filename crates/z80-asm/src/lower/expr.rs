@@ -57,6 +57,15 @@ pub trait Known {
     fn resolve(&self, name: &str) -> String {
         name.to_owned()
     }
+
+    /// Whether the line is being lowered in the tool's last pass, where a
+    /// problem that may yet go away becomes an error. SjASMPlus refuses a
+    /// division by zero only then, as a divisor may be a name defined
+    /// further down. An assembler that does not say keeps the default,
+    /// `true`, so nothing is let through.
+    fn last_pass(&self) -> bool {
+        true
+    }
 }
 
 /// Why an expression could not be lowered, and where.
