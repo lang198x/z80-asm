@@ -108,6 +108,19 @@ pub enum Warning {
     /// A `\` in a file name, which SjASMPlus turns into `/`. The text is
     /// the name as written.
     Backslash(String),
+    /// A labelled instance of a SjASMPlus structure whose definition used
+    /// `ALIGN`, at an address that alignment does not divide.
+    Misaligned {
+        /// The structure's full name.
+        name: String,
+        /// The largest `ALIGN` its definition used.
+        align: i64,
+        /// How many bytes short of the next aligned address it is.
+        by: i64,
+    },
+    /// A SjASMPlus structure instance at a designed address, `s = $8000`,
+    /// with no label, which makes nothing.
+    DesignedWithoutLabel,
 }
 
 impl Warning {
@@ -162,6 +175,13 @@ impl Warning {
                 format!("?<symbol> operator is deprecated and will be removed in v2.x: {rest}")
             }
             Self::DecimalPart(rest) => format!("decimal part is ignored: {rest}"),
+            Self::Misaligned { name, align, by } => format!(
+                "Struct {name} did use ALIGN {align} in definition, but here it is misaligned by \
+                 {by} bytes"
+            ),
+            Self::DesignedWithoutLabel => {
+                "[STRUCT] designed address without label = no effect".to_owned()
+            }
             Self::OpKeyword(name) => format!(
                 "Label collides with one of the operator keywords, try capitalizing it or other \
                  name: {name}"

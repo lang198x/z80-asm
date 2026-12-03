@@ -3,10 +3,13 @@
 //! instance. The runner has read the structure; see
 //! `expand::sjasmplus::structure`.
 
+use std::cell::RefCell;
+
 use asm198x_ir::{BinOp, DataRange, Expr as Ir, Operation};
 
 use super::super::expr::{Known, Problem};
-use super::super::{Item, Lowered};
+use super::super::{Item, Lowered, Warning};
+use super::warnings::truncated;
 use crate::ast::{Line, View};
 use crate::expand::sjasmplus::structure::{self, Element, Filled, Structure, Width};
 use crate::profile::Profile;
@@ -40,11 +43,27 @@ pub(crate) fn instance(
         .ok_or_else(|| Problem::at(line, "Unrecognized instruction"))?;
     let designed = designed_address(&elements);
     let mut items = Vec::new();
+    let mut warned = Vec::new();
     if let Some(label) = &label {
         let base = match &designed {
             Some(address) => super::expr::lower(address, profile, known)?,
             None => Ir::Pc,
         };
+        // `emitlab` warns where the structure's `ALIGN` does not divide
+        // the address.
+        let address = base
+            .eval_with(&|name| known.value(name), known.pc(), 0)
+            .ok();
+        if let Some(address) = address.filter(|_| structure.max_alignment > 0) {
+            let by = address.wrapping_neg() & (structure.max_alignment - 1);
+            if by != 0 {
+                warned.push(Warning::Misaligned {
+                    name: structure.name.clone(),
+                    align: structure.max_alignment,
+                    by,
+                });
+            }
+        }
         items.push(Item {
             label: Some(label.clone()),
             op: designed.as_ref().map(|_| Operation::Equ(base.clone())),
@@ -57,9 +76,16 @@ pub(crate) fn instance(
         }
     }
     if designed.is_some() {
-        return Ok(Lowered::of(items));
+        if label.is_none() {
+            warned.push(Warning::DesignedWithoutLabel);
+        }
+        return Ok(Lowered {
+            warned,
+            ..Lowered::of(items)
+        });
     }
     let mut problem = None;
+    let defaults = RefCell::new(Vec::new());
     let filled = structure::fill(
         &structure.members,
         &elements,
@@ -70,11 +96,25 @@ pub(crate) fn instance(
                 Ir::Num(0)
             })
         },
-        |default, width| Ir::Num(cut(width, default)),
+        // A default too wide for its member is warned of again at each
+        // instance that takes it.
+        |default, width| {
+            let bits = match width {
+                Width::Byte => Some(8),
+                Width::Word => Some(16),
+                Width::D24 => Some(24),
+                Width::Dword => None,
+            };
+            defaults
+                .borrow_mut()
+                .extend(bits.and_then(|bits| truncated(default, bits)));
+            Ir::Num(cut(width, default))
+        },
     );
     if let Some(problem) = problem {
         return Err(problem);
     }
+    warned.extend(defaults.into_inner());
     if filled.text_given {
         return Err(Problem::not_yet(
             line,
@@ -106,7 +146,10 @@ pub(crate) fn instance(
             op: Some(op),
         })
     }));
-    Ok(Lowered::of(items))
+    Ok(Lowered {
+        warned,
+        ..Lowered::of(items)
+    })
 }
 
 /// The address after `=`, `ParseDesignedAddress`, if the instance gives

@@ -30,6 +30,15 @@ impl Known for Labels {
 /// in one pass: a name must be defined above where it is used. Or every
 /// refusal, the runner's then lowering's, a line each.
 fn built(program: &str) -> Result<(String, BTreeMap<String, i64>), String> {
+    built_warned(program).map(|(hex, labels, _)| (hex, labels))
+}
+
+/// What a program built: its bytes, its labels and the warnings lowering
+/// gave.
+type Built = (String, BTreeMap<String, i64>, Vec<String>);
+
+/// As [`built`], with the warnings lowering gave.
+fn built_warned(program: &str) -> Result<Built, String> {
     let profile = Profile::SJASMPLUS_1_24_0;
     let mut runner = Runner::new(
         "main.asm",
@@ -43,7 +52,9 @@ fn built(program: &str) -> Result<(String, BTreeMap<String, i64>), String> {
     let labels = Labels::default();
     let mut bytes: Vec<u8> = Vec::new();
     let mut refusals = Vec::new();
+    let mut warned = Vec::new();
     while let Some(active) = runner.next_line(&mut Numbers) {
+        *labels.pc.borrow_mut() = i64::try_from(bytes.len()).unwrap_or(0);
         let lowered = match line(&active, &profile, Cpu::Z80, &labels, &mut |_| None) {
             Ok(lowered) => lowered,
             Err(diagnostic) => {
@@ -51,6 +62,7 @@ fn built(program: &str) -> Result<(String, BTreeMap<String, i64>), String> {
                 continue;
             }
         };
+        warned.extend(lowered.warnings());
         for item in lowered.items {
             let pc = i64::try_from(bytes.len()).unwrap_or(0);
             *labels.pc.borrow_mut() = pc;
@@ -96,7 +108,7 @@ fn built(program: &str) -> Result<(String, BTreeMap<String, i64>), String> {
         return Err(refused.join("\n"));
     }
     let hex = bytes.iter().map(|b| format!("{b:02x}")).collect();
-    Ok((hex, labels.values.into_inner()))
+    Ok((hex, labels.values.into_inner(), warned))
 }
 
 /// The bytes `program` writes.
@@ -350,4 +362,59 @@ fn nested_structures_copy_their_groups() {
         program.trim_end_matches(" db C, C.c.b.a\n")
     );
     assert_eq!(built(&program).expect_err("refused"), "closing } missing");
+}
+
+/// The bytes `program` writes and the warnings lowering gave.
+fn warned_by(program: &str) -> (String, Vec<String>) {
+    match built_warned(program) {
+        Ok((hex, _, warned)) => (hex, warned),
+        Err(message) => panic!("{program}: {message}"),
+    }
+}
+
+#[test]
+fn a_default_too_wide_is_warned_of_at_each_instance_that_takes_it() {
+    // Measured: SjASMPlus warns at the definition, which its runner reads,
+    // and again at each instance that falls back to the default. An
+    // initialiser's value is the assembler's to warn of.
+    let wide = " struct s\na byte 300\nb word 70000\nc d24 $1000000\nd dword -1\n ends\n";
+    let each = [
+        "value 0x12C is truncated to 8bit value: 0x2C",
+        "value 0x11170 is truncated to 16bit value: 0x1170",
+        "value 0x1000000 is truncated to 24bit value: 0x000000",
+    ];
+    let (bytes, warned) = warned_by(&format!("{wide}x s\n s\n"));
+    assert_eq!(bytes, "2c7011000000ffffffff".repeat(2));
+    assert_eq!(warned, [each, each].concat());
+    let (_, warned) = warned_by(&format!("{wide}x s {{1, 2, 3, 4}}\n"));
+    assert_eq!(warned, Vec::<String>::new());
+}
+
+#[test]
+fn a_labelled_instance_its_align_does_not_divide_is_warned_of() {
+    let s = " struct s\na byte 1\n align 4\nb byte 2\n ends\n";
+    let misaligned = |by: i64| {
+        format!("Struct s did use ALIGN 4 in definition, but here it is misaligned by {by} bytes")
+    };
+    // At 1, 3 bytes short; unlabelled, no warning; at a designed 6, 2 short
+    // and at 8, none.
+    let (bytes, warned) = warned_by(&format!("{s} db 0\nx s\n s\ny s = 6\nz s = 8\n"));
+    assert_eq!(bytes, "0001000000020100000002");
+    assert_eq!(warned, [misaligned(3), misaligned(2)]);
+    let (_, warned) =
+        warned_by(" module m\n struct s\na byte 1\n align 2\n ends\n endmodule\n db 0\nx m.s\n");
+    assert_eq!(
+        warned,
+        ["Struct m.s did use ALIGN 2 in definition, but here it is misaligned by 1 bytes"]
+    );
+}
+
+#[test]
+fn a_designed_address_without_a_label_makes_nothing_and_is_warned_of() {
+    let (bytes, warned) = warned_by(" struct s\na byte 1\n ends\n s = $8000\n");
+    assert_eq!(bytes, "");
+    assert_eq!(
+        warned,
+        ["[STRUCT] designed address without label = no effect"]
+    );
 }
