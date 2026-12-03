@@ -47,6 +47,11 @@ pub enum Warning {
     NoData,
     /// `out (c),0`, which a CMOS Z80 runs as `out (c),255`.
     Out0,
+    /// A SjASMPlus `IF`, `IFN`, `ELSEIF` or `WHILE` condition using a label
+    /// with no value yet in this pass. SjASMPlus gives it before its last
+    /// pass only: see [`is_early`](Self::is_early). The text is the line as
+    /// SjASMPlus quotes it for that directive.
+    ForwardReference(String),
     /// An empty SjASMPlus macro argument or `DEFARRAY` item, as in `mm 1,`.
     /// The text is the line from where the argument starts.
     EmptyArgument(String),
@@ -91,6 +96,14 @@ pub enum Warning {
 }
 
 impl Warning {
+    /// Whether SjASMPlus gives the warning only before its last pass, as
+    /// its `W_EARLY` warnings, so an assembler records it from the passes
+    /// before the last rather than from the last.
+    #[must_use]
+    pub const fn is_early(&self) -> bool {
+        matches!(self, Self::ForwardReference(_))
+    }
+
     /// SjASMPlus's name for the warning, which it prints in brackets and
     /// which `-ok` after it in the line's comment silences, as in
     /// `out (c),0 ; out0-ok`; `None` for a warning it gives no name.
@@ -102,6 +115,7 @@ impl Warning {
             Self::Fake(_) => Some("fake"),
             Self::Out0 => Some("out0"),
             Self::DecimalPart(_) => Some("decimaln"),
+            Self::ForwardReference(_) => Some("fwdref"),
             Self::OpKeyword(_) => Some("opkeyword"),
             Self::Backslash(_) => Some("backslash"),
             _ => None,
@@ -138,6 +152,9 @@ impl Warning {
             Self::Out0 => {
                 "'out (c),0' is unstable, on CMOS based chips it does `out (c),255`".to_owned()
             }
+            Self::ForwardReference(rest) => format!("forward reference of symbol: {rest}")
+                .trim_end()
+                .to_owned(),
             Self::EmptyArgument(rest) => format!("[Macro argument parser] empty value: {rest}")
                 .trim_end()
                 .to_owned(),

@@ -36,6 +36,20 @@ impl Host for TestHost {
             .ok_or_else(|| format!("no value for `{text}`"))
     }
 
+    fn evaluate_condition(&mut self, expr: &Expr) -> Result<Evaluated, String> {
+        let text = expr.syntax().text().trim().to_owned();
+        if let Some(&value) = self.forward.get(&text) {
+            return Ok(Evaluated {
+                value,
+                forward: true,
+            });
+        }
+        self.evaluate(expr).map(|value| Evaluated {
+            value,
+            forward: false,
+        })
+    }
+
     fn is_used(&mut self, name: Option<&str>) -> bool {
         self.asked.push(name.map(str::to_owned));
         name.is_some_and(|name| self.used.iter().any(|used| used == name))
