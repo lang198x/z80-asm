@@ -5,4 +5,4 @@
   `DEVICE ZXSPECTRUMNEXT` turns on the Next's instructions for the rest
   of the pass. `INCBIN` takes an offset and a length from either end of
   the file. `DEFDEVICE`, `MMU` and `ORG`'s page are not lowered yet
-  ([#PR](https://github.com/lang198x/z80-asm/pull/PR)).
+  ([#133](https://github.com/lang198x/z80-asm/pull/133)).
