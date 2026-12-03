@@ -11,7 +11,7 @@
 //! plan gives SjASMPlus's own rules still go to PasmoNext's table, as they
 //! did before this one existed.
 
-use asm198x_ir::{DataRange, Expr as Ir, Operation};
+use asm198x_ir::{DataRange, DiagSeverity, Expr as Ir, Operation};
 use lang198x_syntax::SyntaxToken;
 
 use super::super::directive as pasmonext;
@@ -101,6 +101,17 @@ pub(crate) fn lower(
                 return Err(lowering.problem("ENDMODULE without MODULE"));
             }
             return Ok(label_only(label));
+        }
+        // `dirDISPLAY`: text printed on the last pass.
+        "DISPLAY" => {
+            let text = lowering.display()?;
+            if text.is_empty() {
+                return Ok(label_only(label));
+            }
+            Operation::Diagnose {
+                severity: DiagSeverity::Note,
+                message: text,
+            }
         }
         // `dirORG`: the line's label takes the address before it.
         "ORG" => return lowering.org(label),
@@ -237,6 +248,62 @@ impl Lowering<'_> {
                     .join(",")
             ))),
         }
+    }
+
+    /// `dirDISPLAY`: strings and values separated by commas, each value
+    /// printed as the option before it asks, `/H` hex by default, `/D`
+    /// decimal, `/A` both, `/B` binary or `/C` a character, and the option
+    /// then back to hex. The values are SjASMPlus's on its last pass, the
+    /// only pass it prints on, so they are needed as the line is read. The
+    /// text stops at its first NUL, as SjASMPlus's buffer does.
+    fn display(&self) -> Result<String, Problem> {
+        use std::fmt::Write;
+        let mut text = String::new();
+        let mut mode = 'H';
+        for piece in display_pieces(&self.raw_text()) {
+            let piece = piece.trim();
+            if piece.is_empty() {
+                return Err(self.problem("[DISPLAY] Expression expected"));
+            }
+            if let Some(option) = piece.strip_prefix('/') {
+                let mut chars = option.chars();
+                match (chars.next().map(|c| c.to_ascii_uppercase()), chars.next()) {
+                    (Some(chosen @ ('A' | 'D' | 'H' | 'B' | 'C')), None) => mode = chosen,
+                    (Some('L' | 'T'), None) => {}
+                    _ => {
+                        return Err(self
+                            .problem(format!("[DISPLAY] Syntax error, unknown option: {piece}")));
+                    }
+                }
+                continue;
+            }
+            if piece.starts_with(['"', '\'']) {
+                let bytes =
+                    text::bytes(piece).ok_or_else(|| self.problem("[DISPLAY] Syntax error"))?;
+                text.push_str(&String::from_utf8_lossy(&bytes));
+                continue;
+            }
+            let expr = one_expression(piece, self.profile)
+                .ok_or_else(|| self.problem("[DISPLAY] Syntax error"))?;
+            let value = self.required(&super::expr::lower(&expr, self.profile, self.known)?)?;
+            #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+            let value = value as u32;
+            let _ = match mode {
+                'D' => write!(text, "{value}"),
+                'A' => write!(text, "0x{value:04X}, {value}"),
+                'B' => write!(text, "%{:04b}'{:04b}", (value >> 4) & 15, value & 15),
+                'C' if (32..127).contains(&(value & 255)) => {
+                    write!(text, "'{}'", char::from((value & 255) as u8))
+                }
+                'C' => write!(text, "'\\x{:02X}'", value & 255),
+                _ => write!(text, "0x{value:04X}"),
+            };
+            mode = 'H';
+        }
+        if let Some(nul) = text.find('\0') {
+            text.truncate(nul);
+        }
+        Ok(text)
     }
 
     /// `dirMODULE`: one name, without dots.
@@ -577,6 +644,41 @@ fn data_string(operand: &Operand) -> Option<(SyntaxToken, Vec<u8>, bool)> {
         return None;
     }
     Some((first.clone(), bytes, more))
+}
+
+/// `DISPLAY`'s text split at the commas outside strings. An apostrophe
+/// after a letter or digit, as in `af'`, opens none.
+fn display_pieces(text: &str) -> Vec<&str> {
+    let mut pieces = Vec::new();
+    let mut quote = None;
+    let mut escaped = false;
+    let mut previous = None;
+    let mut start = 0;
+    for (at, c) in text.char_indices() {
+        if escaped {
+            escaped = false;
+        } else {
+            match quote {
+                Some('"') if c == '\\' => escaped = true,
+                Some(q) if q == c => quote = None,
+                Some(_) => {}
+                None if c == '"'
+                    || (c == '\''
+                        && !previous.is_some_and(|p: char| p.is_ascii_alphanumeric())) =>
+                {
+                    quote = Some(c);
+                }
+                None if c == ',' => {
+                    pieces.push(&text[start..at]);
+                    start = at + 1;
+                }
+                None => {}
+            }
+        }
+        previous = Some(c);
+    }
+    pieces.push(&text[start..]);
+    pieces
 }
 
 /// `text` split at the commas outside quotes.
