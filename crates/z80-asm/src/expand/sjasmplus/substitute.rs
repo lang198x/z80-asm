@@ -108,9 +108,10 @@ pub(crate) struct Substituted {
     pub(crate) text: Traced,
     /// Problems found while substituting.
     pub(crate) problems: Vec<Problem>,
-    /// Whether a line comment was dropped, which SjASMPlus's `eolComment`
-    /// records: `DEFINE` then trims trailing spaces from its value.
-    pub(crate) line_comment: bool,
+    /// The line comment dropped, from its `;` or `//`, which SjASMPlus's
+    /// `eolComment` records: `DEFINE` then trims trailing spaces from its
+    /// value, and `-ok` in it silences a named warning.
+    pub(crate) line_comment: Option<String>,
 }
 
 /// A problem found while substituting, at the text it concerns.
@@ -155,7 +156,7 @@ impl<E: FnMut(&str) -> Option<(i64, usize)>> Substituter<'_, E> {
         let mut pass = Pass {
             glue: false,
             problems: Vec::new(),
-            line_comment: false,
+            line_comment: None,
         };
         let mut current = line.clone();
         for _ in 0..MAX_PASSES {
@@ -164,7 +165,7 @@ impl<E: FnMut(&str) -> Option<(i64, usize)>> Substituter<'_, E> {
                 return Substituted {
                     text: out,
                     problems: pass.problems,
-                    line_comment: pass.line_comment,
+                    line_comment: pass.line_comment.clone(),
                 };
             }
             current = self.register(out);
@@ -237,7 +238,9 @@ impl<E: FnMut(&str) -> Option<(i64, usize)>> Substituter<'_, E> {
                 continue;
             }
             if c1 == b';' || (c1 == b'/' && c2 == b'/') {
-                state.line_comment = true;
+                if state.line_comment.is_none() {
+                    state.line_comment = Some(input.slice(i, input.len()).to_owned());
+                }
                 break;
             }
             if after_non_alnum && (c1 == b'"' || c1 == b'\'') {
@@ -426,8 +429,8 @@ struct Pass {
     /// Whether a glueing `_` is marked and waiting.
     glue: bool,
     problems: Vec<Problem>,
-    /// Whether a pass dropped a line comment.
-    line_comment: bool,
+    /// The line comment a pass dropped, if any.
+    line_comment: Option<String>,
 }
 
 /// What a run of name parts turned into.

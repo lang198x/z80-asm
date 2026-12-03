@@ -137,6 +137,9 @@ pub struct ActiveLine {
     /// The SjASMPlus device the line is assembled for, as its runner keeps
     /// it.
     device: Option<&'static crate::expand::sjasmplus::devices::Device>,
+    /// The comment SjASMPlus's line ends with, from its `;` or `//`, as its
+    /// runner kept it.
+    comment: Option<String>,
 }
 
 /// A macro call, `REPT` or `IRP` being run, linked to the one around it, so
@@ -208,6 +211,20 @@ impl ActiveLine {
         self
     }
 
+    /// The same line, ending with the comment `comment`, from its `;` or
+    /// `//`.
+    pub(crate) fn with_comment(mut self, comment: Option<String>) -> Self {
+        self.comment = comment;
+        self
+    }
+
+    /// The comment the line ends with, from its `;` or `//`, if its runner
+    /// kept one.
+    #[cfg(feature = "ir")]
+    pub(crate) fn comment(&self) -> Option<&str> {
+        self.comment.as_deref()
+    }
+
     /// The SjASMPlus device the line is assembled for, if any.
     #[cfg(feature = "ir")]
     pub(crate) fn device(&self) -> Option<&'static crate::expand::sjasmplus::devices::Device> {
@@ -247,6 +264,7 @@ impl ActiveLine {
             structure: None,
             syntax: None,
             device: None,
+            comment: None,
         }
     }
 
@@ -1331,6 +1349,7 @@ impl Expander {
             structure: None,
             syntax: None,
             device: None,
+            comment: None,
         });
     }
 
@@ -1356,6 +1375,7 @@ impl Expander {
             structure: None,
             syntax: None,
             device: None,
+            comment: None,
         });
     }
 

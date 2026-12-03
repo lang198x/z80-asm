@@ -285,13 +285,16 @@ fn a_dropped_line_comment_is_reported() {
         evaluate: |_: &str| None,
     };
     for (line, comment) in [
-        (" nop ; c", true),
-        (" nop // c", true),
-        (" nop", false),
-        (" db \";\"", false),
+        (" nop ; c", Some("; c")),
+        (" nop // c", Some("// c")),
+        (" nop", None),
+        (" db \";\"", None),
     ] {
         assert_eq!(
-            substituter.substitute(&traced_in(0, line)).line_comment,
+            substituter
+                .substitute(&traced_in(0, line))
+                .line_comment
+                .as_deref(),
             comment,
             "{line:?}"
         );

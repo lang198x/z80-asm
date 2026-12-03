@@ -105,6 +105,21 @@ pub enum Warning {
 }
 
 impl Warning {
+    /// SjASMPlus's name for the warning, which it prints in brackets and
+    /// which `-ok` after it in the line's comment silences, as in
+    /// `out (c),0 ; out0-ok`; `None` for a warning it gives no name.
+    #[must_use]
+    pub fn id(&self) -> Option<&'static str> {
+        match self {
+            Self::EmptyString(_) => Some("emptystr"),
+            Self::ShortBlock(_) => Some("shortblock"),
+            Self::Fake(_) => Some("fake"),
+            Self::Out0 => Some("out0"),
+            Self::DecimalPart(_) => Some("decimaln"),
+            _ => None,
+        }
+    }
+
     /// The warning as the tool words it, without its location.
     #[must_use]
     pub fn message(&self) -> String {
@@ -474,6 +489,10 @@ pub fn line(
                 lowered
                     .warned
                     .extend(super::sjasmplus::warnings::pairs(syntax, profile, known));
+                let comment = line.comment().unwrap_or_default();
+                lowered
+                    .warned
+                    .retain(|warning| !super::sjasmplus::warnings::silenced(warning, comment));
             }
             lowered
         })
