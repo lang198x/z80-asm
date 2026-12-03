@@ -2,4 +2,4 @@
   span where a value was expected, as after `ld a,`, covers no byte a file
   holds, so `Runner::locate` found nothing and the assembler reported it
   nowhere. It is now placed just after the line's last character
-  ([#PR](https://github.com/lang198x/z80-asm/pull/PR)).
+  ([#130](https://github.com/lang198x/z80-asm/pull/130)).
