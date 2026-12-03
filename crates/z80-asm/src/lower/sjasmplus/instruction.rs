@@ -72,6 +72,10 @@ pub(crate) fn lower(
     }
     for (group_mnemonic, mut group) in split {
         lowering.byte_first(&group_mnemonic, &mut group, &mut warned);
+        if let Some(built) = lowering.out_zero(&group_mnemonic, &group, &mut warned)? {
+            real.push(Step::Built(built));
+            continue;
+        }
         if let Some(built) = lowering.copied(&group_mnemonic, &group)? {
             real.push(Step::Built(built));
             continue;
@@ -316,6 +320,41 @@ impl Lowering<'_> {
             }
             _ => None,
         }
+    }
+
+    /// `out (c),n`, which SjASMPlus takes only where `n` is a byte that comes
+    /// to 0, the undocumented `ED 71`, warning that it is unstable. Any
+    /// other value is an illegal instruction. The value is needed as the
+    /// line is read; one not known yet is 0 before the last pass.
+    fn out_zero(
+        &self,
+        mnemonic: &str,
+        operands: &[String],
+        warned: &mut Vec<Warning>,
+    ) -> Result<Option<Lowered>, Problem> {
+        let [port, value] = operands else {
+            return Ok(None);
+        };
+        if mnemonic != "out"
+            || kind(port) != Kind::Memory(Memory::Reg("c".to_owned()))
+            || kind(value) != Kind::Other
+            || register_code(value).is_some()
+        {
+            return Ok(None);
+        }
+        let value = self
+            .value(value)?
+            .eval_with(&|name| self.known.value(name), self.known.pc(), 0)
+            .map_err(|error| Problem::at(self.instruction, error.message))?;
+        warned.extend(truncated(value, 8));
+        if value & 0xFF != 0 {
+            return Err(Problem::at(self.instruction, "Illegal instruction"));
+        }
+        warned.push(Warning::Out0);
+        Ok(Some(Lowered {
+            op: Operation::ComputedInstruction(vec![Piece::Lit(0xED), Piece::Lit(0x71)]),
+            quirks: Vec::new(),
+        }))
     }
 
     /// The undocumented indexed forms that also copy the result into a

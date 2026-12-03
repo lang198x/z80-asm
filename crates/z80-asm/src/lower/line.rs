@@ -93,6 +93,8 @@ pub enum Warning {
     DeviceOnly(String),
     /// An `INCBIN` that asks for no bytes.
     NoData,
+    /// `out (c),0`, which a CMOS Z80 runs as `out (c),255`.
+    Out0,
 }
 
 impl Warning {
@@ -123,6 +125,9 @@ impl Warning {
                 format!("{word} only allowed in real device emulation mode (See DEVICE)")
             }
             Self::NoData => "include data: requested to include no data (length=0)".to_owned(),
+            Self::Out0 => {
+                "'out (c),0' is unstable, on CMOS based chips it does `out (c),255`".to_owned()
+            }
         }
     }
 }
