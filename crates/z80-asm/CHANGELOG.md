@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.32](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.31...lang198x-z80-asm-v0.3.32) - 2026-12-03
+
+### Added
+
+- *(expand)* give three more of the SjASMPlus runner's warnings
+
 ## [0.3.31](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.30...lang198x-z80-asm-v0.3.31) - 2026-12-03
 
 ### Added
