@@ -42,6 +42,26 @@ pub(crate) struct Naming {
     pub(crate) temporary: std::collections::BTreeMap<String, u32>,
 }
 
+/// SjASMPlus's syntax options, as `OPT` sets them: the parts of its
+/// `SSyntax` that change the bytes a line makes. Each pass starts from
+/// the default.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) struct Syntax {
+    /// Whether fake instructions are refused, `F` or `--nofakes`.
+    pub(crate) no_fakes: bool,
+    /// Whether a fake instruction is warned of, `f`.
+    pub(crate) fake_warning: bool,
+    /// Whether `,,` rather than `,` separates repeated instructions, `a`.
+    pub(crate) double_comma: bool,
+    /// How memory is written: 0 relaxed, 1 parentheses only for memory
+    /// (`b`), 2 square brackets required (`B`).
+    pub(crate) brackets: u8,
+    /// Whether `m` is `(hl)`, `M`.
+    pub(crate) m_memory: bool,
+    /// Whether `pop` takes its registers last first, `--reversepop`.
+    pub(crate) reverse_pop: bool,
+}
+
 impl Naming {
     /// The last label SjASMPlus starts `module` with, as `InitVorlab`
     /// sets it.

@@ -450,6 +450,34 @@ match.
 
 3a and 3b follow step 2's agreed shape; 3c's and 3d's designs are above.
 
+### `OPT`, agreed scope
+
+Agreed 2026-12-03 with Steve: a bounded cut. Measured on SjASMPlus
+1.24.0 and read in `dirOPT` and `COptionsParser::parseSyntaxValue`.
+
+- **The runner runs `OPT`** and carries its state from line to line, as
+  it carries the naming context; lowering reads it from the line. Each
+  pass starts from the defaults. `push`, `pop` and `reset` keep a stack
+  (`pop` with nothing pushed warns); the listing commands change no
+  bytes. A word that is no command is refused, as is an option or
+  `--syntax` letter SjASMPlus does not know.
+- **Honoured:** `--syntax` letters `a` (`,,` separates repeated
+  instructions, and `and a,b` becomes `and b`), `b` and `B` (memory
+  brackets: with `B`, `(1)` is a value and only `[1]` is memory), `f`
+  (fakes warn), `F` and `--nofakes` (fakes refused: "Fake instructions
+  are not enabled"), `M` (`m` is `(hl)`), and `--reversepop`.
+- **Refused as not supported yet:** `i` (case-insensitive mnemonics,
+  which the parser would need), `s` (whole-word define substitution, in
+  the runner's substitution), `w`, `--dirbol`, `--zxnext` (a CPU change
+  mid-file) and `-W` warning switches.
+- **`w` moved to refused while building.** It makes every warning an
+  error, so it can only be honoured once this path gives every warning
+  SjASMPlus gives. Some are known missing: a structure default cut to
+  its width, a structure instance that breaks its `ALIGN`, and `OPT pop`
+  with nothing pushed; there may be others. Honouring `w` before then
+  would accept programs SjASMPlus refuses. The `--syntax=abfw` probe
+  stays listed until it can be.
+
 ## Measured start, 2026-12-02
 
 The gate (`crates/asm198x/tests/sjasmplus_lang198x.rs` in Asm198x) checks

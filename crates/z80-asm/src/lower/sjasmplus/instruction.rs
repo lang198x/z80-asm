@@ -22,6 +22,7 @@ use super::super::expr::{Known, Problem};
 use super::super::instruction::{self as shared, Lowered};
 use super::warnings::truncated;
 use crate::ast::{self, SourceFile, Statement, View};
+use crate::expand::sjasmplus::Syntax;
 use crate::profile::Profile;
 
 /// Lowers `instruction` to the real instructions SjASMPlus assembles for it,
@@ -31,12 +32,13 @@ pub(crate) fn lower(
     profile: &Profile,
     cpu: Cpu,
     known: &dyn Known,
+    syntax: Syntax,
 ) -> Result<(Vec<Lowered>, Vec<Warning>), Problem> {
     let mnemonic = instruction
         .mnemonic()
         .map(|t| t.text().to_ascii_lowercase())
         .ok_or_else(|| Problem::at(instruction, "expected a mnemonic"))?;
-    let operands: Vec<String> = instruction
+    let written: Vec<String> = instruction
         .operands()
         .map(|operand| operand.syntax().text().to_string().trim().to_owned())
         .collect();
@@ -45,7 +47,12 @@ pub(crate) fn lower(
         profile,
         cpu,
         known,
+        syntax,
     };
+    let operands = written
+        .iter()
+        .map(|operand| lowering.as_read(&mnemonic, operand))
+        .collect::<Result<Vec<_>, _>>()?;
     if matches!(mnemonic.as_str(), "in" | "out") && operands.iter().any(|o| o.starts_with('[')) {
         return Err(Problem::at(
             instruction,
@@ -54,25 +61,42 @@ pub(crate) fn lower(
     }
     let mut real = Vec::new();
     let mut warned = Vec::new();
-    let split =
-        groups(&mnemonic, &operands).map_err(|refused| Problem::at(instruction, refused))?;
+    let mut split = if syntax.double_comma {
+        double_comma_groups(&mnemonic, &operands)
+    } else {
+        groups(&mnemonic, &operands)
+    }
+    .map_err(|refused| Problem::at(instruction, refused))?;
+    if mnemonic == "pop" && syntax.reverse_pop {
+        split.reverse();
+    }
     for (group_mnemonic, mut group) in split {
         lowering.byte_first(&group_mnemonic, &mut group, &mut warned);
         if let Some(built) = lowering.copied(&group_mnemonic, &group)? {
             real.push(Step::Built(built));
             continue;
         }
-        real.extend(
-            lowering
-                .expand(&group_mnemonic, &group)?
-                .into_iter()
-                .map(Step::Text),
-        );
+        let (steps, fake) = lowering.expand(&group_mnemonic, &group)?;
+        if fake {
+            // `Options::noFakes`: refused, or warned of, with the line from
+            // the instruction on.
+            let line = instruction.syntax().text().trim().to_owned();
+            if syntax.no_fakes {
+                return Err(Problem::at(
+                    instruction,
+                    format!("Fake instructions are not enabled: {line}"),
+                ));
+            }
+            if syntax.fake_warning {
+                warned.push(Warning::Fake(line));
+            }
+        }
+        real.extend(steps.into_iter().map(Step::Text));
     }
     let unchanged = matches!(real.as_slice(),
-        [Step::Text((m, ops))] if *m == mnemonic && *ops == operands);
+        [Step::Text((m, ops))] if *m == mnemonic && *ops == written);
     if unchanged {
-        let lowered = quiet(shared::lower(instruction, profile, cpu, known)?);
+        let lowered = lowering.checked(shared::lower(instruction, profile, cpu, known)?)?;
         return Ok((vec![lowered], warned));
     }
     let lowered = real
@@ -99,18 +123,66 @@ struct Lowering<'a> {
     profile: &'a Profile,
     cpu: Cpu,
     known: &'a dyn Known,
+    syntax: Syntax,
 }
 
 impl Lowering<'_> {
-    /// The real instructions one group stands for.
-    fn expand(&self, mnemonic: &str, operands: &[String]) -> Result<Vec<Text>, Problem> {
+    /// `operand` as SjASMPlus reads it under the syntax options: with `M`,
+    /// `m` is `(hl)`; with `B`, parentheses only group, so `(5)` is 5 and
+    /// `(hl)` is the name `hl`, which is no label. `(c)` in `in` and `out`
+    /// stays the port.
+    fn as_read(&self, mnemonic: &str, operand: &str) -> Result<String, Problem> {
+        if self.syntax.m_memory && operand.eq_ignore_ascii_case("m") {
+            return Ok("(hl)".to_owned());
+        }
+        if self.syntax.brackets == 2
+            && !(matches!(mnemonic, "in" | "out") && operand.eq_ignore_ascii_case("(c)"))
+            && operand.starts_with('(')
+            && let Some(inner) = enclosed(operand)
+        {
+            let inner = inner.trim();
+            let word: String = inner
+                .chars()
+                .take_while(|c| c.is_ascii_alphanumeric() || *c == '\'')
+                .collect();
+            if kind(&word) != Kind::Other || register_code(&word).is_some() {
+                return Err(Problem::at(
+                    self.instruction,
+                    format!("Label not found: {word}"),
+                ));
+            }
+            return Ok(inner.to_owned());
+        }
+        Ok(operand.to_owned())
+    }
+
+    /// `lowered` without its quirks, or refused where the syntax option `b`
+    /// lets parentheses mean only memory and they were read as a value:
+    /// `ld b,(5)`.
+    fn checked(&self, lowered: Lowered) -> Result<Lowered, Problem> {
+        if self.syntax.brackets == 1
+            && lowered
+                .quirks
+                .contains(&super::super::Quirk::ParenthesisedValue)
+        {
+            return Err(Problem::at(
+                self.instruction,
+                "Illegal instruction (can't access memory)",
+            ));
+        }
+        Ok(quiet(lowered))
+    }
+
+    /// The real instructions one group stands for, and whether SjASMPlus
+    /// counts them a fake instruction.
+    fn expand(&self, mnemonic: &str, operands: &[String]) -> Result<(Vec<Text>, bool), Problem> {
         let ops: Vec<String> = operands.iter().map(|o| half(o)).collect();
         let kinds: Vec<Kind> = ops.iter().map(|o| kind(o)).collect();
         let one = |m: &str, ops: &[&str]| -> Text {
             (m.to_owned(), ops.iter().map(|o| (*o).to_owned()).collect())
         };
         let mnemonic = if mnemonic == "sli" { "sll" } else { mnemonic };
-        Ok(match (mnemonic, kinds.as_slice()) {
+        let steps = match (mnemonic, kinds.as_slice()) {
             ("ex", [Kind::Pair(p)]) if p == "af" => vec![one("ex", &["af", "af'"])],
             ("ex", [Kind::Pair(a), Kind::Pair(b)]) if a == "af" && b == "af" => {
                 vec![one("ex", &["af", "af'"])]
@@ -178,8 +250,20 @@ impl Lowering<'_> {
                     )
                 })?
             }
-            _ => vec![(mnemonic.to_owned(), ops)],
-        })
+            _ => vec![(mnemonic.to_owned(), ops.clone())],
+        };
+        // The forms SjASMPlus builds under `Options::noFakes`.
+        let fake = match (mnemonic, kinds.as_slice()) {
+            ("rl" | "rr" | "sla" | "sll" | "sra" | "srl", [Kind::Pair(p)]) => {
+                is_main(p) || (mnemonic == "sla" && p == "hl")
+            }
+            ("add" | "adc" | "sbc", [Kind::Pair(d), Kind::Pair(s)]) => d == "de" && is_wide(s),
+            ("sub", [Kind::Pair(d), Kind::Pair(s)]) => (d == "hl" || d == "de") && is_wide(s),
+            ("ld", [dest, src]) => self.ld(dest, src).is_some(),
+            ("ldi" | "ldd", [_, _]) => true,
+            _ => false,
+        };
+        Ok((steps, fake))
     }
 
     /// `ld` between register pairs, or a pair and memory, which SjASMPlus
@@ -390,8 +474,8 @@ impl Lowering<'_> {
                 )
             })?;
         shared::lower(&instruction, self.profile, self.cpu, self.known)
-            .map(quiet)
             .map_err(elsewhere)
+            .and_then(|lowered| self.checked(lowered))
     }
 }
 
@@ -405,6 +489,32 @@ fn quiet(lowered: Lowered) -> Lowered {
 
 /// SjASMPlus's refusal of a copy into anything but a register.
 const ILLEGAL_DESTINATION: &str = "Illegal destination register";
+
+/// How SjASMPlus splits operands into instructions under `OPT
+/// --syntax=a`: at each `,,`, which the parser keeps as an empty operand.
+/// A comma then only separates one instruction's operands, so `and a,b`
+/// is `and b`, as `CommonAluOpcode` reads it when the separator is not a
+/// comma.
+fn double_comma_groups(mnemonic: &str, operands: &[String]) -> Result<Vec<Text>, &'static str> {
+    operands
+        .split(String::is_empty)
+        .map(|ops| {
+            if ops.is_empty() && !operands.is_empty() {
+                return Err("Operand expected");
+            }
+            let alu = matches!(mnemonic, "and" | "or" | "xor" | "cp")
+                || (mnemonic == "sub"
+                    && !ops
+                        .first()
+                        .is_some_and(|o| matches!(kind(o), Kind::Pair(_))));
+            let ops = match ops {
+                [a, value] if alu && a.eq_ignore_ascii_case("a") => std::slice::from_ref(value),
+                _ => ops,
+            };
+            Ok((mnemonic.to_owned(), ops.to_vec()))
+        })
+        .collect()
+}
 
 /// How SjASMPlus splits an instruction's operands into instructions, or
 /// why it refuses them.

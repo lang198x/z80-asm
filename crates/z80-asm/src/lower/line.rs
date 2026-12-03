@@ -85,6 +85,9 @@ pub enum Warning {
         /// How many bits it was cut to: 8, 16 or 24.
         bits: u8,
     },
+    /// A fake instruction, under SjASMPlus's `OPT --syntax=f`: `ld bc,de`.
+    /// The text is the instruction as written.
+    Fake(String),
 }
 
 impl Warning {
@@ -110,6 +113,7 @@ impl Warning {
                 let digits = usize::from(*bits / 4);
                 format!("value 0x{whole:X} is truncated to {bits}bit value: 0x{kept:0digits$X}")
             }
+            Self::Fake(instruction) => format!("Fake instruction: {instruction}"),
         }
     }
 }
@@ -348,22 +352,27 @@ pub fn line(
             // SjASMPlus may turn one instruction into several: a fake, or one
             // repeated for each operand. The label takes the first.
             Some(Statement::Instruction(instruction)) if profile.is_sjasmplus() => {
-                super::sjasmplus::instruction::lower(&instruction, profile, cpu, known).map(
-                    |(real, warned)| {
-                        let items = real
-                            .into_iter()
-                            .enumerate()
-                            .map(|(at, lowered)| Item {
-                                label: if at == 0 { label.clone() } else { None },
-                                op: Some(lowered.op),
-                            })
-                            .collect();
-                        Lowered {
-                            warned,
-                            ..Lowered::of(items)
-                        }
-                    },
+                super::sjasmplus::instruction::lower(
+                    &instruction,
+                    profile,
+                    cpu,
+                    known,
+                    line.syntax().unwrap_or_default(),
                 )
+                .map(|(real, warned)| {
+                    let items = real
+                        .into_iter()
+                        .enumerate()
+                        .map(|(at, lowered)| Item {
+                            label: if at == 0 { label.clone() } else { None },
+                            op: Some(lowered.op),
+                        })
+                        .collect();
+                    Lowered {
+                        warned,
+                        ..Lowered::of(items)
+                    }
+                })
             }
             Some(Statement::Instruction(instruction)) => {
                 instruction::lower(&instruction, profile, cpu, known).map(|lowered| Lowered {

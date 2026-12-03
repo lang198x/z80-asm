@@ -20,6 +20,7 @@ mod conditional;
 mod directive;
 mod dot;
 mod macros;
+mod opt;
 mod repeats;
 mod structures;
 
@@ -284,6 +285,9 @@ pub struct Runner<L> {
     structures: HashMap<String, Rc<super::structure::Structure>>,
     /// The structure whose members are being read, if any.
     building: Option<Building>,
+    /// The syntax options `OPT` set, and those `OPT push` kept.
+    syntax: super::Syntax,
+    syntax_stack: Vec<super::Syntax>,
 }
 
 impl<L: FnMut(&str) -> Option<String>> Runner<L> {
@@ -340,6 +344,8 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             temporary: std::collections::BTreeMap::new(),
             structures: HashMap::new(),
             building: None,
+            syntax: super::Syntax::default(),
+            syntax_stack: Vec::new(),
         };
         runner.set_file_defines(true);
         Ok(runner)
@@ -680,6 +686,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
                 | "endr"
                 | "endw"
                 | "struct"
+                | "opt"
         );
         self.report_parse_problems(&parsed, handled);
         if !handled {
@@ -734,6 +741,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             "include" => self.include(&parsed, raw.site),
             "macro" => self.define_macro(&parsed, host),
             "struct" => self.start_structure(&parsed, host),
+            "opt" => self.opt(&parsed),
             "lua" => {
                 self.unsupported(&parsed, "Lua is not supported yet");
                 // After `END` it reads no lines.
@@ -875,7 +883,9 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
     fn report_problems_before(&mut self, parsed: &Parsed, limit: usize) {
         let text = TextId::Expansion(parsed.id);
         for problem in &parsed.problems {
-            if problem.range().start().to_usize() < limit {
+            if problem.range().start().to_usize() < limit
+                && !(self.syntax.double_comma && between_commas(&parsed.text, problem))
+            {
                 self.diagnostics.push((text, problem.clone()));
             }
         }
@@ -909,7 +919,8 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             label_only,
         )
         .with_running(self.running())
-        .with_naming(Rc::new(self.naming()));
+        .with_naming(Rc::new(self.naming()))
+        .with_syntax(self.syntax);
         let line = match instance {
             Some(structure) => line.with_structure(super::structure::Use::Instance(structure)),
             None => line,
@@ -1160,6 +1171,23 @@ fn nowhere() -> Span {
         TextId::File(FileId::new(0)),
         TextRange::empty(TextSize::ZERO),
     )
+}
+
+/// Whether `problem` is the empty operand of a `,,`, which `OPT
+/// --syntax=a` makes the separator between repeated instructions.
+fn between_commas(text: &Traced, problem: &Diagnostic) -> bool {
+    let bytes = text.bytes();
+    let start = problem.range().start().to_usize();
+    let before = bytes[..start.min(bytes.len())]
+        .iter()
+        .rev()
+        .find(|b| !b.is_ascii_whitespace());
+    let after = bytes
+        .get(start..)
+        .unwrap_or(&[])
+        .iter()
+        .find(|b| !b.is_ascii_whitespace());
+    before == Some(&b',') && after == Some(&b',')
 }
 
 #[cfg(test)]
