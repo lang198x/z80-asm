@@ -5,4 +5,4 @@
   for each, the Amstrad Plus for `SAVECPR`, and `SAVEBIN`'s ranges.
   `SAVETAP`'s forms other than `CODE` and `BASIC` with five values, and
   the `SAVENEX` commands other than `OPEN`, `CORE`, `AUTO` and `CLOSE`,
-  are not lowered yet ([#PR](https://github.com/lang198x/z80-asm/pull/PR)).
+  are not lowered yet ([#135](https://github.com/lang198x/z80-asm/pull/135)).
