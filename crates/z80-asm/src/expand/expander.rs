@@ -128,6 +128,9 @@ pub struct ActiveLine {
     /// What SjASMPlus names the line's labels and references by, once the
     /// line's own label is defined. Only SjASMPlus's runner gives one.
     naming: Option<Rc<crate::expand::sjasmplus::Naming>>,
+    /// The SjASMPlus structure the line ends the definition of, or makes
+    /// an instance of, as its runner found it.
+    structure: Option<crate::expand::sjasmplus::structure::Use>,
 }
 
 /// A macro call, `REPT` or `IRP` being run, linked to the one around it, so
@@ -174,6 +177,23 @@ impl ActiveLine {
         self
     }
 
+    /// The same line, ending `structure`'s definition or making an
+    /// instance of it.
+    pub(crate) fn with_structure(
+        mut self,
+        structure: crate::expand::sjasmplus::structure::Use,
+    ) -> Self {
+        self.structure = Some(structure);
+        self
+    }
+
+    /// The SjASMPlus structure the line ends the definition of, or makes an
+    /// instance of, if its runner gave one.
+    #[cfg(feature = "ir")]
+    pub(crate) fn structure(&self) -> Option<&crate::expand::sjasmplus::structure::Use> {
+        self.structure.as_ref()
+    }
+
     /// What SjASMPlus names the line's labels and references by, if its
     /// runner gave it.
     #[cfg(feature = "ir")]
@@ -191,6 +211,7 @@ impl ActiveLine {
             running: None,
             in_struct: false,
             naming: None,
+            structure: None,
         }
     }
 
@@ -1272,6 +1293,7 @@ impl Expander {
             running: self.frames.last().map(|frame| Rc::clone(&frame.running)),
             in_struct: false,
             naming: None,
+            structure: None,
         });
     }
 
@@ -1294,6 +1316,7 @@ impl Expander {
             running: self.frames.last().map(|frame| Rc::clone(&frame.running)),
             in_struct: true,
             naming: None,
+            structure: None,
         });
     }
 

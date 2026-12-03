@@ -16,6 +16,7 @@ mod line;
 pub(crate) mod names;
 mod reader;
 mod runner;
+pub(crate) mod structure;
 mod substitute;
 mod traced;
 mod words;

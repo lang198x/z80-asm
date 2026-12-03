@@ -433,7 +433,7 @@ impl Known for Table {
     }
 }
 
-/// Reads numbers in conditions, for `IF 1`.
+/// Reads numbers in conditions and counts, for `IF 1` and `STRUCT S, 4`.
 struct Numbers;
 
 impl Host for Numbers {
@@ -447,8 +447,13 @@ impl Host for Numbers {
         false
     }
 
-    fn evaluate_repeat(&mut self, _: &Expr) -> Result<Evaluated, String> {
-        Err("no repeats here".to_owned())
+    /// A count it cannot read is a name with no value yet: 0, and forward.
+    fn evaluate_repeat(&mut self, expr: &Expr) -> Result<Evaluated, String> {
+        Ok(self
+            .evaluate(expr)
+            .map_or(Evaluated::new(0, true), |value| {
+                Evaluated::new(value, false)
+            }))
     }
 
     fn set_index(&mut self, _: &str, _: i64) -> Result<(), String> {
@@ -643,3 +648,5 @@ fn display_prints_each_value_as_its_option_asks() {
     assert!(refused(" display /q,1").starts_with("[DISPLAY] Syntax error, unknown option"));
     assert!(refused(" display 1,").starts_with("[DISPLAY] Expression expected"));
 }
+
+mod structures;

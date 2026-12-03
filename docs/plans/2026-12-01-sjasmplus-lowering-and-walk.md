@@ -241,8 +241,9 @@ stops matching. Each part is a z80-asm release that Asm198x then takes.
 - **3d, structures** (28 cases). SjASMPlus's `STRUCT` is not
   PasmoNext's: members have default values, an instance writes bytes and
   takes initialisers (over several lines, nested, or without braces),
-  structures embed others and flatten their member paths, and a structure
-  may be used before it is defined.
+  structures embed others and flatten their member paths. A structure's
+  size and member names may be used above it, as any label may; an
+  instance may not.
 - **3e, the passes** (3 cases). The `forward-equ` cases `pair_cycle` and
   `division`, and `local_pc` once 3c lands: what SjASMPlus does with a
   value that settles only on a later pass, under
@@ -395,14 +396,53 @@ do.
 - **The runner records each structure** as it reads `STRUCT` to `ENDS`,
   as it records macros: its members, their offsets and defaults, and the
   structures it embeds.
-- **The host carries the table from pass to pass,** handing the previous
-  pass's structures to the next pass's runner as it hands `Defines`, so
-  an instance may use a structure defined further down, as SjASMPlus's
-  later passes allow.
+- ~~**The host carries the table from pass to pass**~~, so an instance
+  may use a structure defined further down. Dropped while building, as
+  the premise was wrong: SjASMPlus empties its structure table before
+  each pass (`StructureTable.ReInit()` in `InitPass`), and 1.24.0 refuses
+  `a S` above `STRUCT S` with "Unrecognized instruction: S" in every
+  pass. The probe "STRUCT is referenced before its definition" uses the
+  structure's size, `db Foo`, which is a label and reaches forward as
+  labels do. So each runner's table lasts its pass, and no API carries
+  it.
 - **Lowering expands an instance** into its bytes, defaults or
   initialisers, and the labels for its members, `hit.x` and the rest,
   named as 3c names them.
 - **The walk stores** the names and bytes it is given.
+
+### 3d, as built
+
+Measured on SjASMPlus 1.24.0, 2026-12-03, and read in `dirSTRUCT`,
+`ParseStructLine`, `ParseStructMember` and `CStructure` (`parser.cpp`,
+`directives.cpp`, `tables.cpp`).
+
+- **The runner reads the body itself.** Every line up to the first that
+  starts with `ENDS` (after blanks and an optional `.`) is a member, with
+  defines substituted and nothing run: an `IF` there is
+  "[STRUCT] Unexpected". Each default is evaluated through the host as
+  the line is read, so `$` is the address at the definition and a later
+  `EQU` reaches it on the next pass. A refused `STRUCT` line (a bad name,
+  an offset that does not parse) leaves its body to run as ordinary
+  lines, so its `ENDS` is "[ENDS] End structure without structure".
+- **`ENDS` is handed over** with the structure, and lowering defines its
+  name as its size and each member label as its offset. The `STRUCT`
+  line and its members are not handed over.
+- **An instance** finds its structure as `CStructureTable::zoek` does,
+  before its label is defined, so `x .S` looks under the label before
+  `x`. Lowering writes each member's default or initialiser, and labels
+  `x` and `x.member` at their addresses; `x S = address` labels without
+  writing. The initialiser walk follows `emitmembs` and, for a structure
+  embedded in a definition, `CopyMembers`, which differ only in when a
+  comma after `}` is passed over.
+- **The parser** reads `=` after an instance's name as a token, and the
+  runner tells it each structure's full name and `@` name, so `m.S` and
+  `@m.S` parse as instances.
+
+Not yet: a `TEXT` member's bytes, in its definition or an initialiser,
+are refused as unsupported; the warnings for a cut default or a
+misaligned instance are not given; and a default reads names as written,
+as runner-evaluated conditions do. The gate's 28 structure cases all
+match.
 
 3a and 3b follow step 2's agreed shape; 3c's and 3d's designs are above.
 

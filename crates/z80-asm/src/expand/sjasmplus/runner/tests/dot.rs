@@ -269,12 +269,7 @@ fn a_copy_reads_no_lines_to_close_a_brace() {
     // "closing } missing" for each copy, then "Unrecognized instruction:
     // 1 }", and 02 76.
     let run = assemble(" STRUCT s\na byte 0\n ENDS\n .2 s {\n 1 }\n s { 2 }\n halt\n");
-    assert_eq!(
-        run.lines,
-        [
-            "STRUCT s", "a byte 0", "ENDS", "s {", "s {", "1 }", "s { 2 }", "halt"
-        ]
-    );
+    assert_eq!(run.lines, ["ENDS", "s {", "s {", "1 }", "s { 2 }", "halt"]);
 }
 
 #[test]

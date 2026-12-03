@@ -21,6 +21,7 @@ mod directive;
 mod dot;
 mod macros;
 mod repeats;
+mod structures;
 
 use std::collections::{HashMap, VecDeque};
 use std::rc::Rc;
@@ -45,6 +46,7 @@ use conditional::{Block, Kind};
 use dot::Dot;
 use macros::{BodyLine, Call, Macro};
 use repeats::{Collecting, MAX_REPEATED, Repeat};
+use structures::Building;
 
 /// What the [`Runner`] needs from the assembler running it.
 pub trait Host {
@@ -278,6 +280,10 @@ pub struct Runner<L> {
     macro_calls: u32,
     /// How many times each temporary label has been defined this pass.
     temporary: std::collections::BTreeMap<String, u32>,
+    /// The structures defined so far this pass, by their full names.
+    structures: HashMap<String, Rc<super::structure::Structure>>,
+    /// The structure whose members are being read, if any.
+    building: Option<Building>,
 }
 
 impl<L: FnMut(&str) -> Option<String>> Runner<L> {
@@ -332,6 +338,8 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             last_label: Naming::first_label(""),
             macro_calls: 0,
             temporary: std::collections::BTreeMap::new(),
+            structures: HashMap::new(),
+            building: None,
         };
         runner.set_file_defines(true);
         Ok(runner)
@@ -476,6 +484,8 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
                         self.frames.last().map(|frame| &frame.source),
                         Some(Source::File)
                     ) => {}
+                // `dirSTRUCT` stops at the end of what it reads.
+                None if self.building.is_some() => self.unfinished_structure(),
                 None => self.frame_ended(host),
             }
         }
@@ -562,6 +572,11 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
     fn process(&mut self, raw: RawLine, host: &mut dyn Host) {
         if self.collecting.is_some() {
             self.collect(raw);
+            return;
+        }
+        // `dirSTRUCT` reads its members itself, running nothing.
+        if self.building.is_some() {
+            self.structure_line(&raw, host);
             return;
         }
         // SjASMPlus parses a copy as it stands, not through `ReadFile`.
@@ -664,6 +679,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
                 | "edup"
                 | "endr"
                 | "endw"
+                | "struct"
         );
         self.report_parse_problems(&parsed, handled);
         if !handled {
@@ -717,6 +733,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             "defarray" => self.defarray(&parsed),
             "include" => self.include(&parsed, raw.site),
             "macro" => self.define_macro(&parsed, host),
+            "struct" => self.start_structure(&parsed, host),
             "lua" => {
                 self.unsupported(&parsed, "Lua is not supported yet");
                 // After `END` it reads no lines.
@@ -868,6 +885,13 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
     /// SjASMPlus names it once the label is defined. `MODULE` and
     /// `ENDMODULE` change the module after the line.
     fn hand_over(&mut self, parsed: &Parsed, label_only: bool) {
+        // An instance finds its structure before its label is defined, as
+        // `ParseLabel` asks `CStructureTable::Emit` first.
+        let instance = if label_only {
+            None
+        } else {
+            self.instance_of(&parsed.line)
+        };
         if let Some(written) = parsed.line.label().and_then(|label| label.name()) {
             if names::is_temporary(written.text()) {
                 *self.temporary.entry(written.text().to_owned()).or_default() += 1;
@@ -886,6 +910,10 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
         )
         .with_running(self.running())
         .with_naming(Rc::new(self.naming()));
+        let line = match instance {
+            Some(structure) => line.with_structure(super::structure::Use::Instance(structure)),
+            None => line,
+        };
         self.queue.push_back(line);
         if label_only {
             return;

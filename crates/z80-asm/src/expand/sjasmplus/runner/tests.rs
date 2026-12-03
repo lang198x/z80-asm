@@ -674,20 +674,21 @@ fn a_structure_instance_reads_on_while_a_brace_is_open() {
     let text = " STRUCT S\nx BYTE 0\ny BYTE 0\n ENDS\na S { 1, ; one\n\n 2 }\n nop\n";
     let run = assemble(text);
     assert!(run.problems.is_empty(), "{:?}", run.problems);
-    assert_eq!(run.lines[4], "a S { 1, \n\n 2 }");
+    // The members are the structure's, and only `ENDS` is handed over.
+    assert_eq!(run.lines[..2], ["ENDS", "a S { 1, \n\n 2 }"]);
     assert_eq!(run.lines.last().map(String::as_str), Some("nop"));
     // A brace inside a string does not count, even after an escaped quote.
     assert_eq!(
-        lines(" STRUCT S\nx BYTE 0\n ENDS\na S { \"{\" }\n nop\n")[3],
+        lines(" STRUCT S\nx BYTE 0\n ENDS\na S { \"{\" }\n nop\n")[1],
         "a S { \"{\" }"
     );
     assert_eq!(
-        lines(" STRUCT S\nx BYTE 0\n ENDS\na S { \"\\\"{\" }\n nop\n")[3..],
+        lines(" STRUCT S\nx BYTE 0\n ENDS\na S { \"\\\"{\" }\n nop\n")[1..],
         ["a S { \"\\\"{\" }", "nop"]
     );
     // Reading stops at the end of the file.
     let run = assemble(" STRUCT S\nx BYTE 0\n ENDS\na S { 1,\n");
-    assert_eq!(run.lines.len(), 4);
+    assert_eq!(run.lines.len(), 2);
     // A brace outside a structure instance reads no further, and a memory
     // read left open is refused.
     let run = assemble(" db {1\n nop\n");

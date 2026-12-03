@@ -665,6 +665,12 @@ fn a_structures_name_starts_an_instance() {
         lines(" STRUCT Out\n ENDS\ng Out $11, {$22, $33}, $44\n")[2],
         "(LINE (LABEL g) (STRUCT_INSTANCE Out (OPERAND (LITERAL $11)) , { (OPERAND (LITERAL $22)) , (OPERAND (LITERAL $33)) } , (OPERAND (LITERAL $44))) NL)"
     );
+    // `x S = $1234` labelled `x` at $1234 and wrote nothing.
+    assert_eq!(
+        lines(" STRUCT S\n ENDS\nx S = $1234\n")[2],
+        "(LINE (LABEL x) (STRUCT_INSTANCE S = (OPERAND (LITERAL $1234))) NL)"
+    );
+    assert!(problems(" STRUCT S\n ENDS\nx S = $1234\n").is_empty());
 }
 
 #[test]
