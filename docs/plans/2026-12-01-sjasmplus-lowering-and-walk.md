@@ -365,6 +365,16 @@ and by the gate in Asm198x, whose list may only shrink.
 6. **`OPT`.** `--syntax` options change how the lines after them are read,
    carried by the runner like the naming context.
 
+Steps 1 to 5 landed together, measured 2026-12-03. Two choices made along
+the way: a temporary label is kept as `N:k`, the `k`th definition of `N`
+this pass, a name no source can write; and a temporary reference is read
+where it is a jump's whole operand, the only place the measured cases
+use one, since reading it inside a larger expression needs a new `Expr`
+variant, a breaking change. Conditions the runner evaluates still read
+names as written. In Asm198x's gate, 32 cases clear with none newly
+differing, leaving 159: 33 for step 3, 28 of them structures, and 126 for
+step 4.
+
 3a and 3b follow step 2's agreed shape. 3c's design is above; 3d needs its own design
 first, because structures depend on lines before: it needs a choice of
 what lowering reports and what the walk keeps, as PasmoNext's `Scope` and

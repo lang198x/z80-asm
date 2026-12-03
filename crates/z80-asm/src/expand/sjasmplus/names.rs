@@ -103,8 +103,28 @@ fn qualified(parts: &Written, naming: &Naming) -> String {
     name
 }
 
-/// What `written`, a name a line defines, becomes under `naming`.
+/// Whether `written` is a temporary label, digits alone, as `1` or `12`.
+pub(crate) fn is_temporary(written: &str) -> bool {
+    !written.is_empty() && written.bytes().all(|b| b.is_ascii_digit())
+}
+
+/// The name the `n`th definition of temporary label `number` is kept
+/// under. The colon keeps it apart from any name a source can write.
+fn temporary_name(number: &str, n: u32) -> String {
+    format!("{number}:{n}")
+}
+
+/// What `written`, a name a line defines, becomes under `naming`. A
+/// temporary label is the definition of its number the runner counted,
+/// and never moves the last label.
 pub(crate) fn definition(written: &str, naming: &Naming) -> Defined {
+    if is_temporary(written) {
+        let n = naming.temporary.get(written).copied().unwrap_or(0);
+        return Defined {
+            name: temporary_name(written, n),
+            moves_last: false,
+        };
+    }
     let parts = read(written, naming, true);
     Defined {
         name: qualified(&parts, naming),
@@ -142,12 +162,36 @@ pub(crate) fn candidates(written: &str, naming: &Naming) -> (Vec<String>, usize)
 /// `defined` holds, or the one SjASMPlus reports when none is.
 #[cfg(feature = "ir")]
 pub(crate) fn resolve(written: &str, naming: &Naming, defined: &dyn Fn(&str) -> bool) -> String {
+    if let Some(name) = temporary_reference(written, naming) {
+        return name;
+    }
     let (tried, reported) = candidates(written, naming);
     tried
         .iter()
         .find(|name| defined(name))
         .unwrap_or(&tried[reported])
         .clone()
+}
+
+/// The definition a temporary label reference reaches, if `written` is
+/// one: `1B` or `1_b` the latest `1` so far, the line's own included, and
+/// `1F` or `1_f` the next.
+#[cfg(feature = "ir")]
+fn temporary_reference(written: &str, naming: &Naming) -> Option<String> {
+    let digits = written.len()
+        - written
+            .trim_start_matches(|c: char| c.is_ascii_digit())
+            .len();
+    let (number, rest) = written.split_at(digits);
+    let rest = rest.strip_prefix('_').unwrap_or(rest);
+    let so_far = naming.temporary.get(number).copied().unwrap_or(0);
+    let n = match rest {
+        _ if digits == 0 => return None,
+        "b" | "B" => so_far,
+        "f" | "F" => so_far + 1,
+        _ => return None,
+    };
+    Some(temporary_name(number, n))
 }
 
 #[cfg(test)]
@@ -159,6 +203,7 @@ mod tests {
             module: module.to_owned(),
             last_label: last.to_owned(),
             macro_instance: instance.map(str::to_owned),
+            temporary: std::collections::BTreeMap::new(),
         }
     }
 

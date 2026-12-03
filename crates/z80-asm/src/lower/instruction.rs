@@ -245,6 +245,23 @@ impl Lowering<'_> {
         if let Some(indirect) = operand.indirect() {
             return self.indirect(&indirect);
         }
+        // A jump's temporary label, `1B` or `1F`, is a name to resolve.
+        if let Some(reference) = operand
+            .syntax()
+            .children()
+            .filter_map(|child| child.into_node())
+            .find(|child| child.kind() == kinds::TEMP_LABEL_REF)
+        {
+            let text: String = meaningful_tokens(&reference)
+                .iter()
+                .map(SyntaxToken::text)
+                .collect();
+            return Ok(Arg::Value {
+                value: Ir::Sym(self.known.resolve(&text)),
+                first: Some(kinds::IDENT),
+                tokens: 1,
+            });
+        }
         let expr = operand
             .expr()
             .ok_or_else(|| Problem::at(operand, "expected an operand"))?;

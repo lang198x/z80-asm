@@ -64,10 +64,11 @@ view! {
 }
 
 impl Label {
-    /// Returns the label's name.
+    /// Returns the label's name: a word, or the digits of a temporary
+    /// label, such as SjASMPlus's `1`.
     #[must_use]
     pub fn name(&self) -> Option<SyntaxToken> {
-        token(&self.0, kinds::IDENT)
+        token(&self.0, kinds::IDENT).or_else(|| token(&self.0, kinds::NUMBER))
     }
 
     /// Returns the colon after the name, if it was written.

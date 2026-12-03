@@ -610,3 +610,17 @@ fn any_word_in_an_expression_is_a_name() {
     let (_, used) = named("MOD equ 3\n dd 8 MOD MOD\n").expect("it lowers");
     assert_eq!(used, strings(&["MOD"]));
 }
+
+#[test]
+fn temporary_labels_reach_back_and_forward() {
+    // Measured probe `temporary numeric labels`: each `1B` reaches the
+    // latest `1` so far, each `1F` the next, in either case.
+    let (labels, used) =
+        named(" jr nc,1F\n nop\n1 nop\n jr 1B\n1: nop\n djnz 1b\n jp 12F\n call 12f\n12 nop\n")
+            .expect("it lowers");
+    assert_eq!(labels, strings(&["1:1", "1:2", "12:1"]));
+    assert_eq!(used, strings(&["1:1", "1:1", "1:2", "12:1", "12:1"]));
+    // A temporary label leaves the last plain label alone.
+    let (labels, _) = named("main:\n1 nop\n.x: nop\n").expect("it lowers");
+    assert_eq!(labels, strings(&["main", "1:1", "main.x"]));
+}
