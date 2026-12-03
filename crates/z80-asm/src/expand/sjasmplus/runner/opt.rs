@@ -14,6 +14,7 @@ use lang198x_syntax::DiagnosticKind;
 
 use super::super::words::{is_blank, skip_blanks, word_at};
 use super::{Parsed, Runner};
+use crate::warning::Warning;
 
 /// The listing commands, which change no bytes.
 const LISTING: [&str; 5] = ["listoff", "liston", "listall", "listact", "listmc"];
@@ -24,16 +25,16 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
         let bytes = parsed.text.bytes();
         let site = self.whole(parsed);
         let mut at = parsed.keyword_end.unwrap_or(bytes.len());
+        let mut reset = false;
         loop {
             at = skip_blanks(bytes, at);
             if at >= bytes.len() || bytes[at] == b'-' || at_comment(bytes, at) {
                 break;
             }
             if word_at(bytes, at, "pop") {
-                // "[OPT] no previous syntax found" is a warning, which the
-                // runner does not give yet.
-                if let Some(syntax) = self.syntax_stack.pop() {
-                    self.syntax = syntax;
+                match self.syntax_stack.pop() {
+                    Some(syntax) => self.syntax = syntax,
+                    None => self.warn(Some(site), Warning::OptPopEmpty),
                 }
                 return;
             }
@@ -42,8 +43,16 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
                 .chain(LISTING)
                 .find(|word| word_at(bytes, at, word));
             match word {
-                Some("push") => self.syntax_stack.push(self.syntax),
-                Some("reset") => self.syntax = super::super::Syntax::default(),
+                Some("push") => {
+                    if reset {
+                        self.warn(Some(site), Warning::OptPushAfterReset);
+                    }
+                    self.syntax_stack.push(self.syntax);
+                }
+                Some("reset") => {
+                    self.syntax = super::super::Syntax::default();
+                    reset = true;
+                }
                 Some(_) => {}
                 None => {
                     self.report(

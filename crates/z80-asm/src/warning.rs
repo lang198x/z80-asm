@@ -1,0 +1,166 @@
+//! The warnings a profile's tool gives, measured on it, which the runner
+//! and lowering both give.
+
+/// A warning the profile's tool gives for a line, about how it read the
+/// source rather than what it assembled. Each was measured on the tool.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum Warning {
+    /// An empty string literal, which SjASMPlus warns of, as data or a
+    /// value: `db "",1`. The text is the line's code from the literal on,
+    /// as SjASMPlus prints it.
+    EmptyString(String),
+    /// An empty string literal read as a value, which SjASMPlus reads as 0
+    /// and warns of beside [`EmptyString`](Self::EmptyString): `dw ""`. The
+    /// text is the line's code from the literal on.
+    EmptyStringValue(String),
+    /// A string literal read as a value with more than four bytes, of which
+    /// SjASMPlus keeps the last four: `x equ "abcde"` is `$62636465`.
+    TruncatedString {
+        /// The value kept, as an unsigned 32-bit number.
+        value: u32,
+        /// The literal, quotes included.
+        literal: String,
+    },
+    /// An escape SjASMPlus does not know, kept with its backslash:
+    /// `db "\q"` is `\` and `q`. The text is the line's code from the
+    /// backslash on.
+    UnknownEscape(String),
+    /// More bytes after a `BLOCK` count than it counts, of which SjASMPlus
+    /// keeps that many: `block 2,1,2,3` is `1,2`. The number is the count.
+    ShortBlock(usize),
+    /// A value too wide for where it goes, of which SjASMPlus keeps the low
+    /// bits: `bit 256,e` is `bit 0,e`.
+    Truncated {
+        /// The value as written, before it was cut down.
+        value: i64,
+        /// How many bits it was cut to: 8, 16 or 24.
+        bits: u8,
+    },
+    /// A fake instruction, under SjASMPlus's `OPT --syntax=f`: `ld bc,de`.
+    /// The text is the instruction as written.
+    Fake(String),
+    /// SjASMPlus's `SLOT` or `PAGE` with no `DEVICE`, which does nothing.
+    /// The text is the directive's name.
+    DeviceOnly(String),
+    /// An `INCBIN` that asks for no bytes.
+    NoData,
+    /// `out (c),0`, which a CMOS Z80 runs as `out (c),255`.
+    Out0,
+    /// SjASMPlus's `OPT pop` with no syntax pushed before it.
+    OptPopEmpty,
+    /// SjASMPlus's `OPT reset push`: a push after a reset on the same line.
+    OptPushAfterReset,
+    /// SjASMPlus's `UNDEFINE name` for a name no `DEFINE` made. The text is
+    /// the name.
+    UndefineNotFound(String),
+    /// SjASMPlus's `ENDM` ending a `DUP`, `REPT` or `WHILE` body.
+    EndmEndsRepeat,
+    /// A SjASMPlus module still open when the source ends. The text is its
+    /// full name.
+    EndmoduleMissing(String),
+    /// SjASMPlus's `?name`, which it reads as `name` and warns will go. The
+    /// text is the line's code from the `?` on.
+    QuestionName(String),
+    /// A number with a decimal part that is not zero, which SjASMPlus
+    /// throws away: `1.5` is 1. The text is the line's code from the
+    /// number on.
+    DecimalPart(String),
+    /// A SjASMPlus label named as one of its operator words, such as
+    /// `low` or `XOR`. The text is the label's full name.
+    OpKeyword(String),
+    /// A `\` in a file name, which SjASMPlus turns into `/`. The text is
+    /// the name as written.
+    Backslash(String),
+    /// A labelled instance of a SjASMPlus structure whose definition used
+    /// `ALIGN`, at an address that alignment does not divide.
+    Misaligned {
+        /// The structure's full name.
+        name: String,
+        /// The largest `ALIGN` its definition used.
+        align: i64,
+        /// How many bytes short of the next aligned address it is.
+        by: i64,
+    },
+    /// A SjASMPlus structure instance at a designed address, `s = $8000`,
+    /// with no label, which makes nothing.
+    DesignedWithoutLabel,
+}
+
+impl Warning {
+    /// SjASMPlus's name for the warning, which it prints in brackets and
+    /// which `-ok` after it in the line's comment silences, as in
+    /// `out (c),0 ; out0-ok`; `None` for a warning it gives no name.
+    #[must_use]
+    pub fn id(&self) -> Option<&'static str> {
+        match self {
+            Self::EmptyString(_) => Some("emptystr"),
+            Self::ShortBlock(_) => Some("shortblock"),
+            Self::Fake(_) => Some("fake"),
+            Self::Out0 => Some("out0"),
+            Self::DecimalPart(_) => Some("decimaln"),
+            Self::OpKeyword(_) => Some("opkeyword"),
+            Self::Backslash(_) => Some("backslash"),
+            _ => None,
+        }
+    }
+
+    /// The warning as the tool words it, without its location.
+    #[must_use]
+    pub fn message(&self) -> String {
+        match self {
+            Self::EmptyString(rest) => format!("empty string: {rest}"),
+            Self::EmptyStringValue(rest) => {
+                format!("Empty string literal converted to value 0!: {rest}")
+            }
+            Self::TruncatedString { value, literal } => {
+                format!("String literal truncated to 0x{value:X}: {literal}")
+            }
+            Self::UnknownEscape(rest) => format!("Unknown escape: {rest}"),
+            Self::ShortBlock(count) => format!("init data for block truncated to length: {count}"),
+            // SjASMPlus prints both as 32-bit numbers.
+            Self::Truncated { value, bits } => {
+                let mask = (1u64 << bits) - 1;
+                #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+                let whole = *value as u32;
+                let kept = u64::from(whole) & mask;
+                let digits = usize::from(*bits / 4);
+                format!("value 0x{whole:X} is truncated to {bits}bit value: 0x{kept:0digits$X}")
+            }
+            Self::Fake(instruction) => format!("Fake instruction: {instruction}"),
+            Self::DeviceOnly(word) => {
+                format!("{word} only allowed in real device emulation mode (See DEVICE)")
+            }
+            Self::NoData => "include data: requested to include no data (length=0)".to_owned(),
+            Self::Out0 => {
+                "'out (c),0' is unstable, on CMOS based chips it does `out (c),255`".to_owned()
+            }
+            Self::OptPopEmpty => "[OPT] no previous syntax found".to_owned(),
+            Self::OptPushAfterReset => "[OPT] pushing syntax status after reset".to_owned(),
+            Self::UndefineNotFound(name) => format!("[UNDEFINE] Identifier not found: {name}"),
+            Self::EndmEndsRepeat => "ENDM used as DUP/REPT block terminator, this is deprecated \
+                                     (and bugged when used inside macro), change to EDUP or ENDR"
+                .to_owned(),
+            Self::EndmoduleMissing(name) => format!("ENDMODULE missing for module: {name}"),
+            Self::QuestionName(rest) => {
+                format!("?<symbol> operator is deprecated and will be removed in v2.x: {rest}")
+            }
+            Self::DecimalPart(rest) => format!("decimal part is ignored: {rest}"),
+            Self::Misaligned { name, align, by } => format!(
+                "Struct {name} did use ALIGN {align} in definition, but here it is misaligned by \
+                 {by} bytes"
+            ),
+            Self::DesignedWithoutLabel => {
+                "[STRUCT] designed address without label = no effect".to_owned()
+            }
+            Self::OpKeyword(name) => format!(
+                "Label collides with one of the operator keywords, try capitalizing it or other \
+                 name: {name}"
+            ),
+            Self::Backslash(name) => format!(
+                "File name contains \\, use / instead (\\ fails on most of the supported \
+                 platforms): {name}"
+            ),
+        }
+    }
+}

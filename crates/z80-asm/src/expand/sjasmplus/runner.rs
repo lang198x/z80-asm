@@ -41,6 +41,7 @@ use super::traced::Traced;
 use crate::ast::{Expr, Line, SourceFile, Statement, View};
 use crate::expand::{ActiveLine, Location, Running, calls_from};
 use crate::parser::{Known, parse_known};
+use crate::warning::Warning;
 use crate::{ParseError, Profile};
 
 use conditional::{Block, Kind};
@@ -274,6 +275,9 @@ pub struct Runner<L> {
     /// Where each line starts in each file, for `__LINE__`.
     line_starts: HashMap<FileId, Vec<usize>>,
     diagnostics: Vec<(TextId, Diagnostic)>,
+    /// Warnings given and not yet taken, each where it was given, if it was
+    /// given at a line.
+    warnings: Vec<(Option<Span>, Warning)>,
     /// The module, its parts joined with dots: SjASMPlus's `ModuleName`.
     module: String,
     /// The last plain label, fully qualified: SjASMPlus's `vorlab`.
@@ -343,6 +347,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             ended: false,
             line_starts: HashMap::new(),
             diagnostics: Vec::new(),
+            warnings: Vec::new(),
             module: String::new(),
             last_label: Naming::first_label(""),
             macro_calls: 0,
@@ -446,6 +451,15 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             .collect()
     }
 
+    /// Takes the warnings SjASMPlus gives for what the runner has read
+    /// since they were last taken, each with where it was given; a warning
+    /// for the whole source, such as a module left open, has no place. A
+    /// named warning that `-ok` after its name in the line's comment
+    /// silences is not given.
+    pub fn take_warnings(&mut self) -> Vec<(Option<Span>, Warning)> {
+        std::mem::take(&mut self.warnings)
+    }
+
     /// Runs lines until one is for the host, and returns it. Returns `None`
     /// once the program has finished.
     pub fn next_line(&mut self, host: &mut dyn Host) -> Option<ActiveLine> {
@@ -481,10 +495,12 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             match self.frames.last().map(|frame| &frame.source) {
                 None => {
                     self.finish_collecting();
+                    self.finish_module();
                     return None;
                 }
                 Some(Source::File) if stopped => {
                     self.finish_collecting();
+                    self.finish_module();
                     return None;
                 }
                 // `END` stops a repeat, as `dirEDUP` checks `IsRunning`.
@@ -1024,6 +1040,28 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
     fn unsupported(&mut self, parsed: &Parsed, message: &str) {
         let site = self.whole(parsed);
         self.report_as(DiagnosticKind::Unsupported, site, message.to_owned());
+    }
+
+    /// Gives `warning` at `at`, unless `-ok` in the line's comment
+    /// silences it.
+    fn warn(&mut self, at: Option<Span>, warning: Warning) {
+        let silenced = warning.id().is_some_and(|id| {
+            self.line_comment.as_deref().is_some_and(|comment| {
+                comment.contains(&format!("{id}-ok")) || (id == "fake" && comment.contains(id))
+            })
+        });
+        if !silenced {
+            self.warnings.push((at, warning));
+        }
+    }
+
+    /// Warns of a module still open where the source ends, once, as
+    /// SjASMPlus's `Close` does.
+    fn finish_module(&mut self) {
+        if !self.module.is_empty() {
+            let module = std::mem::take(&mut self.module);
+            self.warn(None, Warning::EndmoduleMissing(module));
+        }
     }
 
     fn report(&mut self, at: Span, message: String) {
