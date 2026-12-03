@@ -4,4 +4,4 @@
   structure's `ALIGN` does not divide warns that it is misaligned; and an
   instance at a designed address with no label warns that it does
   nothing, each as SjASMPlus 1.24.0 words it
-  ([#PR](https://github.com/lang198x/z80-asm/pull/PR)).
+  ([#147](https://github.com/lang198x/z80-asm/pull/147)).
