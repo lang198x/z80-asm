@@ -71,6 +71,9 @@ struct Start {
     index: Option<String>,
     /// The line that started it.
     site: Span,
+    /// A `WHILE`'s condition as SjASMPlus quotes it when warning of a
+    /// forward reference in it: from straight after the keyword.
+    quoted: String,
 }
 
 /// A repeat whose body is being read.
@@ -89,6 +92,9 @@ pub(super) struct Repeat {
     pub(super) next: usize,
     /// How many passes have started.
     passes: i64,
+    /// The line that ended its body, where SjASMPlus evaluates a `WHILE`
+    /// condition.
+    closed_at: Span,
 }
 
 impl Repeat {
@@ -219,6 +225,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             left,
             index,
             site: self.whole(parsed),
+            quoted: String::new(),
         })
     }
 
@@ -231,12 +238,20 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             left: WHILE_LIMIT,
             index: None,
             site: self.whole(parsed),
+            quoted: String::new(),
         };
         let Some(condition) = self.operand_expr(parsed, 0, "condition") else {
             return start;
         };
         let bytes = parsed.text.bytes();
-        let end = skip_blanks(bytes, condition.syntax().text_range().end().to_usize());
+        let condition_end = condition.syntax().text_range().end().to_usize();
+        start.quoted = parsed
+            .keyword_end
+            .and_then(|from| parsed.text.text().get(from..condition_end))
+            .unwrap_or_default()
+            .trim_end()
+            .to_owned();
+        let end = skip_blanks(bytes, condition_end);
         if end < bytes.len() {
             if comma(bytes, end).is_none() {
                 let site = self.span(parsed, end, bytes.len());
@@ -295,6 +310,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
                         next: collecting.body.len(),
                         body: collecting.body.into(),
                         passes: 0,
+                        closed_at: raw.site,
                     }),
                     blocks: Vec::new(),
                     dots: Vec::new(),
@@ -327,6 +343,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
         };
         let blocks = std::mem::take(&mut frame.blocks);
         let start = repeat.start.clone();
+        let closed_at = repeat.closed_at;
         for block in blocks.into_iter().rev() {
             self.report(
                 block.site,
@@ -350,7 +367,15 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
                     false
                 } else {
                     match host.evaluate_repeat(condition) {
-                        Ok(value) => !value.forward && value.value != 0,
+                        Ok(value) => {
+                            if value.forward {
+                                self.warn(
+                                    Some(closed_at),
+                                    Warning::ForwardReference(start.quoted.clone()),
+                                );
+                            }
+                            !value.forward && value.value != 0
+                        }
                         Err(message) => {
                             self.report(start.site, message);
                             false

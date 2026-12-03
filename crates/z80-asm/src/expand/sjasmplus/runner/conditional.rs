@@ -27,6 +27,8 @@ use super::super::words::{
     identifier, is_blank, is_label_char, is_label_start, skip_blanks, word_at,
 };
 use super::{Host, Parsed, RawLine, Runner};
+use crate::ast::{Line, Statement};
+use crate::warning::Warning;
 
 /// The directives that open a block, as `SkipFile` counts them.
 const OPENING: [&str; 6] = ["if", "ifn", "ifused", "ifnused", "ifdef", "ifndef"];
@@ -220,7 +222,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
     /// substituted. Returns `None`, having reported why, if it has no value.
     fn condition(&mut self, text: Traced, host: &mut dyn Host) -> Option<i64> {
         let parsed = self.parse(text)?;
-        self.evaluate(&parsed, host)
+        self.evaluate(&parsed, true, host)
     }
 
     /// Opens the block `parsed` starts.
@@ -229,7 +231,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
         let rest = parsed.keyword_end.unwrap_or(bytes.len());
         let active = match kind {
             Kind::If | Kind::Ifn => {
-                let Some(value) = self.evaluate(parsed, host) else {
+                let Some(value) = self.evaluate(parsed, false, host) else {
                     return;
                 };
                 (value != 0) == (kind == Kind::If)
@@ -288,17 +290,47 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
         }
     }
 
-    /// Evaluates the first operand of `parsed`, an `IF`, `IFN` or `ELSEIF`.
-    /// Problems after it are ignored, as SjASMPlus reads no further.
-    fn evaluate(&mut self, parsed: &Parsed, host: &mut dyn Host) -> Option<i64> {
+    /// Evaluates the first operand of `parsed`, an `IF`, `IFN` or, where
+    /// `elseif`, an `ELSEIF`. Problems after it are ignored, as SjASMPlus
+    /// reads no further. A label with no value yet in this pass is warned
+    /// of, quoting the line as `dirIfIfn` and `dirELSEIF` do: from the
+    /// keyword, or for `ELSEIF` from the character after it.
+    fn evaluate(&mut self, parsed: &Parsed, elseif: bool, host: &mut dyn Host) -> Option<i64> {
         let expr = self.operand_expr(parsed, 0, "condition")?;
-        match host.evaluate(&expr) {
-            Ok(value) => Some(value),
+        match host.evaluate_condition(&expr) {
+            Ok(value) => {
+                if value.forward {
+                    let text = parsed.text.text();
+                    let from = if elseif {
+                        parsed.keyword_end.map(|end| end + 1)
+                    } else {
+                        keyword_start(&parsed.line)
+                    };
+                    let quoted = from
+                        .and_then(|from| text.get(from..))
+                        .unwrap_or_default()
+                        .trim_end()
+                        .to_owned();
+                    let site = self.whole(parsed);
+                    self.warn(Some(site), Warning::ForwardReference(quoted));
+                }
+                Some(value.value)
+            }
             Err(message) => {
                 let at = self.whole_of(parsed, &expr);
                 self.report(at, message);
                 None
             }
         }
+    }
+}
+
+/// Where the directive's keyword starts on `line`, its dot included.
+fn keyword_start(line: &Line) -> Option<usize> {
+    match line.statement()? {
+        Statement::Directive(directive) => {
+            Some(directive.keyword()?.text_range().start().to_usize())
+        }
+        _ => None,
     }
 }

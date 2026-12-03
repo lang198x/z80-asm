@@ -62,6 +62,19 @@ pub trait Host {
     /// it and opens no block, as SjASMPlus does for a syntax error.
     fn evaluate(&mut self, expr: &Expr) -> Result<i64, String>;
 
+    /// Evaluates `expr`, an `IF`, `IFN` or `ELSEIF` condition, and says
+    /// whether a label in it has no value yet in this pass, which SjASMPlus
+    /// warns of as a forward reference. A host that does not say keeps the
+    /// default: [`evaluate`](Self::evaluate), with no forward reference.
+    ///
+    /// # Errors
+    ///
+    /// As [`evaluate`](Self::evaluate).
+    fn evaluate_condition(&mut self, expr: &Expr) -> Result<Evaluated, String> {
+        self.evaluate(expr)
+            .map(|value| Evaluated::new(value, false))
+    }
+
     /// Evaluates `expr`, a `DEFARRAY` index, or returns `None` if it has no
     /// value yet, as when a label it uses is defined further on. SjASMPlus
     /// then leaves the array's name as written.

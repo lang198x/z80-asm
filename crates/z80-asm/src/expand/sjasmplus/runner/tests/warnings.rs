@@ -124,3 +124,48 @@ fn a_default_too_wide_where_a_structure_is_defined() {
         ]
     );
 }
+
+/// The warnings `text` gives where `later` has no value yet, worth 1.
+fn warned_forward(text: &str) -> Vec<String> {
+    let mut host = TestHost::default();
+    host.forward.insert("later".to_owned(), 1);
+    host.forward.insert("later + 1".to_owned(), 2);
+    let run = run_files(&[("main.asm", text)], &mut host);
+    assert!(run.problems.is_empty(), "{text:?}: {:?}", run.problems);
+    run.warnings
+}
+
+#[test]
+fn a_condition_using_a_label_with_no_value_yet() {
+    let forward = |rest: &str| format!("forward reference of symbol: {rest}");
+    // Measured: `IF` and `IFN` quote from the keyword, a dot included;
+    // `ELSEIF` from the character after it; `WHILE` its condition from
+    // straight after the keyword.
+    assert_eq!(
+        warned_forward(" if   later\n endif\n"),
+        [forward("if   later")]
+    );
+    assert_eq!(
+        warned_forward("lab if later\n endif\n"),
+        [forward("if later")]
+    );
+    assert_eq!(
+        warned_forward(" .ifn later\n endif\n"),
+        [forward(".ifn later")]
+    );
+    assert_eq!(
+        warned_forward(" if 0\n elseif   later + 1\n endif\n"),
+        [forward("  later + 1")]
+    );
+    assert_eq!(
+        warned_forward(" while   later\n nop\n endw\n"),
+        [forward("   later")]
+    );
+    assert_eq!(
+        warned_forward(" while later, 5\n nop\n endw\n"),
+        [forward(" later")]
+    );
+    // `-ok` silences it, and a label with a value gives none.
+    assert_eq!(warned_forward(" if later ; fwdref-ok\n endif\n"), none());
+    assert_eq!(warned_forward(" if 1\n endif\n"), none());
+}
