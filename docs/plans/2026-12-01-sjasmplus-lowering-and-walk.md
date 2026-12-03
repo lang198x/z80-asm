@@ -244,7 +244,11 @@ stops matching. Each part is a z80-asm release that Asm198x then takes.
   structures embed others and flatten their member paths. A structure's
   size and member names may be used above it, as any label may; an
   instance may not.
-- **3e, the passes** (3 cases). The `forward-equ` cases `pair_cycle` and
+- **3e, the passes** (3 cases). Division by zero is done (2026-12-03):
+  SjASMPlus's `ParseExpMul` makes it 0 and `Error`'s default reports it
+  only on the last pass. Asm198x's walk does that for the values it
+  reads; lowering does it for values needed now, such as `DISPLAY`'s,
+  asking the new `Known::last_pass`. Originally: The `forward-equ` cases `pair_cycle` and
   `division`, and `local_pc` once 3c lands: what SjASMPlus does with a
   value that settles only on a later pass, under
   `forward-conditions-and-passes.md`.

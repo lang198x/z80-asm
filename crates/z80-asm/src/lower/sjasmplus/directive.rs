@@ -204,7 +204,14 @@ impl Lowering<'_> {
 
     /// The value of `ir` now, which SjASMPlus needs as it reads the line:
     /// on its last pass a name not defined is "Label not found".
+    /// A division by zero is 0, as SjASMPlus's `ParseExpMul` makes it, and
+    /// is refused only in the last pass.
     fn required(&self, ir: &Ir) -> Result<i64, Problem> {
+        let (ir, divided) = super::expr::zero_divisions(ir, &|rhs| self.fold(rhs));
+        if divided && self.known.last_pass() {
+            return Err(self.problem("Division by zero"));
+        }
+        let ir = &ir;
         let missing = std::cell::RefCell::new(None);
         let value = |name: &str| {
             let value = self.known.value(name);

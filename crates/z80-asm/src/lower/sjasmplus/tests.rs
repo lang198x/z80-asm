@@ -649,4 +649,68 @@ fn display_prints_each_value_as_its_option_asks() {
     assert!(refused(" display 1,").starts_with("[DISPLAY] Expression expected"));
 }
 
+/// A name not defined yet is 0, as before SjASMPlus's last pass, and
+/// `last` says whether this is that pass.
+struct Early {
+    last: bool,
+}
+
+impl Known for Early {
+    fn defined(&self, _: &str) -> bool {
+        false
+    }
+
+    fn value(&self, _: &str) -> Option<i64> {
+        Some(0)
+    }
+
+    fn pc(&self) -> Option<i64> {
+        Some(0)
+    }
+
+    fn last_pass(&self) -> bool {
+        self.last
+    }
+}
+
+/// How `source`, one line, lowers with `known`: its note, or why not.
+fn noted(source: &str, known: &dyn Known) -> Result<String, String> {
+    let profile = Profile::SJASMPLUS_1_24_0;
+    let text = format!("{source}\n");
+    let mut runner = Runner::new(
+        "main.asm",
+        &text,
+        Vec::new(),
+        |_: &str| None,
+        profile,
+        Defines::default(),
+    )
+    .expect("the runner starts");
+    let active = runner.next_line(&mut Plain).expect("one line");
+    let lowered = line(&active, &profile, Cpu::Z80, known, &mut |_| None)
+        .map_err(|diagnostic| diagnostic.message().to_owned())?;
+    match lowered.items.into_iter().find_map(|item| item.op) {
+        Some(Operation::Diagnose { message, .. }) => Ok(message),
+        _ => Err("no note".to_owned()),
+    }
+}
+
+#[test]
+fn a_division_by_zero_is_zero_until_the_last_pass() {
+    // `DISPLAY /D,10/N` above `N equ 2` printed `> 5`: in the first pass N
+    // was 0, and SjASMPlus's `ParseExpMul` made 10/0 0 with an error that
+    // counts only in the last pass. `display 1/0` was refused there with
+    // "Division by zero".
+    let early = Early { last: false };
+    assert_eq!(noted(" display /d,10/N", &early), Ok("0".to_owned()));
+    assert_eq!(noted(" display /d,-(10%N)+1", &early), Ok("1".to_owned()));
+    assert_eq!(noted(" display /d,10/(N/N)", &early), Ok("0".to_owned()));
+    let last = Early { last: true };
+    assert_eq!(
+        noted(" display /d,10/N", &last),
+        Err("Division by zero".to_owned())
+    );
+    assert_eq!(noted(" display /d,10/5", &last), Ok("2".to_owned()));
+}
+
 mod structures;

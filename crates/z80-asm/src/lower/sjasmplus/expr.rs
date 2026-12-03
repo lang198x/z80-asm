@@ -242,3 +242,35 @@ fn bin(op: BinOp, lhs: Ir, rhs: Ir) -> Ir {
 
 #[cfg(test)]
 mod tests;
+
+/// `ir` with each `/` or `%` whose right side `value` reads as 0 made 0,
+/// as SjASMPlus's `ParseExpMul` makes it, and whether it held one.
+pub(crate) fn zero_divisions(ir: &Ir, value: &dyn Fn(&Ir) -> Option<i64>) -> (Ir, bool) {
+    fn walk(ir: &Ir, value: &dyn Fn(&Ir) -> Option<i64>, divided: &mut bool) -> Ir {
+        let mut inner = |inner: &Ir| Box::new(walk(inner, value, divided));
+        match ir {
+            Ir::Bin(op @ (BinOp::Div | BinOp::Mod), lhs, rhs) => {
+                let rhs = inner(rhs);
+                if value(&rhs) == Some(0) {
+                    *divided = true;
+                    return Ir::Num(0);
+                }
+                Ir::Bin(*op, inner(lhs), rhs)
+            }
+            Ir::Bin(op, lhs, rhs) => {
+                let lhs = inner(lhs);
+                Ir::Bin(*op, lhs, inner(rhs))
+            }
+            Ir::Lo(x) => Ir::Lo(inner(x)),
+            Ir::Hi(x) => Ir::Hi(inner(x)),
+            Ir::Bank(x) => Ir::Bank(inner(x)),
+            Ir::Neg(x) => Ir::Neg(inner(x)),
+            Ir::BitNot(x) => Ir::BitNot(inner(x)),
+            Ir::LogNot(x) => Ir::LogNot(inner(x)),
+            other => other.clone(),
+        }
+    }
+    let mut divided = false;
+    let ir = walk(ir, value, &mut divided);
+    (ir, divided)
+}

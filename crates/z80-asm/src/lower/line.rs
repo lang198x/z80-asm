@@ -463,6 +463,10 @@ impl Known for Named<'_> {
             self.known.defined(candidate)
         })
     }
+
+    fn last_pass(&self) -> bool {
+        self.known.last_pass()
+    }
 }
 
 /// `problem`, found in `line`'s tree, as a diagnostic in the line's text.
