@@ -143,3 +143,38 @@ fn a_question_mark_reads_the_name_and_is_warned_of() {
     );
     assert_eq!(warned(" ld a,?x"), Ok(vec![deprecated("?x")]));
 }
+
+#[test]
+fn a_decimal_part_is_read_and_thrown_away() {
+    for (source, bytes) in [
+        ("db 1.5", "01"),
+        ("db 2+1.5", "03"),
+        ("db %1.1", "01"),
+        ("db 0x1.8", "01"),
+        ("db $1.8", "01"),
+        ("db 0b1.1", "01"),
+        ("db 1.0", "01"),
+        ("db 1_0.5", "0a"),
+        ("db 1.5'0", "01"),
+        ("ld a,1.5", "3e01"),
+        ("db 4294967295.9", "ff"),
+    ] {
+        assert_eq!(written(source), ok(bytes), "{source}");
+    }
+    let ignored = |rest: &str| Ok(vec![format!("decimal part is ignored: {rest}")]);
+    assert_eq!(warned(" db 1.5, 2 ; c"), ignored("1.5, 2"));
+    assert_eq!(warned(" db 2+1.5"), ignored("1.5"));
+    assert_eq!(warned(" db %1.1"), ignored("%1.1"));
+    assert_eq!(warned(" db $1.8"), ignored("$1.8"));
+    assert_eq!(
+        warned(" db 1.00000000000000000001"),
+        ignored("1.00000000000000000001")
+    );
+    // A zero decimal part is warned of only under `decimalz`, which is off.
+    assert_eq!(warned(" db 1.0"), Ok(Vec::new()));
+    // Its digits must be in the number's base, and a suffix letter that
+    // sets the base leaves the `.` outside the number.
+    for refused in ["db 1.5h", "db 1.a", "db 12h.5", "db 1.", "db 1.5.5"] {
+        assert!(written(refused).is_err(), "{refused}");
+    }
+}

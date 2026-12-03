@@ -98,6 +98,10 @@ pub enum Warning {
     /// SjASMPlus's `?name`, which it reads as `name` and warns will go. The
     /// text is the line's code from the `?` on.
     QuestionName(String),
+    /// A number with a decimal part that is not zero, which SjASMPlus
+    /// throws away: `1.5` is 1. The text is the line's code from the
+    /// number on.
+    DecimalPart(String),
 }
 
 impl Warning {
@@ -134,6 +138,7 @@ impl Warning {
             Self::QuestionName(rest) => {
                 format!("?<symbol> operator is deprecated and will be removed in v2.x: {rest}")
             }
+            Self::DecimalPart(rest) => format!("decimal part is ignored: {rest}"),
         }
     }
 }
