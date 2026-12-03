@@ -5,4 +5,4 @@
   than PasmoNext's. Values go to the assembler whole, so it can give
   SjASMPlus's `value … is truncated` warning once it knows them; that now
   holds for SjASMPlus's byte operands too. `BLOCK`'s dropped bytes give the
-  new `Warning::ShortBlock` ([#PR](https://github.com/lang198x/z80-asm/pull/PR)).
+  new `Warning::ShortBlock` ([#119](https://github.com/lang198x/z80-asm/pull/119)).
