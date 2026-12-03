@@ -338,6 +338,33 @@ Temporary labels (`1`, `1b`, `1f`) number their definitions in the runner
 the same way, and lowering turns each reference into the definition it
 reaches.
 
+#### 3c steps
+
+Each step is measured on SjASMPlus 1.24.0 and verified by unit tests here
+and by the gate in Asm198x, whose list may only shrink.
+
+1. **The naming context.** The runner keeps the module (`MODULE`,
+   `ENDMODULE`, `ENDMOD`, each with a leading dot too, nested by joining
+   with dots), the last plain label (`_` or `Module._` after each module
+   change, as `InitVorlab` sets it) and each macro call's instance, a
+   number counted from 0 each pass with the outer instance after a dot
+   (`3.1`). Each line it hands over carries the context in force once its
+   own label is defined, since the rest of the line reads it so.
+2. **Definitions.** Every label is qualified by `ValidateLabel`'s rules,
+   `EQU` and `DEFL` names too, and each plain one, not starting `!`, moves
+   the last label on.
+3. **References.** A name in an expression resolves through a hook on
+   `Known` that, under SjASMPlus, runs `SearchLabel`'s order and asks
+   `Known` which candidate is defined; PasmoNext keeps names as written.
+   Expression lowering takes `Known` for this.
+4. **Words as names.** In column 0, any word is a label, `nop`, `end` and
+   `db` included, and `.end` is a local; in an expression, such a name is
+   a value.
+5. **Temporary labels.** `1`, `1:` and `12` define; `1b`, `1B`, `1f` and
+   `1F` after `jr`, `djnz`, `jp` and `call` refer back or on.
+6. **`OPT`.** `--syntax` options change how the lines after them are read,
+   carried by the runner like the naming context.
+
 3a and 3b follow step 2's agreed shape. 3c's design is above; 3d needs its own design
 first, because structures depend on lines before: it needs a choice of
 what lowering reports and what the walk keeps, as PasmoNext's `Scope` and
