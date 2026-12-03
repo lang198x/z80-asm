@@ -478,6 +478,38 @@ Agreed 2026-12-03 with Steve: a bounded cut. Measured on SjASMPlus
   would accept programs SjASMPlus refuses. The `--syntax=abfw` probe
   stays listed until it can be.
 
+### Step 4, agreed design
+
+Agreed 2026-12-03 with Steve.
+
+- **Lowering produces the operations Asm198x's engine already runs** for
+  the old layer: `Device(DeviceSpec)`, `DeviceSlot`, `DevicePage` and the
+  `Save*` family. Device memory, paging and the file writers stay in
+  Asm198x, as artifacts are its job.
+- **SjASMPlus's device table lives in z80-asm's SjASMPlus lowering**, read
+  from 1.24.0's `devices.cpp`: the ZX Spectrum 48 to 8192, the Next (224
+  pages of 8K in 8 slots), `NOSLOT64K` (32 pages of 64K in one slot) and
+  the Amstrad CPC 464, 6128 and Plus. Asm198x's copy goes with the old
+  layer at step 6.
+- **The gate comes first:** `DEVICE`, `SLOT`, `PAGE` and `INCBIN`'s own
+  rules, which clear 7 of the gate's last 8 cases. Then the `SAVE` family,
+  each measured on 1.24.0, with `sjasmplus-savenex.json` added to the gate
+  once NEX files are compared.
+
+Facts the first cut follows, from 1.24.0's `directives.cpp` and
+`sjio.cpp`:
+
+- `DEVICE name[, ramtop]`: `NONE` is no device; RAMTOP must be $5D00 to
+  $FFFF, or -1; an unknown name is "[DEVICE] Invalid parameter".
+  `DEVICE ZXSPECTRUMNEXT` turns on the Next's instructions by itself.
+  `DEFDEVICE`, which defines a device, is not in the first cut.
+- `SLOT n` takes a slot number or a slot's exact start address; `SLOT`
+  and `PAGE` without a device warn and do nothing.
+- `INCBIN "file"[, offset[, length]]`: a negative offset counts from the
+  file's end, a negative length leaves that many bytes off the end, and
+  an offset or length past the file is "file too short".
+- Not in the first cut: `MMU`, `ORG address, page`, `DEFDEVICE`.
+
 ## Measured start, 2026-12-02
 
 The gate (`crates/asm198x/tests/sjasmplus_lang198x.rs` in Asm198x) checks

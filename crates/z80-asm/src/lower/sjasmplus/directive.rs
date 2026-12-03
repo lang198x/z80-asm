@@ -11,7 +11,7 @@
 //! plan gives SjASMPlus's own rules still go to PasmoNext's table, as they
 //! did before this one existed.
 
-use asm198x_ir::{DataRange, DiagSeverity, Expr as Ir, Operation};
+use asm198x_ir::{DataRange, DeviceSpec, DiagSeverity, Expr as Ir, Operation};
 use lang198x_syntax::SyntaxToken;
 
 use super::super::directive as pasmonext;
@@ -21,6 +21,7 @@ use super::super::{Item, Lowered, Warning};
 use super::text;
 use super::warnings::truncated;
 use crate::ast::{self, Operand, View};
+use crate::expand::sjasmplus::devices::{self, Device};
 use crate::expand::sjasmplus::{Naming, names};
 use crate::kinds;
 use crate::profile::Profile;
@@ -35,6 +36,7 @@ pub(crate) fn lower(
     profile: &Profile,
     known: &dyn Known,
     naming: Option<&Naming>,
+    device: Option<&'static Device>,
     binaries: &mut dyn FnMut(&str) -> Option<Vec<u8>>,
 ) -> Result<Lowered, Problem> {
     // `label = value` has no word, only its `=`.
@@ -127,9 +129,28 @@ pub(crate) fn lower(
                 "[ENDS] End structure without structure",
             ));
         }
+        // `dirDEVICE`, `dirSLOT` and `dirPAGE`. The runner keeps the device
+        // from line to line.
+        "DEVICE" => lowering.device()?,
+        "SLOT" | "PAGE" => {
+            let word = keyword.trim_start_matches('.');
+            let Some(device) = device else {
+                return Ok(Lowered {
+                    warned: vec![Warning::DeviceOnly(word.to_owned())],
+                    ..label_only(label)
+                });
+            };
+            if word == "SLOT" {
+                lowering.slot(device)?
+            } else {
+                lowering.page(device)?
+            }
+        }
+        // `dirINCBIN`.
+        "INCBIN" => lowering.incbin(binaries, &mut warned)?,
         // Step 4 gives these SjASMPlus's rules; until then they are read
         // as before.
-        "INCBIN" | "END" | "SAVEBIN" if !keyword.starts_with('.') => {
+        "END" | "SAVEBIN" if !keyword.starts_with('.') => {
             return pasmonext::lower(directive, label, profile, known, binaries);
         }
         _ => {
@@ -632,6 +653,164 @@ impl Lowering<'_> {
 
     /// The text after the keyword exactly as written, its leading space
     /// included, as SjASMPlus quotes it in a message.
+    /// `DEVICE name[, ramtop]`: `NONE`, or a device built in. RAMTOP, which
+    /// only sets up a Spectrum's memory for a snapshot, must be $5D00 to
+    /// $FFFF, or -1.
+    fn device(&self) -> Result<Operation, Problem> {
+        let name = self
+            .operands
+            .first()
+            .map(|operand| operand.syntax().text().trim().to_owned())
+            .filter(|name| !name.is_empty())
+            .ok_or_else(|| self.problem("[DEVICE] Syntax error in <deviceid>"))?;
+        if let Some(ramtop) = self.operands.get(1) {
+            let ramtop = self.required(&self.value(ramtop)?)?;
+            if !(0x5D00..=0xFFFF).contains(&ramtop) && ramtop != -1 {
+                return Err(self.problem(format!(
+                    "[DEVICE] valid range for RAMTOP is $5D00..$FFFF: {ramtop}"
+                )));
+            }
+        }
+        if self.operands.len() > 2 {
+            return Err(self.problem("Unexpected: after RAMTOP"));
+        }
+        match devices::named(&name) {
+            devices::Named::None => Ok(Operation::Device(None)),
+            devices::Named::Device(device) => Ok(Operation::Device(Some(DeviceSpec {
+                name: device.name.to_owned(),
+                pages: device.pages as usize,
+                slots: device.slots as usize,
+                slot_size: device.slot_size as usize,
+            }))),
+            devices::Named::Unknown => Err(Problem::not_yet(
+                self.directive,
+                format!(
+                    "`DEVICE {name}`: SjASMPlus refuses an unknown device, and `DEFDEVICE`, which \
+                     defines one, is not lowered yet"
+                ),
+            )),
+        }
+    }
+
+    /// `SLOT n`: a slot number, or a slot's exact start address.
+    fn slot(&self, device: &Device) -> Result<Operation, Problem> {
+        let value =
+            self.required(&self.value(self.one("[SLOT] Syntax error in <slot_number>")?)?)?;
+        let slot = device.slot(value);
+        if !(0..i64::from(device.slots)).contains(&slot) {
+            return Err(self.problem(format!(
+                "[SLOT] Slot number must be in range 0..{}, or exact starting address of slot",
+                device.slots - 1
+            )));
+        }
+        Ok(Operation::DeviceSlot(Ir::Num(slot)))
+    }
+
+    /// `PAGE n`: the page the current slot shows.
+    fn page(&self, device: &Device) -> Result<Operation, Problem> {
+        let page = self.required(&self.value(self.one("Syntax error in <page_number>")?)?)?;
+        if !(0..i64::from(device.pages)).contains(&page) {
+            return Err(self.problem(format!(
+                "[PAGE] Page number must be in range 0..{}: {page}",
+                device.pages - 1
+            )));
+        }
+        Ok(Operation::DevicePage(Ir::Num(page)))
+    }
+
+    /// `INCBIN "file"[, offset[, length]]`, as `BinIncFile` reads it: a
+    /// negative offset counts from the end, a negative length leaves that
+    /// many bytes off the end, and no length means to the end.
+    fn incbin(
+        &self,
+        binaries: &mut dyn FnMut(&str) -> Option<Vec<u8>>,
+        warned: &mut Vec<Warning>,
+    ) -> Result<Operation, Problem> {
+        let text = self.raw_text();
+        let close = match text.chars().next() {
+            Some('"') => Some('"'),
+            Some('\'') => Some('\''),
+            Some('<') => Some('>'),
+            _ => None,
+        };
+        // `GetDelimitedStringEx`: a quoted or bracketed name, or one that
+        // runs to the next blank.
+        let (name, rest) = match close {
+            Some(close) => {
+                let end = text[1..]
+                    .find(close)
+                    .ok_or_else(|| self.problem(format!("No closing delimiter: {close}")))?;
+                (&text[1..=end], &text[end + 2..])
+            }
+            None => text.split_at(text.find(char::is_whitespace).unwrap_or(text.len())),
+        };
+        let mut pieces = rest.trim_start().split(',');
+        if !pieces.next().is_some_and(|before| before.trim().is_empty()) {
+            return Err(self.problem(format!("Unexpected: {}", rest.trim())));
+        }
+        let pieces: Vec<&str> = pieces.collect();
+        if pieces.len() > 2 {
+            return Err(self.problem("Unexpected: after <length>"));
+        }
+        let given = |index: usize, what: &str| -> Result<Option<i64>, Problem> {
+            match pieces.get(index).map(|piece| piece.trim()) {
+                None | Some("") => Ok(None),
+                Some(piece) => self
+                    .expression_text(piece)
+                    .and_then(|ir| self.required(&ir))
+                    .map(Some)
+                    .map_err(|_| self.problem(format!("[INCBIN] Syntax error in <{what}>"))),
+            }
+        };
+        let offset = given(0, "offset")?.unwrap_or(0);
+        let length = given(1, "length")?;
+        let data = binaries(name).ok_or_else(|| self.problem(format!("opening file: {name}")))?;
+        let total = i64::try_from(data.len()).unwrap_or(i64::MAX);
+        let offset = if offset < 0 { offset + total } else { offset };
+        let length = match length {
+            Some(length) if length < 0 => length + total - offset,
+            Some(length) => length,
+            None => total - offset,
+        };
+        if offset < 0 || length < 0 || total < offset + length {
+            return Err(self.problem(format!("file too short: {name}")));
+        }
+        if length == 0 {
+            warned.push(Warning::NoData);
+        }
+        let (Ok(start), Ok(end)) = (usize::try_from(offset), usize::try_from(offset + length))
+        else {
+            return Err(self.problem(format!("file too short: {name}")));
+        };
+        Ok(Operation::Bytes(
+            data[start..end]
+                .iter()
+                .map(|&byte| Ir::Num(i64::from(byte)))
+                .collect(),
+        ))
+    }
+
+    /// The value of `text`, an expression written where the parser kept
+    /// only tokens, read as SjASMPlus reads any value.
+    fn expression_text(&self, text: &str) -> Result<Ir, Problem> {
+        let parse = crate::parse(&format!(" db {text}\n"), *self.profile)
+            .map_err(|error| self.problem(format!("{error:?}")))?;
+        if let Some(diagnostic) = parse.diagnostics().first() {
+            return Err(self.problem(diagnostic.message().to_owned()));
+        }
+        let operand = ast::SourceFile::cast(parse.tree().root())
+            .and_then(|file| file.lines().next())
+            .and_then(|line| match line.statement() {
+                Some(ast::Statement::Directive(directive)) => directive.operands().next(),
+                _ => None,
+            })
+            .ok_or_else(|| self.problem("Expression expected"))?;
+        self.value(&operand).map_err(|problem| Problem {
+            range: self.directive.syntax().text_range(),
+            ..problem
+        })
+    }
+
     fn text_after_keyword(&self) -> String {
         let whole = self.directive.syntax().text();
         let after = self.directive.keyword().map_or(0, |keyword| {

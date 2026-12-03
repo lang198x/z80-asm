@@ -287,6 +287,8 @@ pub struct Runner<L> {
     building: Option<Building>,
     /// The syntax options `OPT` set, and those `OPT push` kept.
     syntax: super::Syntax,
+    /// The device `DEVICE` chose, if any.
+    device: Option<&'static super::devices::Device>,
     syntax_stack: Vec<super::Syntax>,
 }
 
@@ -345,6 +347,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             structures: HashMap::new(),
             building: None,
             syntax: super::Syntax::default(),
+            device: None,
             syntax_stack: Vec::new(),
         };
         runner.set_file_defines(true);
@@ -926,7 +929,8 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
         )
         .with_running(self.running())
         .with_naming(Rc::new(self.naming()))
-        .with_syntax(self.syntax);
+        .with_syntax(self.syntax)
+        .with_device(self.device);
         let line = match instance {
             Some(structure) => line.with_structure(super::structure::Use::Instance(structure)),
             None => line,
@@ -936,6 +940,24 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             return;
         }
         match parsed.directive.as_deref() {
+            // `dirDEVICE`: the lines after it are assembled for the device.
+            // The Next turns on its instructions, which stay on.
+            Some("device") => {
+                let bytes = parsed.text.bytes();
+                let named =
+                    super::words::identifier(bytes, parsed.keyword_end.unwrap_or(bytes.len()))
+                        .map(|(start, end)| super::devices::named(parsed.text.slice(start, end)));
+                self.device = match named {
+                    Some(super::devices::Named::Device(device)) => Some(device),
+                    _ => None,
+                };
+                if self.device.is_some_and(|device| device.is_next()) {
+                    self.syntax.next = true;
+                    if !self.profile.zxnext() {
+                        self.profile = self.profile.with_zxnext();
+                    }
+                }
+            }
             Some("module") => {
                 if let Some(name) = names::module_name(&parsed.line) {
                     if !self.module.is_empty() {

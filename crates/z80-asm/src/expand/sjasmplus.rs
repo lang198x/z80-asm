@@ -12,6 +12,7 @@
 //! [`Defines`], and keeps its labels between them.
 
 mod args;
+pub(crate) mod devices;
 mod line;
 pub(crate) mod names;
 mod reader;
@@ -60,6 +61,9 @@ pub(crate) struct Syntax {
     pub(crate) m_memory: bool,
     /// Whether `pop` takes its registers last first, `--reversepop`.
     pub(crate) reverse_pop: bool,
+    /// Whether the Next's instructions are on, as `DEVICE ZXSPECTRUMNEXT`
+    /// turns them on.
+    pub(crate) next: bool,
 }
 
 impl Naming {
