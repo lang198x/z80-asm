@@ -411,3 +411,202 @@ fn equ_defines_once_and_defl_and_equals_again() {
     assert!(refused(" equ 5").starts_with("Unrecognized instruction"));
     assert!(refused("x equ").starts_with("Expression error"));
 }
+
+/// A walk in miniature: each name is defined as its line is lowered, and
+/// conditions read numbers.
+#[derive(Default)]
+struct Table {
+    names: std::cell::RefCell<std::collections::BTreeSet<String>>,
+}
+
+impl Known for Table {
+    fn defined(&self, name: &str) -> bool {
+        self.names.borrow().contains(name)
+    }
+
+    fn value(&self, _: &str) -> Option<i64> {
+        Some(0)
+    }
+
+    fn pc(&self) -> Option<i64> {
+        Some(0)
+    }
+}
+
+/// Reads numbers in conditions, for `IF 1`.
+struct Numbers;
+
+impl Host for Numbers {
+    fn evaluate(&mut self, expr: &Expr) -> Result<i64, String> {
+        crate::lower::expression(expr, &Profile::SJASMPLUS_1_24_0, &Nothing)
+            .map_err(|diagnostic| diagnostic.message().to_owned())
+            .and_then(|ir| eval(&ir))
+    }
+
+    fn is_used(&mut self, _: Option<&str>) -> bool {
+        false
+    }
+
+    fn evaluate_repeat(&mut self, _: &Expr) -> Result<Evaluated, String> {
+        Err("no repeats here".to_owned())
+    }
+
+    fn set_index(&mut self, _: &str, _: i64) -> Result<(), String> {
+        Ok(())
+    }
+}
+
+/// Each label `program` defines and each name it uses, in order, as
+/// lowering names them on a second pass, which sees every name the first
+/// defined, as the walk's later passes do; or the first refusal.
+fn named(program: &str) -> Result<(Vec<String>, Vec<String>), String> {
+    let table = Table::default();
+    pass(program, &table)?;
+    pass(program, &table)
+}
+
+/// One pass over `program`, defining names in `table` as it goes.
+fn pass(program: &str, table: &Table) -> Result<(Vec<String>, Vec<String>), String> {
+    let profile = Profile::SJASMPLUS_1_24_0;
+    let mut runner = Runner::new(
+        "main.asm",
+        program,
+        Vec::new(),
+        |_: &str| None,
+        profile,
+        Defines::default(),
+    )
+    .map_err(|error| format!("{error:?}"))?;
+    let (mut labels, mut used) = (Vec::new(), Vec::new());
+    while let Some(active) = runner.next_line(&mut Numbers) {
+        let lowered = line(&active, &profile, Cpu::Z80, table, &mut |_| None)
+            .map_err(|diagnostic| diagnostic.message().to_owned())?;
+        for item in lowered.items {
+            if let Some(op) = &item.op {
+                used.extend(names_in(op));
+            }
+            if let Some(label) = item.label {
+                table.names.borrow_mut().insert(label.clone());
+                labels.push(label);
+            }
+        }
+    }
+    Ok((labels, used))
+}
+
+/// The names `op`'s values use.
+fn names_in(op: &Operation) -> Vec<String> {
+    fn walk(expr: &Ir, out: &mut Vec<String>) {
+        match expr {
+            Ir::Sym(name) => out.push(name.clone()),
+            Ir::Neg(inner) | Ir::BitNot(inner) => walk(inner, out),
+            Ir::Bin(_, lhs, rhs) => {
+                walk(lhs, out);
+                walk(rhs, out);
+            }
+            _ => {}
+        }
+    }
+    let mut out = Vec::new();
+    match op {
+        Operation::Bytes(values) | Operation::Words(values) | Operation::Sized { values, .. } => {
+            values.iter().for_each(|value| walk(value, &mut out));
+        }
+        Operation::Instruction { operands, .. } => {
+            operands.iter().for_each(|value| walk(value, &mut out));
+        }
+        Operation::Equ(value) | Operation::Set(value) => walk(value, &mut out),
+        _ => {}
+    }
+    out
+}
+
+fn strings(names: &[&str]) -> Vec<String> {
+    names.iter().map(|&name| name.to_owned()).collect()
+}
+
+#[test]
+fn modules_qualify_labels_and_nest() {
+    // Measured probes: `module qualifies its labels`, `nested modules
+    // concatenate`, `ENDMOD closes as well as ENDMODULE`, `@ escapes the
+    // module scope`.
+    let (labels, used) = named(
+        "a:\n MODULE foo\nb:\n MODULE bar\nc:\n@d:\n ENDMOD\ne:\n ENDMODULE\nf:\n db foo.bar.c\n",
+    )
+    .expect("it lowers");
+    assert_eq!(
+        labels,
+        strings(&["a", "foo.b", "foo.bar.c", "d", "foo.e", "f"])
+    );
+    assert_eq!(used, strings(&["foo.bar.c"]));
+}
+
+#[test]
+fn locals_qualify_under_the_last_plain_label() {
+    // Measured probe `conditional keeps local scoping intact`: the last
+    // `jr .l` reaches `second.l`, set inside the `IF`.
+    let (labels, used) =
+        named("first:\n.l: nop\n IF 1\nsecond:\n.l: nop\n jr .l\n ENDIF\n jr .l\n")
+            .expect("it lowers");
+    assert_eq!(labels, strings(&["first", "first.l", "second", "second.l"]));
+    assert_eq!(used, strings(&["second.l", "second.l"]));
+    // In a module the last label starts as `Module._`.
+    let (labels, _) = named(" MODULE m\n.x:\n ENDMODULE\n").expect("it lowers");
+    assert_eq!(labels, strings(&["m._.x"]));
+}
+
+#[test]
+fn macro_locals_take_each_call_and_the_calling_module() {
+    // Measured probes `macro local label, invoked twice` and `a macro
+    // expands into the invoking module`.
+    let (labels, used) = named(" MACRO m\n.loc djnz .loc\n ENDM\n m\n m\n").expect("it lowers");
+    assert_eq!(labels, strings(&["0>loc", "1>loc"]));
+    assert_eq!(used, strings(&["0>loc", "1>loc"]));
+    let (labels, _) =
+        named(" MACRO mk\nlbl: db 1\n ENDM\n MODULE foo\n mk\n ENDMODULE\n").expect("it lowers");
+    assert_eq!(labels, strings(&["foo.lbl"]));
+    // A call inside a call names its locals under both.
+    let (labels, _) =
+        named(" MACRO inner\n.i: nop\n ENDM\n MACRO outer\n.o: nop\n inner\n ENDM\n outer\n")
+            .expect("it lowers");
+    assert_eq!(labels, strings(&["0>o", "1.0>i"]));
+}
+
+#[test]
+fn a_qualified_name_shadows_the_global_and_falls_back_to_it() {
+    // Measured probes `qualified candidate shadows the global` and
+    // `reference falls back to the global`.
+    let (_, used) = named("x equ 1\n MODULE foo\nx equ 2\n db x\n ENDMODULE\n").expect("it lowers");
+    assert_eq!(used, strings(&["foo.x"]));
+    let (_, used) = named("y equ 1\n MODULE foo\n db y\n ENDMODULE\n").expect("it lowers");
+    assert_eq!(used, strings(&["y"]));
+}
+
+#[test]
+fn module_lines_are_refused_as_sjasmplus_refuses_them() {
+    assert_eq!(
+        named(" ENDMODULE\n").unwrap_err(),
+        "ENDMODULE without MODULE"
+    );
+    assert_eq!(
+        named(" MODULE\n").unwrap_err(),
+        "[MODULE] Syntax error in <name>"
+    );
+    assert!(
+        named(" MODULE a.b\n")
+            .unwrap_err()
+            .starts_with("[MODULE] Dots not allowed")
+    );
+}
+
+#[test]
+fn any_word_in_an_expression_is_a_name() {
+    // Measured probe `column-0 mnemonics and directives are labels`, and
+    // the remainder fixture's `8 MOD MOD`, 8 mod the label `MOD`.
+    let (labels, used) =
+        named("top nop\nnop nop\nend nop\ndb nop\n dw nop,end,db\n").expect("it lowers");
+    assert_eq!(labels, strings(&["top", "nop", "end", "db"]));
+    assert_eq!(used, strings(&["nop", "end", "db"]));
+    let (_, used) = named("MOD equ 3\n dd 8 MOD MOD\n").expect("it lowers");
+    assert_eq!(used, strings(&["MOD"]));
+}

@@ -125,6 +125,9 @@ pub struct ActiveLine {
     /// Whether the line is in a structure's body, between `STRUCT` and
     /// `ENDS`, where it is read as a field rather than run.
     in_struct: bool,
+    /// What SjASMPlus names the line's labels and references by, once the
+    /// line's own label is defined. Only SjASMPlus's runner gives one.
+    naming: Option<Rc<crate::expand::sjasmplus::Naming>>,
 }
 
 /// A macro call, `REPT` or `IRP` being run, linked to the one around it, so
@@ -165,6 +168,19 @@ impl ActiveLine {
         self
     }
 
+    /// The same line, named under `naming`.
+    pub(crate) fn with_naming(mut self, naming: Rc<crate::expand::sjasmplus::Naming>) -> Self {
+        self.naming = Some(naming);
+        self
+    }
+
+    /// What SjASMPlus names the line's labels and references by, if its
+    /// runner gave it.
+    #[cfg(feature = "ir")]
+    pub(crate) fn naming(&self) -> Option<&crate::expand::sjasmplus::Naming> {
+        self.naming.as_deref()
+    }
+
     /// A line outside any macro, repeat or structure, at `offset` in `text`.
     pub(crate) fn plain(line: Line, text: TextId, offset: TextSize, label_only: bool) -> Self {
         Self {
@@ -174,6 +190,7 @@ impl ActiveLine {
             label_only,
             running: None,
             in_struct: false,
+            naming: None,
         }
     }
 
@@ -1254,6 +1271,7 @@ impl Expander {
             label_only,
             running: self.frames.last().map(|frame| Rc::clone(&frame.running)),
             in_struct: false,
+            naming: None,
         });
     }
 
@@ -1275,6 +1293,7 @@ impl Expander {
             label_only: false,
             running: self.frames.last().map(|frame| Rc::clone(&frame.running)),
             in_struct: true,
+            naming: None,
         });
     }
 

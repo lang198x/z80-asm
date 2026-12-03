@@ -103,6 +103,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
                 blocks: Vec::new(),
                 dots: Vec::new(),
                 running,
+                instance: None,
             });
             self.set_file_defines(false);
         }

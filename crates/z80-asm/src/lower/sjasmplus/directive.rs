@@ -21,6 +21,7 @@ use super::super::{Item, Lowered, Warning};
 use super::text;
 use super::warnings::truncated;
 use crate::ast::{self, Operand, View};
+use crate::expand::sjasmplus::{Naming, names};
 use crate::kinds;
 use crate::profile::Profile;
 
@@ -33,6 +34,7 @@ pub(crate) fn lower(
     label: Option<String>,
     profile: &Profile,
     known: &dyn Known,
+    naming: Option<&Naming>,
     binaries: &mut dyn FnMut(&str) -> Option<Vec<u8>>,
 ) -> Result<Lowered, Problem> {
     // `label = value` has no word, only its `=`.
@@ -91,6 +93,15 @@ pub(crate) fn lower(
                 ),
             }
         }
+        // `dirMODULE` and `dirENDMODULE`: the runner changes the module
+        // after the line; lowering refuses what SjASMPlus refuses.
+        "MODULE" => return lowering.module(label),
+        "ENDMODULE" | "ENDMOD" => {
+            if naming.is_none_or(|naming| naming.module.is_empty()) {
+                return Err(lowering.problem("ENDMODULE without MODULE"));
+            }
+            return Ok(label_only(label));
+        }
         // `dirORG`: the line's label takes the address before it.
         "ORG" => return lowering.org(label),
         // `EQU` defines a name once; `DEFL` and `=` again and again.
@@ -116,6 +127,19 @@ pub(crate) fn lower(
             op: Some(op),
         }])
     })
+}
+
+/// The line's label alone, if it has one.
+fn label_only(label: Option<String>) -> Lowered {
+    Lowered::of(
+        label
+            .map(|name| Item {
+                label: Some(name),
+                op: None,
+            })
+            .into_iter()
+            .collect(),
+    )
 }
 
 /// `width` bytes for each of `values`, low byte first.
@@ -156,7 +180,7 @@ impl Lowering<'_> {
         let expr = operand
             .expr()
             .ok_or_else(|| self.problem("Expression expected"))?;
-        super::expr::lower(&expr, self.profile)
+        super::expr::lower(&expr, self.profile, self.known)
     }
 
     /// The value of `ir` now, which SjASMPlus needs as it reads the line:
@@ -213,6 +237,21 @@ impl Lowering<'_> {
                     .join(",")
             ))),
         }
+    }
+
+    /// `dirMODULE`: one name, without dots.
+    fn module(&self, label: Option<String>) -> Result<Lowered, Problem> {
+        if names::module_named(self.directive).is_some() {
+            return Ok(label_only(label));
+        }
+        let written = self.raw_text();
+        Err(if written.is_empty() {
+            self.problem("[MODULE] Syntax error in <name>")
+        } else {
+            self.problem(format!(
+                "[MODULE] Dots not allowed in <module_name>: {written}"
+            ))
+        })
     }
 
     /// `dirORG`: an address SjASMPlus needs as it reads the line. The
@@ -382,7 +421,7 @@ impl Lowering<'_> {
         let text = self.raw_text();
         let (offset, rest) = split_offset(&text, self.profile)
             .ok_or_else(|| self.problem("ABYTE <offset> <bytes>: parsing <offset> failed"))?;
-        let offset_ir = super::expr::lower(&offset, self.profile)?;
+        let offset_ir = super::expr::lower(&offset, self.profile, self.known)?;
         let add = self.required(&offset_ir)?;
         warned.extend(truncated(add, 8));
         let operands =

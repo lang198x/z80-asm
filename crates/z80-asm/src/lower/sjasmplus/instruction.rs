@@ -353,9 +353,9 @@ impl Lowering<'_> {
             .and_then(|operand| operand.expr())
             .ok_or_else(|| Problem::at(self.instruction, format!("`{text}` is not a value")))?;
         let lowered = if negated {
-            super::expr::lower_negated(&expr, self.profile)
+            super::expr::lower_negated(&expr, self.profile, self.known)
         } else {
-            super::expr::lower(&expr, self.profile)
+            super::expr::lower(&expr, self.profile, self.known)
         };
         lowered.map_err(|problem| Problem::at(self.instruction, problem.message))
     }

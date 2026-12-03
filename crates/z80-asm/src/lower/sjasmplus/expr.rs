@@ -17,23 +17,28 @@ use asm198x_ir::{BinOp, Expr as Ir};
 use crate::ast::{self, View};
 use crate::kinds;
 use crate::lexer::number_value;
-use crate::lower::expr::Problem;
+use crate::lower::expr::{Known, Problem};
 use crate::profile::Profile;
 
 /// Lowers `expr` to an IR expression whose value is the one SjASMPlus gives
 /// it, a 32-bit signed integer.
-pub(crate) fn lower(expr: &ast::Expr, profile: &Profile) -> Result<Ir, Problem> {
-    Lowering { profile }.expr(expr)
+pub(crate) fn lower(expr: &ast::Expr, profile: &Profile, known: &dyn Known) -> Result<Ir, Problem> {
+    Lowering { profile, known }.expr(expr)
 }
 
 /// Lowers `expr` read after a `-`, as an index displacement is: the minus
 /// binds to the first term only, so `(ix-3+1)` is -2.
-pub(crate) fn lower_negated(expr: &ast::Expr, profile: &Profile) -> Result<Ir, Problem> {
-    Lowering { profile }.negated(expr)
+pub(crate) fn lower_negated(
+    expr: &ast::Expr,
+    profile: &Profile,
+    known: &dyn Known,
+) -> Result<Ir, Problem> {
+    Lowering { profile, known }.negated(expr)
 }
 
 struct Lowering<'a> {
     profile: &'a Profile,
+    known: &'a dyn Known,
 }
 
 impl Lowering<'_> {
@@ -44,11 +49,12 @@ impl Lowering<'_> {
             ast::Expr::Name(name) => {
                 let token = name.token().ok_or_else(missing)?;
                 let text = token.text();
+                // In an expression SjASMPlus reads any word as a name, a
+                // register's or an instruction's included: `A EQU B+1` and
+                // `dw nop` use labels named so, and `8 MOD MOD` is 8 mod
+                // the label `MOD`.
                 let grammar = &self.profile.grammar;
-                if grammar.is_reserved(text) || grammar.is_keyword(text) {
-                    return Err(Problem::at(name, format!("`{text}` is not a value")));
-                }
-                Ok(Ir::Sym(grammar.name(text)))
+                Ok(Ir::Sym(self.known.resolve(&grammar.name(text))))
             }
             ast::Expr::Paren(paren) => self.expr(&paren.expr().ok_or_else(missing)?),
             ast::Expr::Unary(unary) => {

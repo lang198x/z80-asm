@@ -278,7 +278,7 @@ impl Lowering<'_> {
             // PasmoNext negates the whole of it.
             if self.profile.is_sjasmplus() {
                 let disp = if minus {
-                    super::sjasmplus::expr::lower_negated(&expr, self.profile)?
+                    super::sjasmplus::expr::lower_negated(&expr, self.profile, self.known)?
                 } else {
                     self.value(&expr)?
                 };

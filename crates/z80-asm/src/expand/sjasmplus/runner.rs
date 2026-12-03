@@ -30,7 +30,9 @@ use lang198x_syntax::{
     TextRange, TextSize,
 };
 
+use super::Naming;
 use super::line::line;
+use super::names;
 use super::reader::Reader;
 use super::substitute::{Defines, Problem, Substituted, Substituter, Value};
 use super::traced::Traced;
@@ -174,6 +176,9 @@ struct Frame {
     /// The macro call or repeat running its lines, linked to those around
     /// it, or `None` outside them all.
     running: Option<Rc<Running>>,
+    /// A macro call's instance, `3.1`, which its local labels are named
+    /// under; `None` for any other frame.
+    instance: Option<String>,
 }
 
 /// What runs once the host has seen a line's label.
@@ -264,6 +269,13 @@ pub struct Runner<L> {
     /// Where each line starts in each file, for `__LINE__`.
     line_starts: HashMap<FileId, Vec<usize>>,
     diagnostics: Vec<(TextId, Diagnostic)>,
+    /// The module, its parts joined with dots: SjASMPlus's `ModuleName`.
+    module: String,
+    /// The last plain label, fully qualified: SjASMPlus's `vorlab`.
+    last_label: String,
+    /// How many macro calls have started this pass, SjASMPlus's
+    /// `macronummer`, which names each call's local labels.
+    macro_calls: u32,
 }
 
 impl<L: FnMut(&str) -> Option<String>> Runner<L> {
@@ -303,6 +315,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
                 blocks: Vec::new(),
                 dots: Vec::new(),
                 running: None,
+                instance: None,
             }],
             lua: false,
             collecting: None,
@@ -313,6 +326,9 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             ended: false,
             line_starts: HashMap::new(),
             diagnostics: Vec::new(),
+            module: String::new(),
+            last_label: Naming::first_label(""),
+            macro_calls: 0,
         };
         runner.set_file_defines(true);
         Ok(runner)
@@ -845,16 +861,58 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
         }
     }
 
-    /// Queues `parsed` for the host, or only its label.
+    /// Queues `parsed` for the host, or only its label, named as
+    /// SjASMPlus names it once the label is defined. `MODULE` and
+    /// `ENDMODULE` change the module after the line.
     fn hand_over(&mut self, parsed: &Parsed, label_only: bool) {
+        if let Some(written) = parsed.line.label().and_then(|label| label.name()) {
+            let defined = names::definition(written.text(), &self.naming());
+            if defined.moves_last {
+                self.last_label = defined.name;
+            }
+        }
         let line = ActiveLine::plain(
             parsed.line.clone(),
             TextId::Expansion(parsed.id),
             TextSize::ZERO,
             label_only,
         )
-        .with_running(self.running());
+        .with_running(self.running())
+        .with_naming(Rc::new(self.naming()));
         self.queue.push_back(line);
+        if label_only {
+            return;
+        }
+        match parsed.directive.as_deref() {
+            Some("module") => {
+                if let Some(name) = names::module_name(&parsed.line) {
+                    if !self.module.is_empty() {
+                        self.module.push('.');
+                    }
+                    self.module.push_str(&name);
+                    self.last_label = Naming::first_label(&self.module);
+                }
+            }
+            Some("endmodule" | "endmod") if !self.module.is_empty() => {
+                let kept = self.module.rfind('.').unwrap_or(0);
+                self.module.truncate(kept);
+                self.last_label = Naming::first_label(&self.module);
+            }
+            _ => {}
+        }
+    }
+
+    /// What the next line is named by.
+    fn naming(&self) -> Naming {
+        Naming {
+            module: self.module.clone(),
+            last_label: self.last_label.clone(),
+            macro_instance: self
+                .frames
+                .iter()
+                .rev()
+                .find_map(|frame| frame.instance.clone()),
+        }
     }
 
     /// The macro call or repeat running the innermost frame's lines.

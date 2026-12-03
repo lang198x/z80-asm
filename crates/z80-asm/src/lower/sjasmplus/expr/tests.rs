@@ -6,6 +6,23 @@ use crate::ast::{Line, SourceFile, Statement};
 use crate::measured_sjasmplus::SJASMPLUS_EXPRESSIONS;
 use crate::parse;
 
+/// Nothing is defined.
+struct Nothing;
+
+impl Known for Nothing {
+    fn defined(&self, _: &str) -> bool {
+        false
+    }
+
+    fn value(&self, _: &str) -> Option<i64> {
+        None
+    }
+
+    fn pc(&self) -> Option<i64> {
+        None
+    }
+}
+
 /// The value of `source` as a `dd` operand, or why it has none: refused in
 /// parsing, lowering or evaluation.
 fn value_of(source: &str) -> Result<i64, String> {
@@ -26,7 +43,7 @@ fn value_of(source: &str) -> Result<i64, String> {
         return Err(format!("{} operands", operands.len()));
     };
     let expr = operand.expr().ok_or("no expression")?;
-    let ir = lower(&expr, &profile).map_err(|problem| problem.message)?;
+    let ir = lower(&expr, &profile, &Nothing).map_err(|problem| problem.message)?;
     ir.eval_with(&|_| None, Some(0), 0)
         .map_err(|error| error.to_string())
 }
