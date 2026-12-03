@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.29](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.28...lang198x-z80-asm-v0.3.29) - 2026-12-03
+
+### Added
+
+- *(lower)* warn of SjASMPlus labels named as operator words and of backslashes in file names
+
 ## [0.3.28](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.27...lang198x-z80-asm-v0.3.28) - 2026-12-03
 
 ### Added
