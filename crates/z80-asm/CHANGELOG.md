@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.21](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.20...lang198x-z80-asm-v0.3.21) - 2026-12-03
+
+### Added
+
+- *(lower)* make SjASMPlus's division by zero 0 until the last pass
+
 ## [0.3.20](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.19...lang198x-z80-asm-v0.3.20) - 2026-12-03
 
 ### Added
