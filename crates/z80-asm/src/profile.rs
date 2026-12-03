@@ -204,7 +204,9 @@ const SJASMPLUS_LEVELS: &[Level] = &[
         Word("LOW"),
         Word("HIGH"),
         Word("ABS"),
+        Word("U16"),
         Word("NOREL"),
+        Word("PAIR"),
     ]),
 ];
 
@@ -485,6 +487,12 @@ pub(crate) struct Grammar {
     /// Whether `?name` means `name`, so a label may share a word operator's
     /// name, as SjASMPlus's deprecated operator does.
     pub(crate) question_names: bool,
+    /// Whether a word operator counts only where a blank, a comment or the
+    /// line's end follows it, or `(` after a prefix word, as SjASMPlus's
+    /// `cmphstr` reads them: `low-5` is the label `low` minus 5. A prefix
+    /// word also takes `PAIR(hi,lo)`, `NOREL` before a primary only, and
+    /// the `DEFINED` word with its name in parentheses, as in `EXIST(x)`.
+    pub(crate) word_operator_breaks: bool,
     /// The directive that defines a structure, if the dialect has instances
     /// of one: a known structure's name, after any macro's, starts an
     /// instance, as in SjASMPlus.
@@ -1022,6 +1030,7 @@ impl Profile {
             memory_reads: false,
             page_operators: false,
             question_names: false,
+            word_operator_breaks: false,
             struct_directive: None,
         },
         warns_8080: false,
@@ -1144,6 +1153,7 @@ impl Profile {
             memory_reads: true,
             page_operators: true,
             question_names: true,
+            word_operator_breaks: true,
             struct_directive: Some("STRUCT"),
         },
         warns_8080: false,

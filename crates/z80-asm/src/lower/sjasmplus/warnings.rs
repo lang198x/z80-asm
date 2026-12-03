@@ -21,9 +21,11 @@ use lang198x_syntax::{SyntaxKind, SyntaxToken};
 
 use super::super::Warning;
 use super::super::directive::{data_string, writes_bytes};
+use super::expr::{lower, pair_low};
 use super::text;
-use crate::ast::{Line, Statement, View};
+use crate::ast::{self, Line, Statement, View};
 use crate::kinds;
+use crate::lower::expr::Known;
 use crate::profile::Profile;
 
 /// The warnings SjASMPlus gives for the quoted literals of `line`, in the
@@ -50,10 +52,14 @@ pub(crate) fn quoted(line: &Line, profile: &Profile) -> Vec<Warning> {
         .collect();
     let mut warnings = Vec::new();
     for (index, token) in tokens.iter().enumerate() {
+        let rest = |from: usize| code_from(&tokens[index..], from);
+        if token.kind() == kinds::QUESTION && token.parent().kind() == kinds::NAME_REF {
+            warnings.push(Warning::QuestionName(rest(0)));
+            continue;
+        }
         if token.kind() != kinds::STRING || token.parent().kind() != kinds::LITERAL {
             continue;
         }
-        let rest = |from: usize| code_from(&tokens[index..], from);
         for at in text::unknown_escapes(token.text()) {
             warnings.push(Warning::UnknownEscape(rest(at)));
         }
@@ -93,6 +99,31 @@ fn code_from(tokens: &[SyntaxToken], from: usize) -> String {
     }
     code.truncate(code.trim_end().len());
     code
+}
+
+/// The warnings `PAIR(hi,lo)` gives, by `check8`, for each value too wide
+/// for a byte, the high one first. A value not known yet gives none.
+pub(crate) fn pairs(line: &Line, profile: &Profile, known: &dyn Known) -> Vec<Warning> {
+    let mut warnings = Vec::new();
+    for unary in line
+        .syntax()
+        .descendants()
+        .filter_map(|element| element.into_node().and_then(ast::UnaryExpr::cast))
+    {
+        if !unary
+            .op()
+            .is_some_and(|op| op.text().eq_ignore_ascii_case("pair"))
+        {
+            continue;
+        }
+        for value in [unary.operand(), pair_low(&unary)].into_iter().flatten() {
+            let value = lower(&value, profile, known)
+                .ok()
+                .and_then(|ir| ir.eval_with(&|name| known.value(name), known.pc(), 0).ok());
+            warnings.extend(value.and_then(|value| truncated(value, 8)));
+        }
+    }
+    warnings
 }
 
 /// The warning `check8`, `check16` or `check24` gives for `value` where it

@@ -523,6 +523,68 @@ the other `SAVENEX` commands, `CSPECTMAP` without a name, and the other
 cases of `sjasmplus-savenex.json`, recorded on 1.21.0, were run again on
 1.24.0 and gave the same exits and the same files.
 
+### Warnings, `OPT w`, and what the audit found
+
+Asked for 2026-12-03 by Steve: the `--syntax=abfw` probe is to be covered,
+so `w` is to be honoured. `w` makes every warning an error, so this path
+must first give every warning SjASMPlus 1.24.0 gives for anything it
+accepts.
+
+An audit of every `Warning` and `WarningById` site in 1.24.0's source,
+each measured on SjASMPlus and on this path, found:
+
+- **26 warnings this path does not give** for source it accepts. Most
+  likely in real programs: `[fileorg]` (an `ORG` after bytes have gone to
+  the output), "Label has different value in pass 3" and its temporary
+  label form, `[opkeyword]` (a label named `low`, `and` and the like), and
+  `[fwdref]` (a label not yet defined in `IF` or `WHILE`). The rest are in
+  the runner (`ENDMODULE` missing, `UNDEFINE` of an unknown name, an empty
+  macro argument, `SLDOPT` swaps unpaired, `OPT pop` with nothing pushed,
+  `DEVICE` RAMTOP repeats) and in structures (a cut default, a misaligned
+  instance, a designed address without a label).
+- **Over-warning:** a `; <id>-ok` comment suppresses an ID warning in
+  SjASMPlus, and this path ignores it.
+- **Verdict mismatches, not about warnings:** source SjASMPlus accepts and
+  this path refused. `out (c),0` (fixed, #137); `ORG` outside 0 to $FFFF
+  (fixed, #138); an address running on past $FFFF, which SjASMPlus keeps
+  counting (to $10000 and beyond) where the walk wraps it, Asm198x's to
+  fix; and expression primaries step 2 left out.
+
+Expression primaries, measured: `ABS` and `NOREL` parse but lowering
+refuses them; `U16`, `SIZEOF`, `PAIR`, `EXIST`, `?name` and numbers with a
+fractional part (`1.5` is 1, warned of as `[decimaln]`) are not read;
+`{address}` memory reads and the `$$` page forms are read only in device
+mode. `SIZEOF` of a plain label is the distance to the next label.
+
+Order: the mismatches first, each with a verdict probe in Asm198x's
+corpus so the gate holds it; then `-ok` suppression; then the missing
+warnings, by where each is found (lowering, runner, walk); then `w`
+itself, which clears the last gate case.
+
+The first batch, the word operators, measured on 1.24.0 and its
+`parser.cpp`:
+
+- An operator word counts only where `cmphstr` lets it end: at a blank,
+  a comment or the line's end, or at `(` after a prefix word. `low-5` is
+  the label `low` minus 5; `8 mod(3)` is refused. PasmoNext reads its
+  words anywhere, so this is a grammar flag.
+- `ABS` is C's `abs` on 32 bits, so `abs $80000000` is itself; `U16`
+  keeps the low 16 bits; `NOREL` takes a primary only, so `norel -5` is
+  the label `norel` minus 5, and changes nothing without relocation,
+  which this path does not lower.
+- `PAIR(hi,lo)` is `hi<<8|lo`, each warned of by `check8`; with no `(`
+  after it, SjASMPlus refuses the line rather than read a label.
+- `EXIST name` and `EXIST(name)` are -1 for a label defined here or in an
+  earlier pass. Without a name or `(` after it, `exist` is a label.
+- `?name` reads `name`, with the deprecation warning quoting the line's
+  code from the `?`.
+
+Left for later, each needing more than lowering sees: `SIZEOF`, whose
+size for a plain label the label table tracks to the next label, `ORG`
+or module boundary; `{address}` and the `$$` page forms, which read the
+device's memory and pages; and fractional numbers, a lexer change in
+their own pull request.
+
 ## Measured start, 2026-12-02
 
 The gate (`crates/asm198x/tests/sjasmplus_lang198x.rs` in Asm198x) checks

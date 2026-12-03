@@ -95,6 +95,9 @@ pub enum Warning {
     NoData,
     /// `out (c),0`, which a CMOS Z80 runs as `out (c),255`.
     Out0,
+    /// SjASMPlus's `?name`, which it reads as `name` and warns will go. The
+    /// text is the line's code from the `?` on.
+    QuestionName(String),
 }
 
 impl Warning {
@@ -127,6 +130,9 @@ impl Warning {
             Self::NoData => "include data: requested to include no data (length=0)".to_owned(),
             Self::Out0 => {
                 "'out (c),0' is unstable, on CMOS based chips it does `out (c),255`".to_owned()
+            }
+            Self::QuestionName(rest) => {
+                format!("?<symbol> operator is deprecated and will be removed in v2.x: {rest}")
             }
         }
     }
@@ -460,6 +466,9 @@ pub fn line(
                 lowered
                     .warned
                     .extend(super::sjasmplus::warnings::quoted(syntax, profile));
+                lowered
+                    .warned
+                    .extend(super::sjasmplus::warnings::pairs(syntax, profile, known));
             }
             lowered
         })
