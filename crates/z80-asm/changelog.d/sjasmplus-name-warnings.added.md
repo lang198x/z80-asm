@@ -4,4 +4,4 @@
   `INCBIN`, `SAVEBIN`, `SAVETAP`, `SAVECPR`, `SAVENEX OPEN` or
   `CSPECTMAP` gives `[backslash]`, and becomes `/` in every file name, as
   SjASMPlus writes and reads them
-  ([#PR](https://github.com/lang198x/z80-asm/pull/PR)).
+  ([#145](https://github.com/lang198x/z80-asm/pull/145)).
