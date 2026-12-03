@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.19](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.18...lang198x-z80-asm-v0.3.19) - 2026-12-03
+
+### Added
+
+- *(lower)* print SjASMPlus's DISPLAY lines as SjASMPlus does
+- *(lower)* read SjASMPlus's temporary labels as SjASMPlus does
+- *(lower)* name SjASMPlus's labels and references as SjASMPlus does
+- *(lower)* read SjASMPlus's ORG, EQU, DEFL, = and ALIGN as SjASMPlus does
+
 ## [0.3.18](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.17...lang198x-z80-asm-v0.3.18) - 2026-12-03
 
 ### Added
