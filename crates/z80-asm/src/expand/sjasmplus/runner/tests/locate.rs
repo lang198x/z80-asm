@@ -109,3 +109,41 @@ fn a_span_the_runner_did_not_make_has_no_place() {
     assert_eq!(runner.locate(elsewhere), None);
     assert_eq!(runner.path(lang198x_syntax::FileId::new(9)), None);
 }
+
+#[test]
+fn a_problem_at_the_end_of_a_line_is_placed_just_after_it() {
+    // `ld a,` wants a value after the comma, where the line has ended.
+    let files: HashMap<&str, &str> = [
+        ("main.asm", " nop\n ld a,\n include \"x.inc\"\n"),
+        ("x.inc", " nop\n\n  ld b,\n"),
+    ]
+    .into_iter()
+    .collect();
+    let mut runner = Runner::new(
+        "main.asm",
+        files["main.asm"],
+        Vec::new(),
+        |path: &str| files.get(path).map(|text| (*text).to_owned()),
+        Profile::SJASMPLUS_1_24_0,
+        Defines::default(),
+    )
+    .expect("a SjASMPlus profile");
+    let mut host = TestHost::default();
+    while runner.next_line(&mut host).is_some() {}
+    let placed: Vec<(String, u32, u32)> = runner
+        .diagnostics()
+        .into_iter()
+        .filter(|(_, diagnostic)| diagnostic.range().is_empty())
+        .map(|(text, diagnostic)| {
+            let at = runner
+                .locate(Span::new(text, diagnostic.range()))
+                .expect("a place");
+            let file = runner.path(at.file).expect("a file").to_owned();
+            (file, at.line, at.column)
+        })
+        .collect();
+    assert_eq!(
+        placed,
+        [("main.asm".to_owned(), 2, 7), ("x.inc".to_owned(), 3, 8)]
+    );
+}
