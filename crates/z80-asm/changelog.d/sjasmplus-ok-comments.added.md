@@ -4,4 +4,4 @@
   `//`, so on a line split at colons only the last statement has it, and a
   macro's lines keep their own. `Warning::id` gives each warning's
   SjASMPlus name, where it has one
-  ([#PR](https://github.com/lang198x/z80-asm/pull/PR)).
+  ([#143](https://github.com/lang198x/z80-asm/pull/143)).
