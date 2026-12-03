@@ -11,7 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- *(expand)* place a problem at the end of a SjASMPlus line
+- **A problem at the end of a SjASMPlus line now has a place.** An empty
+  span where a value was expected, as after `ld a,`, covers no byte a file
+  holds, so `Runner::locate` found nothing and the assembler reported it
+  nowhere. It is now placed just after the line's last character
+  ([#130](https://github.com/lang198x/z80-asm/pull/130)).
 
 ## [0.3.22](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.21...lang198x-z80-asm-v0.3.22) - 2026-12-03
 
