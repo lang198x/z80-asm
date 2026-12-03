@@ -255,6 +255,8 @@ pub struct Runner<L> {
     macros: HashMap<String, Rc<Macro>>,
     /// The block comments substitution has open, SjASMPlus's `comlin`.
     comments: u32,
+    /// The comment the line being run ends with, from its `;` or `//`.
+    line_comment: Option<String>,
     frames: Vec<Frame>,
     /// Whether a `LUA` block is being skipped.
     lua: bool,
@@ -324,6 +326,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             known: Known::default(),
             macros: HashMap::new(),
             comments: 0,
+            line_comment: None,
             frames: vec![Frame {
                 source: Source::File,
                 blocks: Vec::new(),
@@ -637,7 +640,8 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
         if substituted.text.is_empty() {
             return;
         }
-        let line_comment = substituted.line_comment;
+        let line_comment = substituted.line_comment.is_some();
+        self.line_comment = substituted.line_comment;
         // A copy is only its own text, so it reads no further lines.
         let text = if raw.copy {
             substituted.text
@@ -930,7 +934,8 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
         .with_running(self.running())
         .with_naming(Rc::new(self.naming()))
         .with_syntax(self.syntax)
-        .with_device(self.device);
+        .with_device(self.device)
+        .with_comment(self.line_comment.clone());
         let line = match instance {
             Some(structure) => line.with_structure(super::structure::Use::Instance(structure)),
             None => line,
