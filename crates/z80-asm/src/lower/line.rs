@@ -102,6 +102,12 @@ pub enum Warning {
     /// throws away: `1.5` is 1. The text is the line's code from the
     /// number on.
     DecimalPart(String),
+    /// A SjASMPlus label named as one of its operator words, such as
+    /// `low` or `XOR`. The text is the label's full name.
+    OpKeyword(String),
+    /// A `\` in a file name, which SjASMPlus turns into `/`. The text is
+    /// the name as written.
+    Backslash(String),
 }
 
 impl Warning {
@@ -116,6 +122,8 @@ impl Warning {
             Self::Fake(_) => Some("fake"),
             Self::Out0 => Some("out0"),
             Self::DecimalPart(_) => Some("decimaln"),
+            Self::OpKeyword(_) => Some("opkeyword"),
+            Self::Backslash(_) => Some("backslash"),
             _ => None,
         }
     }
@@ -154,6 +162,14 @@ impl Warning {
                 format!("?<symbol> operator is deprecated and will be removed in v2.x: {rest}")
             }
             Self::DecimalPart(rest) => format!("decimal part is ignored: {rest}"),
+            Self::OpKeyword(name) => format!(
+                "Label collides with one of the operator keywords, try capitalizing it or other \
+                 name: {name}"
+            ),
+            Self::Backslash(name) => format!(
+                "File name contains \\, use / instead (\\ fails on most of the supported \
+                 platforms): {name}"
+            ),
         }
     }
 }
@@ -374,8 +390,15 @@ pub fn line(
         message: None,
         warned: Vec::new(),
     };
+    // SjASMPlus warns of a label named as an operator word.
+    let keyword = |name: Option<&String>| {
+        name.filter(|name| profile.is_sjasmplus() && super::sjasmplus::warnings::is_keyword(name))
+            .map(|name| Warning::OpKeyword(name.clone()))
+    };
     if line.label_only() {
-        return Ok(only_label());
+        let mut lowered = only_label();
+        lowered.warned.extend(keyword(label.as_ref()));
+        return Ok(lowered);
     }
     if line.in_struct() {
         return directive::field(syntax, profile, known)
@@ -489,6 +512,11 @@ pub fn line(
                 lowered
                     .warned
                     .extend(super::sjasmplus::warnings::pairs(syntax, profile, known));
+                let defined = match line.structure() {
+                    Some(Use::Defined(structure)) => Some(&structure.name),
+                    _ => label.as_ref(),
+                };
+                lowered.warned.extend(keyword(defined));
                 let comment = line.comment().unwrap_or_default();
                 lowered
                     .warned

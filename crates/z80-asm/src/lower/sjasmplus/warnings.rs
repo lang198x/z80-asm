@@ -117,6 +117,33 @@ fn code_from(tokens: &[SyntaxToken], from: usize) -> String {
     code
 }
 
+/// Whether `name` is one of the operator words SjASMPlus reserves in its
+/// label table, all lower or all upper case, so that defining a label of
+/// that full name warns.
+pub(crate) fn is_keyword(name: &str) -> bool {
+    const KEYWORDS: [&str; 15] = [
+        "abs", "and", "exist", "high", "low", "mod", "norel", "not", "or", "pair", "shl", "shr",
+        "sizeof", "u16", "xor",
+    ];
+    KEYWORDS
+        .iter()
+        .any(|keyword| name == *keyword || name == keyword.to_ascii_uppercase())
+}
+
+/// `name` with each `\` turned into `/`, as SjASMPlus's `SJ_FixSlashes`
+/// does, and the warning it gives where `warn`. `LABELSLIST` reads its
+/// name in the first pass only, where the warning is not shown.
+pub(crate) fn fix_slashes(name: String, warn: bool, warned: &mut Vec<Warning>) -> String {
+    if !name.contains('\\') {
+        return name;
+    }
+    let fixed = name.replace('\\', "/");
+    if warn {
+        warned.push(Warning::Backslash(name));
+    }
+    fixed
+}
+
 /// Whether `comment` silences `warning`, as SjASMPlus's `suppressedById`
 /// reads it: the warning's name then `-ok` anywhere in it, in that case,
 /// as in `; out0-ok`. For `fake`, the name alone is enough.

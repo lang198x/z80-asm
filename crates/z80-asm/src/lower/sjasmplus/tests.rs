@@ -762,6 +762,7 @@ fn org_cuts_an_address_to_16_bits_with_a_warning() {
 }
 
 mod device;
+mod named;
 mod ok;
 mod opt;
 mod save;

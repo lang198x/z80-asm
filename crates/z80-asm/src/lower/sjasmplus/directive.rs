@@ -19,7 +19,7 @@ use super::super::expr::{Known, Problem};
 use super::super::instruction::{low_byte, meaningful_tokens};
 use super::super::{Item, Lowered, Warning};
 use super::text;
-use super::warnings::truncated;
+use super::warnings::{fix_slashes, truncated};
 use crate::ast::{self, Operand, View};
 use crate::expand::sjasmplus::devices::{self, Device};
 use crate::expand::sjasmplus::{Naming, names};
@@ -164,14 +164,15 @@ pub(crate) fn lower(
                     "{word} only allowed in real device emulation mode (See DEVICE)"
                 )));
             }
-            match word {
+            let op = match word {
                 "SAVEBIN" => lowering.save_bin()?,
                 "SAVETAP" => lowering.save_tap()?,
                 "SAVECPR" => lowering.save_cpr()?,
                 _ => lowering.symbol_map(word)?,
-            }
+            };
+            save::fixed_names(op, &mut warned)
         }
-        "SAVENEX" => lowering.save_nex()?,
+        "SAVENEX" => save::fixed_names(lowering.save_nex()?, &mut warned),
         "SLDOPT" => {
             lowering.sld_opt()?;
             return Ok(label_only(label));
@@ -769,6 +770,7 @@ impl Lowering<'_> {
         warned: &mut Vec<Warning>,
     ) -> Result<Operation, Problem> {
         let (name, rest) = self.file_name()?;
+        let name = fix_slashes(name, true, warned);
         let pieces = self.after_name(&rest)?;
         if pieces.len() > 2 {
             return Err(self.problem("Unexpected: after <length>"));

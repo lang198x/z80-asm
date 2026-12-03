@@ -8,7 +8,58 @@
 use asm198x_ir::{ArtifactFormat, Expr as Ir, NexCommand, Operation, TapeKind};
 
 use super::super::super::expr::Problem;
+use super::super::warnings::fix_slashes;
 use super::Lowering;
+use crate::lower::Warning;
+
+/// `op` with each `\` in the file name it writes turned into `/`, warned
+/// of as SjASMPlus warns, except for `LABELSLIST`.
+pub(super) fn fixed_names(op: Operation, warned: &mut Vec<Warning>) -> Operation {
+    match op {
+        Operation::SaveRaw {
+            name,
+            start,
+            length,
+        } => Operation::SaveRaw {
+            name: fix_slashes(name, true, warned),
+            start,
+            length,
+        },
+        Operation::SaveTape {
+            file,
+            kind,
+            name,
+            start,
+            length,
+        } => Operation::SaveTape {
+            file: fix_slashes(file, true, warned),
+            kind,
+            name,
+            start,
+            length,
+        },
+        Operation::SaveCpr { name, pages } => Operation::SaveCpr {
+            name: fix_slashes(name, true, warned),
+            pages,
+        },
+        Operation::SymbolMap {
+            name,
+            format,
+            virtual_labels,
+        } => Operation::SymbolMap {
+            name: fix_slashes(name, format != ArtifactFormat::LabelsList, warned),
+            format,
+            virtual_labels,
+        },
+        Operation::SaveNex(NexCommand::Open { name, values }) => {
+            Operation::SaveNex(NexCommand::Open {
+                name: fix_slashes(name, true, warned),
+                values,
+            })
+        }
+        other => other,
+    }
+}
 
 impl Lowering<'_> {
     /// The file name the operands start with, as `GetDelimitedStringEx`
