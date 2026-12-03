@@ -301,3 +301,113 @@ fn a_byte_is_handed_on_whole_for_the_assembler_to_cut() {
     };
     assert_eq!(eval(&bytes[0]), Ok(300));
 }
+
+/// Why `source`, one line, is refused.
+fn refused(source: &str) -> String {
+    let profile = Profile::SJASMPLUS_1_24_0;
+    let text = format!("{source}\n");
+    let mut runner = Runner::new(
+        "main.asm",
+        &text,
+        Vec::new(),
+        |_: &str| None,
+        profile,
+        Defines::default(),
+    )
+    .expect("the runner starts");
+    let active = runner.next_line(&mut Plain).expect("one line");
+    match line(&active, &profile, Cpu::Z80, &Nothing, &mut |_| None) {
+        Ok(_) => panic!("{source} lowered"),
+        Err(diagnostic) => diagnostic.message().to_owned(),
+    }
+}
+
+#[test]
+fn org_defines_its_label_at_the_address_before_it() {
+    // Measured on SjASMPlus 1.24.0: ` org 5` then `x org 7` then `dw x`
+    // writes 5, so the label comes first, then the new address.
+    let profile = Profile::SJASMPLUS_1_24_0;
+    let mut runner = Runner::new(
+        "main.asm",
+        "x org 7\n",
+        Vec::new(),
+        |_: &str| None,
+        profile,
+        Defines::default(),
+    )
+    .expect("the runner starts");
+    let active = runner.next_line(&mut Plain).expect("one line");
+    let lowered = line(&active, &profile, Cpu::Z80, &Nothing, &mut |_| None).expect("it lowers");
+    let [first, second] = lowered.items.as_slice() else {
+        panic!("a label, then the origin");
+    };
+    assert_eq!(first.label.as_deref(), Some("x"));
+    assert!(first.op.is_none());
+    assert!(second.label.is_none());
+    let Some(Operation::Org(address)) = &second.op else {
+        panic!("an origin");
+    };
+    assert_eq!(eval(address), Ok(7));
+    // Measured: anything after the address is refused.
+    assert!(refused(" org 5,1").starts_with("Unexpected"));
+    assert!(refused(" org").starts_with("[ORG] Syntax error"));
+}
+
+#[test]
+fn align_takes_a_power_of_two_and_skips_without_a_fill() {
+    // Measured on SjASMPlus 1.24.0: `align` alone is 4, a fill byte fills,
+    // and the modulus is a power of two from 1 to 32768.
+    for (source, modulus, fill) in [
+        (" align", 4, &[][..]),
+        (" align 1", 1, &[]),
+        (" align 32768", 32768, &[]),
+        (" align 4,$ff", 4, &[0xFF]),
+    ] {
+        let ops = lowered(source);
+        let [
+            Operation::AlignTo {
+                modulus: m,
+                fill: f,
+            },
+        ] = ops.as_slice()
+        else {
+            panic!("{source}: one alignment");
+        };
+        assert_eq!((*m, f.as_slice()), (modulus, fill), "{source}");
+    }
+    for source in [" align 3", " align 0", " align -4", " align 65536"] {
+        assert!(
+            refused(source).starts_with("[ALIGN] Illegal align:"),
+            "{source}"
+        );
+    }
+    for source in [" align 4,256", " align 4,-1"] {
+        assert!(
+            refused(source).starts_with("[ALIGN] Illegal align fill-byte"),
+            "{source}"
+        );
+    }
+    assert!(refused(" align 4,1,2").starts_with("Unexpected"));
+}
+
+#[test]
+fn equ_defines_once_and_defl_and_equals_again() {
+    for (source, again) in [
+        ("x equ 5", false),
+        ("x .equ 5", false),
+        ("x defl 5", true),
+        ("x .defl 5", true),
+        ("x = 5", true),
+    ] {
+        let ops = lowered(source);
+        match (ops.as_slice(), again) {
+            ([Operation::Equ(value)], false) | ([Operation::Set(value)], true) => {
+                assert_eq!(eval(value), Ok(5), "{source}");
+            }
+            _ => panic!("{source}"),
+        }
+    }
+    // Measured: a name is needed, and one value.
+    assert!(refused(" equ 5").starts_with("Unrecognized instruction"));
+    assert!(refused("x equ").starts_with("Expression error"));
+}

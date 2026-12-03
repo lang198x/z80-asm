@@ -35,10 +35,15 @@ pub(crate) fn lower(
     known: &dyn Known,
     binaries: &mut dyn FnMut(&str) -> Option<Vec<u8>>,
 ) -> Result<Lowered, Problem> {
-    let keyword = directive
-        .keyword()
-        .map(|t| t.text().to_ascii_uppercase())
-        .ok_or_else(|| Problem::at(directive, "expected a directive"))?;
+    // `label = value` has no word, only its `=`.
+    let assignment = meaningful_tokens(directive.syntax())
+        .first()
+        .is_some_and(|token| token.kind() == kinds::EQ);
+    let keyword = match directive.keyword() {
+        _ if assignment => "=".to_owned(),
+        Some(token) => token.text().to_ascii_uppercase(),
+        None => return Err(Problem::at(directive, "expected a directive")),
+    };
     let lowering = Lowering {
         directive,
         profile,
@@ -86,11 +91,15 @@ pub(crate) fn lower(
                 ),
             }
         }
-        // Step 3b gives these SjASMPlus's rules, step 3d structures and
-        // step 4 the `SAVE` family; until then they are read as before.
-        "EQU" | "DEFL" | "ORG" | "ALIGN" | "INCBIN" | "END" | "STRUCT" | "ENDS" | "SAVEBIN"
-            if !keyword.starts_with('.') =>
-        {
+        // `dirORG`: the line's label takes the address before it.
+        "ORG" => return lowering.org(label),
+        // `EQU` defines a name once; `DEFL` and `=` again and again.
+        "EQU" | "DEFL" | "=" => return lowering.assignment(keyword.trim_start_matches('.'), label),
+        // `dirALIGN`.
+        "ALIGN" => lowering.align()?,
+        // Step 3d gives these SjASMPlus's rules for structures, and step 4
+        // the rest; until then they are read as before.
+        "INCBIN" | "END" | "STRUCT" | "ENDS" | "SAVEBIN" if !keyword.starts_with('.') => {
             return pasmonext::lower(directive, label, profile, known, binaries);
         }
         _ => {
@@ -187,6 +196,89 @@ impl Lowering<'_> {
             return Err(self.problem("Expression expected"));
         }
         Ok(())
+    }
+
+    /// Fails unless there is exactly one operand, as SjASMPlus's
+    /// `Unexpected` refuses anything after it; `missing` is its message
+    /// for none.
+    fn one(&self, missing: &str) -> Result<&Operand, Problem> {
+        match self.operands.as_slice() {
+            [] => Err(self.problem(missing)),
+            [only] => Ok(only),
+            [_, rest @ ..] => Err(self.problem(format!(
+                "Unexpected: ,{}",
+                rest.iter()
+                    .map(|operand| operand.syntax().text().to_string())
+                    .collect::<Vec<_>>()
+                    .join(",")
+            ))),
+        }
+    }
+
+    /// `dirORG`: an address SjASMPlus needs as it reads the line. The
+    /// line's label is defined first, at the address before.
+    fn org(&self, label: Option<String>) -> Result<Lowered, Problem> {
+        let address = self.one("[ORG] Syntax error in <address>:")?;
+        let address = self.required(&self.value(address)?)?;
+        let mut items: Vec<Item> = label
+            .map(|name| Item {
+                label: Some(name),
+                op: None,
+            })
+            .into_iter()
+            .collect();
+        items.push(Item {
+            label: None,
+            op: Some(Operation::Org(Ir::Num(address))),
+        });
+        Ok(Lowered::of(items))
+    }
+
+    /// `name EQU value`, `name DEFL value` or `name = value`: the name the
+    /// line's label gives takes the value, once for `EQU`, and again on
+    /// each line for the others.
+    fn assignment(&self, keyword: &str, label: Option<String>) -> Result<Lowered, Problem> {
+        let Some(name) = label else {
+            return Err(self.problem(format!("Unrecognized instruction: {keyword}")));
+        };
+        let value = self.value(self.one("Expression error:")?)?;
+        let op = if keyword == "EQU" {
+            Operation::Equ(value)
+        } else {
+            Operation::Set(value)
+        };
+        Ok(Lowered::of(vec![Item {
+            label: Some(name),
+            op: Some(op),
+        }]))
+    }
+
+    /// `dirALIGN`: a power of two from 1 to 32768, 4 if none is given, and
+    /// a fill byte. Both are needed as the line is read. Without a fill,
+    /// SjASMPlus skips the bytes, which a raw file holds as zeros.
+    fn align(&self) -> Result<Operation, Problem> {
+        if self.operands.len() > 2 {
+            return Err(self.problem("Unexpected: after the fill byte"));
+        }
+        let text = self.raw_text();
+        let modulus = match self.operands.first() {
+            Some(operand) => self.required(&self.value(operand)?)?,
+            None => 4,
+        };
+        if !(1..=32768).contains(&modulus) || modulus & (modulus - 1) != 0 {
+            return Err(self.problem(format!("[ALIGN] Illegal align: {text}")));
+        }
+        let fill = match self.operands.get(1) {
+            Some(operand) => {
+                let fill = self.required(&self.value(operand)?)?;
+                let byte = u8::try_from(fill).map_err(|_| {
+                    self.problem(format!("[ALIGN] Illegal align fill-byte: {text}"))
+                })?;
+                vec![byte]
+            }
+            None => Vec::new(),
+        };
+        Ok(Operation::AlignTo { modulus, fill })
     }
 
     /// `dirWORD`, `dirDWORD` and `dirD24`: each operand a value, at most
