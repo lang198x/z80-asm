@@ -4,4 +4,4 @@
   `ENDM` ending a `DUP`, `REPT` or `WHILE` body, and a module left open
   when the source ends. `Warning` is now also at `expand::Warning`, and
   builds without the `ir` feature
-  ([#PR](https://github.com/lang198x/z80-asm/pull/PR)).
+  ([#149](https://github.com/lang198x/z80-asm/pull/149)).
