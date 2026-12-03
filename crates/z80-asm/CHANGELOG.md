@@ -11,8 +11,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- *(lexer)* read a SjASMPlus number's decimal part
-- *(lower)* read SjASMPlus's ABS, U16, NOREL, PAIR, EXIST and ?name
+- **SjASMPlus's `ABS`, `U16`, `NOREL`, `PAIR(hi,lo)`, `EXIST` and
+  `?name`,** each as SjASMPlus 1.24.0 reads it: `EXIST` may put its name
+  in parentheses, `PAIR` warns of a value too wide for a byte, and `?name`
+  warns that it is deprecated. An operator word now counts only where a
+  blank, a comment, the line's end or, after a prefix word, `(` follows
+  it, so `low-5` is the label `low` minus 5
+  ([#140](https://github.com/lang198x/z80-asm/pull/140)).
+- **A SjASMPlus number's decimal part,** read and thrown away as SjASMPlus
+  1.24.0 does: `1.5` is 1, warned of as `decimal part is ignored`. Its
+  digits must be in the number's base, and after a suffix letter that sets
+  the base, as in `12h.5`, the `.` is not part of the number
+  ([#141](https://github.com/lang198x/z80-asm/pull/141)).
 
 ## [0.3.26](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.25...lang198x-z80-asm-v0.3.26) - 2026-12-03
 
