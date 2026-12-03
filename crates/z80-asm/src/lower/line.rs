@@ -88,6 +88,11 @@ pub enum Warning {
     /// A fake instruction, under SjASMPlus's `OPT --syntax=f`: `ld bc,de`.
     /// The text is the instruction as written.
     Fake(String),
+    /// SjASMPlus's `SLOT` or `PAGE` with no `DEVICE`, which does nothing.
+    /// The text is the directive's name.
+    DeviceOnly(String),
+    /// An `INCBIN` that asks for no bytes.
+    NoData,
 }
 
 impl Warning {
@@ -114,6 +119,10 @@ impl Warning {
                 format!("value 0x{whole:X} is truncated to {bits}bit value: 0x{kept:0digits$X}")
             }
             Self::Fake(instruction) => format!("Fake instruction: {instruction}"),
+            Self::DeviceOnly(word) => {
+                format!("{word} only allowed in real device emulation mode (See DEVICE)")
+            }
+            Self::NoData => "include data: requested to include no data (length=0)".to_owned(),
         }
     }
 }
@@ -297,6 +306,14 @@ pub fn line(
     binaries: &mut dyn FnMut(&str) -> Option<Vec<u8>>,
 ) -> Result<Lowered, Diagnostic> {
     let syntax = line.line();
+    // `DEVICE ZXSPECTRUMNEXT` turns on the Next's instructions.
+    let next_profile;
+    let (profile, cpu) = if line.syntax().is_some_and(|options| options.next) {
+        next_profile = profile.with_zxnext();
+        (&next_profile, Cpu::Z80N)
+    } else {
+        (profile, cpu)
+    };
     // SjASMPlus names the line's label and the names it uses under the
     // module, the last label and the macro call its runner says it is in.
     let named = line.naming().map(|naming| Named { known, naming });
@@ -392,6 +409,7 @@ pub fn line(
                     profile,
                     known,
                     line.naming(),
+                    line.device(),
                     binaries,
                 )
             }

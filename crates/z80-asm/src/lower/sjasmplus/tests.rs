@@ -713,5 +713,6 @@ fn a_division_by_zero_is_zero_until_the_last_pass() {
     assert_eq!(noted(" display /d,10/5", &last), Ok("2".to_owned()));
 }
 
+mod device;
 mod opt;
 mod structures;
