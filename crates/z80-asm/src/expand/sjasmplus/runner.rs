@@ -378,13 +378,19 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             matches!(traced.text(), TextId::File(_)).then_some(traced)
         };
         let start = span.range().start();
-        let traced = from_file(start, 0).or_else(|| {
+        let within = from_file(start, 0).or_else(|| {
             (start.get()..span.range().end().get()).find_map(|at| from_file(TextSize::new(at), 1))
-        })?;
+        });
+        // An empty span at the end of a line, where a value was expected,
+        // covers no byte a file holds: it is just after the line's last.
+        let (traced, after) = match within {
+            Some(traced) => (traced, 0),
+            None => (from_file(TextSize::new(start.get().checked_sub(1)?), 1)?, 1),
+        };
         let TextId::File(file) = traced.text() else {
             return None;
         };
-        let offset = traced.range().start().to_usize();
+        let offset = traced.range().start().to_usize() + after;
         let computed;
         let starts = match self.line_starts.get(&file) {
             Some(starts) => starts,
