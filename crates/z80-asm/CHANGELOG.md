@@ -11,10 +11,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- *(lower)* print SjASMPlus's DISPLAY lines as SjASMPlus does
-- *(lower)* read SjASMPlus's temporary labels as SjASMPlus does
-- *(lower)* name SjASMPlus's labels and references as SjASMPlus does
-- *(lower)* read SjASMPlus's ORG, EQU, DEFL, = and ALIGN as SjASMPlus does
+- **SjASMPlus's `ORG`, `EQU`, `DEFL`, `=` and `ALIGN`, as SjASMPlus 1.24.0
+  reads them,** each with a leading dot too, rather than through PasmoNext's
+  rules. `ORG`'s label is defined at the address before it, `ALIGN` takes a
+  power of two, 4 if none is given, and skips the bytes without a fill
+  byte, and `.EQU` now lowers ([#121](https://github.com/lang198x/z80-asm/pull/121)).
+- **SjASMPlus's names, as SjASMPlus 1.24.0 gives them.** `MODULE`,
+  `ENDMODULE` and `ENDMOD` nest modules; a label is qualified under the
+  module, the last plain label or the macro call, with `@`, `!` and `@.`
+  read as SjASMPlus reads them; and each name a line uses is found by
+  SjASMPlus's search, a module's own name before a global one. Temporary
+  labels (`1`, `1B`, `1F`) work in jumps, and any word in an expression is
+  a name. The SjASMPlus runner gives each line its naming, and the new
+  `Known::resolve` lets a host's names follow it; `Label::name` now gives a
+  temporary label's digits ([#122](https://github.com/lang198x/z80-asm/pull/122)).
+- **SjASMPlus's `DISPLAY`, as SjASMPlus 1.24.0 prints it.** Each value is
+  printed as the option before it asks (`/H`, `/D`, `/A`, `/B` or `/C`),
+  and the line becomes a note the assembler passes on
+  ([#124](https://github.com/lang198x/z80-asm/pull/124)).
 
 ## [0.3.18](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.17...lang198x-z80-asm-v0.3.18) - 2026-12-03
 
