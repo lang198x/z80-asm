@@ -4,4 +4,4 @@
   member offsets and writes each instance: defaults or initialisers
   (nested, across lines or without braces), member labels, and `= address`
   instances that label without writing
-  ([#PR](https://github.com/lang198x/z80-asm/pull/PR)).
+  ([#125](https://github.com/lang198x/z80-asm/pull/125)).
