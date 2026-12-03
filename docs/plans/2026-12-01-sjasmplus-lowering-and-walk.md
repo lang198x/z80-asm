@@ -91,8 +91,8 @@ measured by how much of the named list it clears.
    `EQU`, `DEFL`, `=`, `END`, `MODULE` and `@`, structures and instances.
    The three passes and their two warnings live in the walk.
 4. **The device and output.** `DEVICE`, `SLOT`, `PAGE`, the `SAVE` words
-   the old layer supports, `CSPECTMAP`, `LABELSLIST`, `ASSERT`, `DISPLAY`,
-   `INCBIN`.
+   the old layer supports, `CSPECTMAP`, `LABELSLIST`, `DISPLAY` and
+   `INCBIN`. (`ASSERT` moved to 3a, where the data fixtures need it.)
 5. **Lua,** through the runner's blocks and Asm198x's sandbox.
 6. **The switch,** once the named list is empty: the walk becomes the
    default for `sjasmplus` and `z80n` in the library, CLI and web shell;
@@ -247,6 +247,45 @@ stops matching. Each part is a z80-asm release that Asm198x then takes.
   `division`, and `local_pc` once 3c lands: what SjASMPlus does with a
   value that settles only on a later pass, under
   `forward-conditions-and-passes.md`.
+
+### 3a in detail
+
+Measured on SjASMPlus 1.24.0, 2026-12-03, and read in `GetBytes`,
+`GetBits` and `GetBytesHexaText` in `reader.cpp` and the `dir` routines in
+`directives.cpp`. `lower/sjasmplus/directive.rs` is SjASMPlus's table; it
+hands `EQU`, `DEFL`, `ORG`, `ALIGN`, `INCBIN`, `END`, `STRUCT`, `ENDS` and
+`SAVEBIN` to PasmoNext's table by name until 3b, 3d and step 4 give them
+their own rules, and everything else is not lowered yet.
+
+- **A value goes on whole,** so the assembler cuts it with `check8`'s,
+  `check16`'s or `check24`'s warning once it is known. That holds for
+  instruction operands too: the shared lowering kept a SjASMPlus byte's low
+  bits first, as PasmoNext does silently, so no byte was ever warned of.
+  Two places check one value and write another, so lowering cuts and warns
+  there itself: `ABYTE` checks its offset and each value but writes their
+  sum, and `BLOCK` checks its fill once but writes it many times.
+- **Strings.** A string standing alone is its bytes; a one-byte string
+  followed by more is a value (`db "a"+1`), and a longer one followed by
+  more is refused. `DC` sets bit 7 of each string's last byte, but a single
+  character in apostrophes is not a string to it. `DZ` ends the line with a
+  0, and an empty line of bytes is "no arguments".
+- **`ABYTE`'s offset** is as long an expression as reads: `abyte 1 -1` is
+  the offset 0 with no bytes, refused.
+- **`BLOCK`, `DS` and `DEFS`:** a count needed now, then bytes as `DB`
+  reads them, the last filling the rest; bytes past the count are dropped
+  with SjASMPlus's `init data for block truncated` warning.
+- **`DH` and `DG`** take quoted or unquoted text, a pair of hex digits or
+  eight bit characters a byte. At most 128 bytes or values to a line.
+- **`ASSERT`** joins 3a: 883 of the data fixtures' cases check their bytes
+  with it. One value, checked on the last pass, with anything after a comma
+  skipped; it fails with the text after the keyword, as SjASMPlus quotes it.
+
+Not yet: `DG`'s two warnings, which SjASMPlus gives once a pass and once a
+run, and so need state no single line has; and a negative `BLOCK`, which
+moves the address back with a warning, refused as not lowered yet until
+3b's layout. With 3a, the gate's list falls from 1,502 to 191, with no case
+newly differing: 65 for step 3 and 126 for step 4, of which `DISPLAY` is
+117. One step-3 case is `MOD`, an expression operator step 2 missed.
 
 3a and 3b follow step 2's agreed shape. 3c and 3d need their own design
 first, because names and structures depend on lines before: each needs a
