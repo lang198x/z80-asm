@@ -734,6 +734,33 @@ fn out_c_0_is_ed_71_and_warned_of_as_unstable() {
     assert_eq!(written("out (c),a"), Ok("ed79".to_owned()));
 }
 
+#[test]
+fn org_cuts_an_address_to_16_bits_with_a_warning() {
+    // Measured: `org $10000` and `org -1` assemble at 0 and $FFFF, each with
+    // `check16u`'s warning.
+    assert_eq!(
+        warned(" org $10000"),
+        Ok(vec![
+            "value 0x10000 is truncated to 16bit value: 0x0000".to_owned()
+        ])
+    );
+    assert_eq!(
+        warned(" org -1"),
+        Ok(vec![
+            "value 0xFFFFFFFF is truncated to 16bit value: 0xFFFF".to_owned()
+        ])
+    );
+    let addresses: Vec<_> = [" org $10000", " org -1", " org $ffff"]
+        .iter()
+        .map(|program| match lowered(program).as_slice() {
+            [Operation::Org(address)] => eval(address),
+            _ => Err("one ORG".to_owned()),
+        })
+        .collect();
+    assert_eq!(addresses, [Ok(0), Ok(0xFFFF), Ok(0xFFFF)]);
+    assert_eq!(warned(" org $ffff"), Ok(Vec::new()));
+}
+
 mod device;
 mod opt;
 mod save;
