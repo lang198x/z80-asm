@@ -7,6 +7,7 @@ use super::expr::{self, Known, Problem};
 use super::{Cpu, Quirk, directive, instruction};
 use crate::ast::{self, Statement, View};
 use crate::expand::ActiveLine;
+use crate::expand::sjasmplus::structure::Use;
 use crate::expand::sjasmplus::{Naming, names};
 use crate::kinds;
 use crate::profile::Profile;
@@ -333,59 +334,69 @@ pub fn line(
             })
             .map_err(|problem| at_line(line, problem));
     }
-    let lowered = match syntax.statement() {
-        None => Ok(only_label()),
-        // SjASMPlus may turn one instruction into several: a fake, or one
-        // repeated for each operand. The label takes the first.
-        Some(Statement::Instruction(instruction)) if profile.is_sjasmplus() => {
-            super::sjasmplus::instruction::lower(&instruction, profile, cpu, known).map(
-                |(real, warned)| {
-                    let items = real
-                        .into_iter()
-                        .enumerate()
-                        .map(|(at, lowered)| Item {
-                            label: if at == 0 { label.clone() } else { None },
-                            op: Some(lowered.op),
-                        })
-                        .collect();
-                    Lowered {
-                        warned,
-                        ..Lowered::of(items)
-                    }
-                },
-            )
+    // A SjASMPlus structure the runner found: its `ENDS`, or an instance.
+    let structure = line.structure().map(|used| match used {
+        Use::Defined(structure) => Ok(super::sjasmplus::structure::defined(structure)),
+        Use::Instance(structure) => {
+            super::sjasmplus::structure::instance(syntax, structure, label.clone(), profile, known)
         }
-        Some(Statement::Instruction(instruction)) => {
-            instruction::lower(&instruction, profile, cpu, known).map(|lowered| Lowered {
-                quirks: lowered.quirks,
-                message: (profile.warns_8080() && !instruction::is_8080(&lowered.op, cpu))
-                    .then(|| Message::Warning(NOT_8080.to_owned())),
-                ..Lowered::of(vec![Item {
-                    label: label.clone(),
-                    op: Some(lowered.op),
-                }])
-            })
-        }
-        Some(Statement::Directive(d)) if profile.is_sjasmplus() => {
-            super::sjasmplus::directive::lower(
-                &d,
-                label.clone(),
-                profile,
-                known,
-                line.naming(),
-                binaries,
-            )
-        }
-        Some(Statement::Directive(d)) => {
-            directive::lower(&d, label.clone(), profile, known, binaries)
-        }
-        Some(Statement::MacroCall(call)) => Err(Problem::at(
-            &call,
-            format!(
-                "unknown instruction `{}`: it is not an instruction or a macro defined above",
-                call.name().map(|t| t.text().to_owned()).unwrap_or_default()
-            ),
-        )),
+    });
+    let lowered = match structure {
+        Some(lowered) => lowered,
+        None => match syntax.statement() {
+            None => Ok(only_label()),
+            // SjASMPlus may turn one instruction into several: a fake, or one
+            // repeated for each operand. The label takes the first.
+            Some(Statement::Instruction(instruction)) if profile.is_sjasmplus() => {
+                super::sjasmplus::instruction::lower(&instruction, profile, cpu, known).map(
+                    |(real, warned)| {
+                        let items = real
+                            .into_iter()
+                            .enumerate()
+                            .map(|(at, lowered)| Item {
+                                label: if at == 0 { label.clone() } else { None },
+                                op: Some(lowered.op),
+                            })
+                            .collect();
+                        Lowered {
+                            warned,
+                            ..Lowered::of(items)
+                        }
+                    },
+                )
+            }
+            Some(Statement::Instruction(instruction)) => {
+                instruction::lower(&instruction, profile, cpu, known).map(|lowered| Lowered {
+                    quirks: lowered.quirks,
+                    message: (profile.warns_8080() && !instruction::is_8080(&lowered.op, cpu))
+                        .then(|| Message::Warning(NOT_8080.to_owned())),
+                    ..Lowered::of(vec![Item {
+                        label: label.clone(),
+                        op: Some(lowered.op),
+                    }])
+                })
+            }
+            Some(Statement::Directive(d)) if profile.is_sjasmplus() => {
+                super::sjasmplus::directive::lower(
+                    &d,
+                    label.clone(),
+                    profile,
+                    known,
+                    line.naming(),
+                    binaries,
+                )
+            }
+            Some(Statement::Directive(d)) => {
+                directive::lower(&d, label.clone(), profile, known, binaries)
+            }
+            Some(Statement::MacroCall(call)) => Err(Problem::at(
+                &call,
+                format!(
+                    "unknown instruction `{}`: it is not an instruction or a macro defined above",
+                    call.name().map(|t| t.text().to_owned()).unwrap_or_default()
+                ),
+            )),
+        },
     };
     lowered
         .map(|mut lowered| {

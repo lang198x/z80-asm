@@ -924,6 +924,11 @@ impl Parser<'_> {
     fn struct_instance(&mut self) {
         self.builder.start_node(kinds::STRUCT_INSTANCE);
         self.bump();
+        // `name = address` gives the instance's labels an address and
+        // writes no bytes.
+        if self.next_kind() == Some(kinds::EQ) {
+            self.bump_next();
+        }
         let mut depth = 0usize;
         loop {
             if depth > 0 {

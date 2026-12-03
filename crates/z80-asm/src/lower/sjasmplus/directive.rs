@@ -119,9 +119,17 @@ pub(crate) fn lower(
         "EQU" | "DEFL" | "=" => return lowering.assignment(keyword.trim_start_matches('.'), label),
         // `dirALIGN`.
         "ALIGN" => lowering.align()?,
-        // Step 3d gives these SjASMPlus's rules for structures, and step 4
-        // the rest; until then they are read as before.
-        "INCBIN" | "END" | "STRUCT" | "ENDS" | "SAVEBIN" if !keyword.starts_with('.') => {
+        // `dirENDS`: the runner reads a structure's `ENDS` itself, so one
+        // reaching here has no `STRUCT` open. `STRUCT` never does.
+        "ENDS" => {
+            return Err(Problem::at(
+                directive,
+                "[ENDS] End structure without structure",
+            ));
+        }
+        // Step 4 gives these SjASMPlus's rules; until then they are read
+        // as before.
+        "INCBIN" | "END" | "SAVEBIN" if !keyword.starts_with('.') => {
             return pasmonext::lower(directive, label, profile, known, binaries);
         }
         _ => {

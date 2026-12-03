@@ -9,7 +9,8 @@
 //! For each source, the lines the runner hands over must be, in order, the
 //! lines the listing shows SjASMPlus ran in its final pass, apart from those
 //! the runner keeps to itself: conditionals, defines, macro definitions and
-//! calls, repeats, includes and Lua. Lines are compared as text, with
+//! calls, repeats, includes, Lua, and a structure's `STRUCT` line and
+//! members, of which it hands over only the `ENDS`. Lines are compared as text, with
 //! comments dropped and blanks squeezed, and by line number where the
 //! listing gives the line's own. This shows the runner takes SjASMPlus's
 //! branches, runs the same macro calls and repeat passes, and substitutes
@@ -39,7 +40,7 @@ const COUNTS: [(&str, usize); 4] = [
 ];
 
 /// The words of lines the runner runs itself rather than handing over.
-const KEPT: [&str; 26] = [
+const KEPT: [&str; 27] = [
     "if",
     "ifn",
     "ifdef",
@@ -66,6 +67,7 @@ const KEPT: [&str; 26] = [
     "endw",
     "lua",
     "endlua",
+    "struct",
 ];
 
 fn data() -> PathBuf {
@@ -107,9 +109,9 @@ struct Listed {
 }
 
 /// The lines of `listing` that ran and say something, with their text
-/// normalised. A line marked `~` did not run, apart from a structure's
-/// fields, which SjASMPlus marks so but reads; a continuation of a long
-/// data line, or a line with only a comment, says nothing. SjASMPlus's
+/// normalised. A line marked `~` did not run; neither did a structure's
+/// members, which the runner reads itself. A continuation of a long data
+/// line, or a line with only a comment, says nothing. SjASMPlus's
 /// messages, such as `t.asm(1): warning: ...`, are not lines.
 fn listed(listing: &str) -> Vec<Listed> {
     let mut lines = Vec::new();
@@ -133,13 +135,15 @@ fn listed(listing: &str) -> Vec<Listed> {
         let rest = after.get(4..).unwrap_or("");
         let text = normalise(rest.get(14..).unwrap_or(""));
         let skipped = rest.as_bytes().get(1) == Some(&b'~');
-        if skipped && !(in_struct && !starts_with_word(&text, "ends")) {
+        if in_struct {
+            in_struct = !starts_with_word(&text, "ends");
+            if in_struct {
+                continue;
+            }
+        } else if skipped {
             continue;
-        }
-        if starts_with_word(&text, "struct") {
+        } else if starts_with_word(&text, "struct") {
             in_struct = true;
-        } else if starts_with_word(&text, "ends") {
-            in_struct = false;
         }
         let brought = rest.as_bytes().get(13) == Some(&b'>');
         if !text.is_empty() {
