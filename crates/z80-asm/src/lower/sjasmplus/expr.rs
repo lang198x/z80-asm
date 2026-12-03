@@ -47,7 +47,8 @@ impl Lowering<'_> {
         match expr {
             ast::Expr::Literal(literal) => self.literal(literal),
             ast::Expr::Name(name) => {
-                let token = name.token().ok_or_else(missing)?;
+                // `?name` is `name`.
+                let token = name_token(name).ok_or_else(missing)?;
                 let text = token.text();
                 // In an expression SjASMPlus reads any word as a name, a
                 // register's or an instruction's included: `A EQU B+1` and
@@ -62,11 +63,37 @@ impl Lowering<'_> {
                 let op = upper(unary.op()).ok_or_else(missing)?;
                 Ok(match op.as_str() {
                     "-" => wrap(Ir::Neg(Box::new(operand))),
-                    "+" => operand,
+                    // `NOREL` matters only to relocation, which this path
+                    // does not lower.
+                    "+" | "NOREL" => operand,
                     "~" => Ir::BitNot(Box::new(operand)),
                     "!" | "NOT" => truth(Ir::LogNot(Box::new(operand))),
                     "HIGH" => Ir::Hi(Box::new(operand)),
                     "LOW" => Ir::Lo(Box::new(operand)),
+                    // `abs` of the most negative number is itself.
+                    "ABS" => wrap(bin(
+                        BinOp::Mul,
+                        operand.clone(),
+                        bin(
+                            BinOp::Sub,
+                            Ir::Num(1),
+                            bin(BinOp::Mul, Ir::Num(2), bin(BinOp::Lt, operand, Ir::Num(0))),
+                        ),
+                    )),
+                    "U16" => bin(BinOp::And, operand, Ir::Num(0xFFFF)),
+                    "PAIR" => {
+                        let lo = pair_low(unary).ok_or_else(missing)?;
+                        let lo = self.expr(&lo)?;
+                        bin(
+                            BinOp::Or,
+                            bin(
+                                BinOp::Shl,
+                                bin(BinOp::And, operand, Ir::Num(0xFF)),
+                                Ir::Num(8),
+                            ),
+                            bin(BinOp::And, lo, Ir::Num(0xFF)),
+                        )
+                    }
                     other => return Err(Problem::at(unary, format!("`{other}` is not lowered"))),
                 })
             }
@@ -76,10 +103,14 @@ impl Lowering<'_> {
                 self.binary(binary, lhs, rhs)
             }
             ast::Expr::Conditional(cond) => Err(Problem::at(cond, "SjASMPlus has no `?:`")),
-            ast::Expr::Defined(defined) => Err(Problem::not_yet(
-                defined,
-                "`DEFINED` is not lowered yet (Lang198x's SjASMPlus front end)",
-            )),
+            // `EXIST name` is -1 where the name is defined, here or in an
+            // earlier pass, and 0 where it is not.
+            ast::Expr::Defined(defined) => {
+                let name = defined.name().ok_or_else(missing)?;
+                let token = name_token(&name).ok_or_else(missing)?;
+                let name = self.known.resolve(&self.profile.grammar.name(token.text()));
+                Ok(Ir::Num(if self.known.defined(&name) { -1 } else { 0 }))
+            }
             ast::Expr::Nul(nul) => Err(Problem::not_yet(
                 nul,
                 "`NUL` is not lowered yet (Lang198x's SjASMPlus front end)",
@@ -230,6 +261,23 @@ fn larger(a: Ir, b: Ir) -> Ir {
         b.clone(),
         bin(BinOp::Mul, bin(BinOp::Sub, a, b), more),
     )
+}
+
+/// The name a reference reads: the word, after any `?`.
+fn name_token(name: &ast::NameRef) -> Option<lang198x_syntax::SyntaxToken> {
+    name.syntax()
+        .children()
+        .filter_map(|element| element.into_token())
+        .find(|token| token.kind() == kinds::IDENT)
+}
+
+/// The second value of `PAIR(hi,lo)`.
+pub(crate) fn pair_low(pair: &ast::UnaryExpr) -> Option<ast::Expr> {
+    pair.syntax()
+        .children()
+        .filter_map(|element| element.into_node())
+        .filter_map(ast::Expr::cast)
+        .nth(1)
 }
 
 fn upper(token: Option<lang198x_syntax::SyntaxToken>) -> Option<String> {

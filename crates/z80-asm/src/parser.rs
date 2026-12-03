@@ -1048,15 +1048,22 @@ impl Parser<'_> {
         match self.profile.grammar.levels.get(index) {
             None => self.primary(),
             Some(Level::Unary(operators)) => {
-                if !self.at_operator(operators) {
+                if !self.at_operator(operators, true) || self.at_norel_without_primary() {
                     self.level(index + 1);
                 } else if self.depth >= MAX_DEPTH {
                     self.error_to_line_end("this expression is nested too deeply");
                 } else {
                     self.depth += 1;
                     self.builder.start_node(kinds::UNARY_EXPR);
-                    self.bump();
-                    self.level(index);
+                    if self.at_breaking_word("NOREL") {
+                        self.bump();
+                        self.primary();
+                    } else if self.at_breaking_word("PAIR") {
+                        self.pair();
+                    } else {
+                        self.bump();
+                        self.level(index);
+                    }
                     self.builder.finish_node();
                     self.depth -= 1;
                 }
@@ -1064,7 +1071,7 @@ impl Parser<'_> {
             Some(Level::Binary(operators)) => {
                 let checkpoint = self.builder.checkpoint();
                 self.level(index + 1);
-                while self.at_operator(operators) {
+                while self.at_operator(operators, false) {
                     self.builder.start_node_at(checkpoint, kinds::BIN_EXPR);
                     self.bump_next();
                     self.level(index + 1);
@@ -1139,10 +1146,22 @@ impl Parser<'_> {
                 }
                 self.builder.finish_node();
             }
-            Some(kinds::IDENT) if self.at_word(self.profile.grammar.defined) => {
+            Some(kinds::IDENT) if self.at_defined() => {
                 self.builder.start_node(kinds::DEFINED_EXPR);
                 self.bump();
-                if self.next_kind() == Some(kinds::IDENT) {
+                if grammar.word_operator_breaks && self.next_kind() == Some(kinds::L_PAREN) {
+                    self.bump_next();
+                    if self.next_kind() == Some(kinds::IDENT) {
+                        self.trivia();
+                        self.builder.start_node(kinds::NAME_REF);
+                        self.bump();
+                        self.builder.finish_node();
+                    } else {
+                        let word = grammar.defined.unwrap_or("DEFINED");
+                        self.missing(&format!("expected a name after `{word}(`"));
+                    }
+                    self.expect(kinds::R_PAREN, "expected `)`");
+                } else if self.next_kind() == Some(kinds::IDENT) {
                     self.trivia();
                     self.builder.start_node(kinds::NAME_REF);
                     self.bump();
@@ -1182,19 +1201,92 @@ impl Parser<'_> {
 
     /// The level of the prefix operator at the next token, if it is one.
     fn prefix_level(&self) -> Option<usize> {
+        if self.at_norel_without_primary() {
+            return None;
+        }
         self.profile
             .grammar
             .levels
             .iter()
-            .position(|level| matches!(level, Level::Unary(ops) if self.at_operator(ops)))
+            .position(|level| matches!(level, Level::Unary(ops) if self.at_operator(ops, true)))
     }
 
-    /// Whether the next token, after any whitespace, is one of `operators`.
-    fn at_operator(&self, operators: &[Operator]) -> bool {
+    /// Whether the next token, after any whitespace, is one of `operators`,
+    /// which are `prefix` operators or binary ones.
+    fn at_operator(&self, operators: &[Operator], prefix: bool) -> bool {
         operators.iter().any(|operator| match *operator {
             Operator::Symbol(kind) => self.next_kind() == Some(kind),
-            Operator::Word(word) => self.at_word(Some(word)),
+            Operator::Word(word) => self.at_word(Some(word)) && self.word_breaks(prefix),
         })
+    }
+
+    /// Whether the word at the next token ends as the profile needs an
+    /// operator word to: anywhere, or where the grammar asks for a break,
+    /// at a blank, a comment or the line's end, or at `(` after a `prefix`
+    /// word.
+    fn word_breaks(&self, prefix: bool) -> bool {
+        if !self.profile.grammar.word_operator_breaks {
+            return true;
+        }
+        let Some(index) = self.next_index() else {
+            return false;
+        };
+        match self.kinds.get(index + 1) {
+            None => true,
+            Some(&kind) => {
+                matches!(
+                    kind,
+                    SyntaxKind::WHITESPACE | SyntaxKind::COMMENT | SyntaxKind::NEWLINE
+                ) || (prefix && kind == kinds::L_PAREN)
+            }
+        }
+    }
+
+    /// Whether the next token is the prefix word `word`, ending where an
+    /// operator word may.
+    fn at_breaking_word(&self, word: &str) -> bool {
+        self.at_word(Some(word)) && self.word_breaks(true)
+    }
+
+    /// Whether the next token is `NOREL` with no primary after it, as in
+    /// `norel -5`, which SjASMPlus reads as the label `norel` minus 5:
+    /// `NOREL` takes a primary only.
+    fn at_norel_without_primary(&self) -> bool {
+        self.profile.grammar.word_operator_breaks
+            && self.at_breaking_word("NOREL")
+            && !matches!(
+                self.peek_nth(1),
+                Some(
+                    kinds::L_PAREN
+                        | kinds::L_BRACE
+                        | kinds::NUMBER
+                        | kinds::STRING
+                        | kinds::DOLLAR
+                        | kinds::PERCENT
+                        | kinds::IDENT
+                        | kinds::QUESTION
+                )
+            )
+    }
+
+    /// Whether the next token starts the dialect's `DEFINED` test: its word,
+    /// and where operator words need a break, one, then a name or `(`.
+    fn at_defined(&self) -> bool {
+        let grammar = self.profile.grammar;
+        self.at_word(grammar.defined)
+            && (!grammar.word_operator_breaks
+                || (self.word_breaks(true)
+                    && matches!(self.peek_nth(1), Some(kinds::IDENT | kinds::L_PAREN))))
+    }
+
+    /// `PAIR(hi,lo)`: the word, then two values in parentheses.
+    fn pair(&mut self) {
+        self.bump();
+        self.expect(kinds::L_PAREN, "expected `(` after `pair`");
+        self.expression();
+        self.expect(kinds::COMMA, "expected `,` between `pair`'s values");
+        self.expression();
+        self.expect(kinds::R_PAREN, "expected `)`");
     }
 
     /// Whether the next token, after any whitespace, is the word `word`.

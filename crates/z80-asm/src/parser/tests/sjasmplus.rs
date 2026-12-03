@@ -466,15 +466,13 @@ fn word_operators_are_all_lower_or_all_upper_case() {
 
 #[test]
 fn exist_asks_whether_a_name_is_defined() {
-    // `exist x` was 0 for an undefined `x`.
+    // `exist x` was 0 for an undefined `x`; `dd exist` alone looked for a
+    // label named `exist`.
     assert_eq!(
         line(" dd exist x"),
         "(LINE (DIRECTIVE dd (OPERAND (DEFINED_EXPR exist (NAME_REF x)))))"
     );
-    assert_eq!(
-        problems(" dd exist"),
-        ["9..9 expected a name after `EXIST`"]
-    );
+    assert!(problems(" dd exist").is_empty());
 }
 
 #[test]
@@ -703,4 +701,55 @@ fn an_instances_braces_may_span_lines() {
         problems(" STRUCT P\n ENDS\nb P { ) }\n"),
         ["22..22 expected a value"]
     );
+}
+
+#[test]
+fn a_word_operator_needs_a_break_after_it() {
+    // `db low-5`, `db abs-5` and `db not-1` read labels named so; `low $1234`,
+    // `low(5)`, `low/*c*/5` and `abs(-5)` took the operator.
+    assert_eq!(
+        line(" db low-5"),
+        "(LINE (DIRECTIVE db (OPERAND (BIN_EXPR (NAME_REF low) - (LITERAL 5)))))"
+    );
+    assert_eq!(
+        line(" db abs(-5)"),
+        "(LINE (DIRECTIVE db (OPERAND (UNARY_EXPR abs (PAREN_EXPR ( (UNARY_EXPR - (LITERAL 5)) ))))))"
+    );
+    assert!(problems(" db low $1234").is_empty());
+    assert!(problems(" db 8 mod 3").is_empty());
+    // A binary word takes no `(` straight after it.
+    assert!(!problems(" db 8 mod(3)").is_empty());
+    // PasmoNext reads its words anywhere.
+    assert_eq!(
+        line_in(Profile::PASMONEXT_0_1_3, " db low-5"),
+        "(LINE (DIRECTIVE db (OPERAND (UNARY_EXPR low (UNARY_EXPR - (LITERAL 5))))))"
+    );
+}
+
+#[test]
+fn norel_pair_and_exist_take_their_own_operands() {
+    // `norel -5` read the label `norel`; `pair(1,2)` was $0102; `exist(x)`
+    // and `exist x` asked after `x`.
+    assert_eq!(
+        line(" db norel -5"),
+        "(LINE (DIRECTIVE db (OPERAND (BIN_EXPR (NAME_REF norel) - (LITERAL 5)))))"
+    );
+    assert_eq!(
+        line(" db norel 5"),
+        "(LINE (DIRECTIVE db (OPERAND (UNARY_EXPR norel (LITERAL 5)))))"
+    );
+    assert_eq!(
+        line(" dw pair(1,2)"),
+        "(LINE (DIRECTIVE dw (OPERAND (UNARY_EXPR pair ( (LITERAL 1) , (LITERAL 2) )))))"
+    );
+    assert!(!problems(" dw pair 1,2").is_empty());
+    assert_eq!(
+        line(" db exist(x)"),
+        "(LINE (DIRECTIVE db (OPERAND (DEFINED_EXPR exist ( (NAME_REF x) )))))"
+    );
+    assert_eq!(
+        line(" db exist"),
+        "(LINE (DIRECTIVE db (OPERAND (NAME_REF exist))))"
+    );
+    assert!(!problems(" db exist(3)").is_empty());
 }
