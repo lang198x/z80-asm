@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.25](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.24...lang198x-z80-asm-v0.3.25) - 2026-12-03
+
+### Added
+
+- *(lower)* read SjASMPlus's SAVE words as SjASMPlus does
+
 ## [0.3.24](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.23...lang198x-z80-asm-v0.3.24) - 2026-12-03
 
 ### Added
