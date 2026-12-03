@@ -463,6 +463,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
         let line = ActiveLine::plain(line, TextId::Expansion(id), TextSize::ZERO, false)
             .with_running(self.running())
             .with_naming(Rc::new(self.naming()))
+            .with_syntax(self.syntax)
             .with_structure(Use::Defined(structure));
         self.queue.push_back(line);
     }

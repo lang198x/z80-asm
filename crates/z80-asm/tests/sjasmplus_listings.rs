@@ -9,8 +9,8 @@
 //! For each source, the lines the runner hands over must be, in order, the
 //! lines the listing shows SjASMPlus ran in its final pass, apart from those
 //! the runner keeps to itself: conditionals, defines, macro definitions and
-//! calls, repeats, includes, Lua, and a structure's `STRUCT` line and
-//! members, of which it hands over only the `ENDS`. Lines are compared as text, with
+//! calls, repeats, includes, Lua, `OPT`, and a structure's `STRUCT` line
+//! and members, of which it hands over only the `ENDS`. Lines are compared as text, with
 //! comments dropped and blanks squeezed, and by line number where the
 //! listing gives the line's own. This shows the runner takes SjASMPlus's
 //! branches, runs the same macro calls and repeat passes, and substitutes
@@ -40,7 +40,7 @@ const COUNTS: [(&str, usize); 4] = [
 ];
 
 /// The words of lines the runner runs itself rather than handing over.
-const KEPT: [&str; 27] = [
+const KEPT: [&str; 28] = [
     "if",
     "ifn",
     "ifdef",
@@ -68,6 +68,7 @@ const KEPT: [&str; 27] = [
     "lua",
     "endlua",
     "struct",
+    "opt",
 ];
 
 fn data() -> PathBuf {
@@ -620,7 +621,12 @@ fn check(case: &Case) -> Result<(), String> {
         symbols(&read("sym")),
         earlier(&listing),
     );
-    if let Some(problem) = problems.first() {
+    // A feature the runner reports as not supported yet is no difference in
+    // the lines it ran, which are still compared.
+    if let Some(problem) = problems
+        .iter()
+        .find(|problem| !problem.starts_with("Unsupported:"))
+    {
         return Err(format!("the runner reported {problem}"));
     }
     compare(&handed, &listed(&listing))

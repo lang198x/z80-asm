@@ -131,6 +131,9 @@ pub struct ActiveLine {
     /// The SjASMPlus structure the line ends the definition of, or makes
     /// an instance of, as its runner found it.
     structure: Option<crate::expand::sjasmplus::structure::Use>,
+    /// SjASMPlus's syntax options in force for the line, as its runner
+    /// keeps them.
+    syntax: Option<crate::expand::sjasmplus::Syntax>,
 }
 
 /// A macro call, `REPT` or `IRP` being run, linked to the one around it, so
@@ -187,6 +190,18 @@ impl ActiveLine {
         self
     }
 
+    /// The same line, under SjASMPlus's syntax options `syntax`.
+    pub(crate) fn with_syntax(mut self, syntax: crate::expand::sjasmplus::Syntax) -> Self {
+        self.syntax = Some(syntax);
+        self
+    }
+
+    /// SjASMPlus's syntax options for the line, if its runner gave them.
+    #[cfg(feature = "ir")]
+    pub(crate) fn syntax(&self) -> Option<crate::expand::sjasmplus::Syntax> {
+        self.syntax
+    }
+
     /// The SjASMPlus structure the line ends the definition of, or makes an
     /// instance of, if its runner gave one.
     #[cfg(feature = "ir")]
@@ -212,6 +227,7 @@ impl ActiveLine {
             in_struct: false,
             naming: None,
             structure: None,
+            syntax: None,
         }
     }
 
@@ -1294,6 +1310,7 @@ impl Expander {
             in_struct: false,
             naming: None,
             structure: None,
+            syntax: None,
         });
     }
 
@@ -1317,6 +1334,7 @@ impl Expander {
             in_struct: true,
             naming: None,
             structure: None,
+            syntax: None,
         });
     }
 
