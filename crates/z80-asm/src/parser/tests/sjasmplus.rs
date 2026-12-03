@@ -753,3 +753,20 @@ fn norel_pair_and_exist_take_their_own_operands() {
     );
     assert!(!problems(" db exist(3)").is_empty());
 }
+
+#[test]
+fn a_number_may_have_a_decimal_part() {
+    // `db 1.5` and `db $1.8` were 1, warned of; `db 12h.5` was refused at
+    // `.5`, as the suffix had set the base.
+    assert_eq!(
+        line(" db 1.5"),
+        "(LINE (DIRECTIVE db (OPERAND (LITERAL 1.5))))"
+    );
+    assert_eq!(
+        line(" db $1.8"),
+        "(LINE (DIRECTIVE db (OPERAND (LITERAL $1.8))))"
+    );
+    assert!(!problems(" db 12h.5").is_empty());
+    assert!(!problems(" db 1.5h").is_empty());
+    assert!(problems(" db 1.5'0").is_empty());
+}

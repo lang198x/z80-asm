@@ -25,6 +25,7 @@ use super::expr::{lower, pair_low};
 use super::text;
 use crate::ast::{self, Line, Statement, View};
 use crate::kinds;
+use crate::lexer::split_fraction;
 use crate::lower::expr::Known;
 use crate::profile::Profile;
 
@@ -55,6 +56,21 @@ pub(crate) fn quoted(line: &Line, profile: &Profile) -> Vec<Warning> {
         let rest = |from: usize| code_from(&tokens[index..], from);
         if token.kind() == kinds::QUESTION && token.parent().kind() == kinds::NAME_REF {
             warnings.push(Warning::QuestionName(rest(0)));
+            continue;
+        }
+        if token.kind() == kinds::NUMBER && token.parent().kind() == kinds::LITERAL {
+            if let (_, Some(fraction)) = split_fraction(token.text(), &profile.lexical)
+                && fraction
+                    .chars()
+                    .any(|c| c.is_ascii_alphanumeric() && c != '0')
+            {
+                // `%1.1` is quoted from its `%`.
+                let first = match index.checked_sub(1) {
+                    Some(before) if tokens[before].parent() == token.parent() => before,
+                    _ => index,
+                };
+                warnings.push(Warning::DecimalPart(code_from(&tokens[first..], 0)));
+            }
             continue;
         }
         if token.kind() != kinds::STRING || token.parent().kind() != kinds::LITERAL {

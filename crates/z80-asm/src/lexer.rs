@@ -370,6 +370,7 @@ impl Lexer<'_> {
     /// the profile's limit for such numbers.
     fn digit_led_number(&mut self, rest: &str) -> usize {
         let len = self.number_run(rest);
+        let len = len + self.fraction(&rest[..len], &rest[len..]);
         let text = &rest[..len];
         // Binary digits touching the operand prefix, as in SjASMPlus's
         // `%101`, may be one binary number, which the parser checks whole
@@ -380,7 +381,8 @@ impl Lexer<'_> {
             .operand_binary_prefix
             .is_some_and(|prefix| self.text[..self.pos].ends_with(prefix))
             && text.chars().all(|c| matches!(c, '0' | '1'));
-        if !valid_digit_led(text, &self.rules) {
+        let (whole, _) = split_fraction(text, &self.rules);
+        if !valid_digit_led(whole, &self.rules) || number_value(text, &self.rules).is_none() {
             self.report(len, format!("`{text}` is not a valid number"));
         } else if !binary_after_prefix
             && let Some(max) = self.rules.digit_led_max
@@ -406,7 +408,11 @@ impl Lexer<'_> {
                     .is_some_and(|c| c.is_ascii_alphanumeric())
         })?;
         let len = prefix.len() + self.number_run(&rest[prefix.len()..]);
-        if digits_fit(&rest[prefix.len()..len], radix, &self.rules) {
+        let len = len + self.fraction(&rest[..len], &rest[len..]);
+        let (whole, fraction) = split_fraction(&rest[prefix.len()..len], &self.rules);
+        if digits_fit(whole, radix, &self.rules)
+            && fraction.is_none_or(|fraction| digits_fit(fraction, radix, &self.rules))
+        {
             self.check_range(&rest[..len]);
         } else {
             self.report(len, format!("`{}` is not a valid number", &rest[..len]));
@@ -442,6 +448,33 @@ impl Lexer<'_> {
 
     /// Reports a number written with a prefix whose value is above the
     /// profile's limit.
+    /// The length of the decimal part after the number `number`, at the
+    /// start of `after`, where the profile reads one: a `.`, then a letter
+    /// or digit, then the run of them a number takes. SjASMPlus reads none
+    /// where no prefix sets the base and a suffix letter does, as in
+    /// `12h.5`.
+    fn fraction(&self, number: &str, after: &str) -> usize {
+        if !self.rules.fraction_ignored {
+            return 0;
+        }
+        let Some(digits) = after.strip_prefix('.') else {
+            return 0;
+        };
+        if !digits.starts_with(|c: char| c.is_ascii_alphanumeric()) {
+            return 0;
+        }
+        let lower = number.to_ascii_lowercase();
+        let last = lower.chars().last();
+        let prefixed = lower.starts_with(['#', '$', '%'])
+            || lower.starts_with("0x")
+            || lower.starts_with("0q")
+            || (lower.starts_with("0b") && last != Some('h'));
+        if !prefixed && matches!(last, Some('h' | 'q' | 'o' | 'b' | 'd')) {
+            return 0;
+        }
+        1 + self.number_run(digits)
+    }
+
     fn check_range(&mut self, text: &str) {
         let Some(max) = self.rules.prefixed_max else {
             return;
@@ -515,6 +548,34 @@ impl Lexer<'_> {
 /// large for 64 bits is `u64::MAX`; what to keep of a large value is the
 /// caller's choice.
 pub(crate) fn number_value(text: &str, rules: &Lexical) -> Option<u64> {
+    let (text, fraction) = split_fraction(text, rules);
+    let (body, radix) = number_body(text, rules)?;
+    if fraction.is_some_and(|fraction| !digits_fit(fraction, radix, rules)) {
+        return None;
+    }
+    body.chars().try_fold(0u64, |value, c| {
+        let digit = u64::from(c.to_digit(radix)?);
+        Some(
+            value
+                .checked_mul(u64::from(radix))
+                .and_then(|v| v.checked_add(digit))
+                .unwrap_or(u64::MAX),
+        )
+    })
+}
+
+/// A number token's whole part and, where the profile reads one and the
+/// token has one, its decimal part, after the `.`.
+pub(crate) fn split_fraction<'t>(text: &'t str, rules: &Lexical) -> (&'t str, Option<&'t str>) {
+    match text.split_once('.') {
+        Some((whole, fraction)) if rules.fraction_ignored => (whole, Some(fraction)),
+        _ => (text, None),
+    }
+}
+
+/// A number's digits, without prefix, suffix or separators, and its base,
+/// or `None` if it has no digits.
+fn number_body(text: &str, rules: &Lexical) -> Option<(String, u32)> {
     let starts = |prefix: &str| {
         text.get(..prefix.len())
             .is_some_and(|start| start.eq_ignore_ascii_case(prefix))
@@ -556,18 +617,7 @@ pub(crate) fn number_value(text: &str, rules: &Lexical) -> Option<u64> {
                 .unwrap_or((digits, 10))
         }
     };
-    if body.is_empty() {
-        return None;
-    }
-    body.chars().try_fold(0u64, |value, c| {
-        let digit = u64::from(c.to_digit(radix)?);
-        Some(
-            value
-                .checked_mul(u64::from(radix))
-                .and_then(|v| v.checked_add(digit))
-                .unwrap_or(u64::MAX),
-        )
-    })
+    (!body.is_empty()).then_some((body, radix))
 }
 
 /// The bytes of a string token, read as PasmoNext's tokenizer reads them:
@@ -673,8 +723,8 @@ fn valid_digit_led(text: &str, rules: &Lexical) -> bool {
 /// misplaced separator, or a value above the profile's limit.
 pub(crate) fn operand_binary_problem(text: &str, rules: &Lexical) -> Option<String> {
     let prefix = rules.operand_binary_prefix?;
-    let body = text.strip_prefix(prefix)?;
-    if !digits_fit(body, 2, rules) {
+    let (body, fraction) = split_fraction(text.strip_prefix(prefix)?, rules);
+    if !digits_fit(body, 2, rules) || fraction.is_some_and(|f| !digits_fit(f, 2, rules)) {
         return Some(format!("`{text}` is not a valid number"));
     }
     let max = rules.prefixed_max?;

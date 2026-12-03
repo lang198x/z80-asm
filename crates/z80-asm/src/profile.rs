@@ -110,6 +110,11 @@ pub(crate) struct Lexical {
     /// The largest value a number that starts with a digit may have, if
     /// there is a limit.
     pub(crate) digit_led_max: Option<u64>,
+    /// Whether a number may have a decimal part, which is read and thrown
+    /// away, as SjASMPlus's `GetConstant` does: `1.5` is 1. A `.` then a
+    /// letter or digit starts it, unless a suffix letter sets the number's
+    /// base, as in `12h.5`. Its digits must be in the number's base.
+    pub(crate) fraction_ignored: bool,
 }
 
 /// A comment's opening and closing markers.
@@ -990,6 +995,7 @@ impl Profile {
             double_quote_escapes: true,
             prefixed_max: Some(0xFFFF),
             digit_led_max: None,
+            fraction_ignored: false,
         },
         grammar: Grammar {
             mnemonics: PASMONEXT_MNEMONICS,
@@ -1119,6 +1125,7 @@ impl Profile {
             double_quote_escapes: true,
             prefixed_max: Some(0xFFFF_FFFF),
             digit_led_max: Some(0xFFFF_FFFF),
+            fraction_ignored: true,
         },
         grammar: Grammar {
             mnemonics: SJASMPLUS_MNEMONICS,
