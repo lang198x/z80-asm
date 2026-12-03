@@ -35,6 +35,7 @@ use crate::Profile;
 use crate::ast::{SourceFile, Statement, View};
 use crate::expand::Running;
 use crate::parser::{Known, parse_known};
+use crate::warning::Warning;
 
 /// How deeply macro calls may nest.
 const MAX_DEPTH: usize = 512;
@@ -202,7 +203,13 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
     pub(super) fn call(&mut self, parsed: &Parsed, name: String, macro_: &Rc<Macro>, at: usize) {
         let text = self.copy(parsed, 0, parsed.text.len());
         let args = match arguments(&text, at, &macro_.params) {
-            Ok(args) => args,
+            Ok((args, empty)) => {
+                let site = self.whole(parsed);
+                for rest in empty {
+                    self.warn(Some(site), Warning::EmptyArgument(rest));
+                }
+                args
+            }
             Err(message) => {
                 let site = self.whole(parsed);
                 self.report(site, message.replace("{macro}", &name));
@@ -323,6 +330,10 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
                 self.report(site, "this DEFARRAY item has no end".to_owned());
                 return;
             };
+            if item.is_empty() {
+                let site = self.whole(parsed);
+                self.warn(Some(site), Warning::EmptyArgument(empty_rest(&text, p)));
+            }
             items.push(item);
             match any_comma(bytes, stop) {
                 Some(next) => p = next,
@@ -351,19 +362,20 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
     }
 }
 
+/// A call's arguments, each with its parameter's name, and the text from
+/// each empty one on.
+type Arguments = (Vec<(String, Traced)>, Vec<String>);
+
 /// Reads a call's arguments from byte `at` of `text`, one for each of
 /// `params`, as `CMacroTable::Emit` does. Returns them, each with its
-/// parameter's name, or a message, in which `{macro}` stands for the
-/// macro's name.
-fn arguments(
-    text: &Traced,
-    mut at: usize,
-    params: &[String],
-) -> Result<Vec<(String, Traced)>, String> {
+/// parameter's name, and the text from each empty one on, which SjASMPlus
+/// warns of; or a message, in which `{macro}` stands for the macro's name.
+fn arguments(text: &Traced, mut at: usize, params: &[String]) -> Result<Arguments, String> {
     let bytes = text.bytes();
     let all_named = is_named(bytes, at);
     let mut seen = HashSet::new();
     let mut args = Vec::new();
+    let mut empty = Vec::new();
     for (index, param) in params.iter().enumerate() {
         let name = if all_named {
             let Some((start, end)) = identifier(bytes, at) else {
@@ -392,6 +404,9 @@ fn arguments(
         let Some((value, stop)) = argument(text, at) else {
             return Err(TOO_FEW.to_owned());
         };
+        if value.is_empty() {
+            empty.push(empty_rest(text, at));
+        }
         at = stop;
         if !last {
             at = comma(bytes, at).ok_or_else(|| TOO_FEW.to_owned())?;
@@ -401,7 +416,16 @@ fn arguments(
     if skip_blanks(bytes, at) < bytes.len() {
         return Err("too many arguments for `{macro}`".to_owned());
     }
-    Ok(args)
+    Ok((args, empty))
+}
+
+/// The text from byte `at` of `text` on, as SjASMPlus quotes it after an
+/// empty argument: from the first character after any blanks, without
+/// blanks at the end.
+fn empty_rest(text: &Traced, at: usize) -> String {
+    text.rest(skip_blanks(text.bytes(), at))
+        .trim_end()
+        .to_owned()
 }
 
 const MIXED: &str = "the arguments of `{macro}` must all be named, or none";

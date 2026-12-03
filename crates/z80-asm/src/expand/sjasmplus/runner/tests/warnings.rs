@@ -69,3 +69,58 @@ fn a_module_left_open_when_the_source_ends() {
     );
     assert_eq!(warned(" module a\n nop\n endmodule\n"), none());
 }
+
+#[test]
+fn an_empty_macro_argument_or_array_item() {
+    let empty = |rest: &str| {
+        format!("[Macro argument parser] empty value: {rest}")
+            .trim_end()
+            .to_owned()
+    };
+    let mm = " macro mm a,b\n db 1\n endm\n";
+    assert_eq!(warned(&format!("{mm} mm 1,\n")), [empty("")]);
+    assert_eq!(warned(&format!("{mm} mm 1, ; c\n")), [empty("")]);
+    assert_eq!(warned(&format!("{mm} mm <>,1\n")), [empty("<>,1")]);
+    assert_eq!(warned(&format!("{mm} mm , 2 ; c\n")), [empty(", 2")]);
+    assert_eq!(warned(&format!("{mm} mm 1,2\n")), none());
+    assert_eq!(warned(" macro mm a\n db 1\n endm\n mm\n"), [empty("")]);
+    assert_eq!(
+        warned(" defarray arr 1,,2\n defarray+ arr ,3\n"),
+        [empty(",2"), empty(",3")]
+    );
+}
+
+#[test]
+fn a_backslash_in_an_include_name() {
+    let run = run_files(
+        &[
+            ("main.asm", " include \"sub\\inc.asm\"\n"),
+            ("sub/inc.asm", " nop\n"),
+        ],
+        &mut TestHost::default(),
+    );
+    assert!(run.problems.is_empty(), "{:?}", run.problems);
+    assert_eq!(run.lines, ["nop"]);
+    assert_eq!(
+        run.warnings,
+        [
+            "File name contains \\, use / instead (\\ fails on most of the supported platforms): \
+          sub\\inc.asm"
+        ]
+    );
+}
+
+#[test]
+fn a_default_too_wide_where_a_structure_is_defined() {
+    assert_eq!(
+        warned(
+            " struct s\na byte 300\nb block 2,300\nc word 70000\nd d24 16777216\ne dword -1\n ends\n"
+        ),
+        [
+            "value 0x12C is truncated to 8bit value: 0x2C",
+            "value 0x12C is truncated to 8bit value: 0x2C",
+            "value 0x11170 is truncated to 16bit value: 0x1170",
+            "value 0x1000000 is truncated to 24bit value: 0x000000",
+        ]
+    );
+}

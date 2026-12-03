@@ -86,6 +86,9 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
         let at = parsed.keyword_end.unwrap_or(parsed.text.len());
         match file_name(parsed.text.rest(at)) {
             Ok((name, used)) => {
+                if name.written.contains('\\') {
+                    self.warn(Some(site), Warning::Backslash(name.written.clone()));
+                }
                 let depth = self.reader.depth();
                 self.reader.include(&name, site);
                 self.blocks_for_new_file(depth);
