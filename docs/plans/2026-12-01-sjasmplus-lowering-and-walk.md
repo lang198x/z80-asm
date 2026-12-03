@@ -287,11 +287,38 @@ moves the address back with a warning, refused as not lowered yet until
 newly differing: 65 for step 3 and 126 for step 4, of which `DISPLAY` is
 117. One step-3 case is `MOD`, an expression operator step 2 missed.
 
-3a and 3b follow step 2's agreed shape. 3c and 3d need their own design
-first, because names and structures depend on lines before: each needs a
-choice of what lowering reports and what the walk keeps, as PasmoNext's
-`Scope` and `Definition` split it. That choice is agreed before either
-part is built.
+### 3c, agreed design
+
+Agreed 2026-12-03 with Steve: SjASMPlus's naming lives in z80-asm, so a
+language server gets it as Asm198x does. Read in `ValidateLabel` and
+`SearchLabel` in `tables.cpp`.
+
+- **The runner hands each line its naming context:** the module, the last
+  plain label (`vorlab`, module included), and the chain of macro
+  instances it is inside. It sees every line in order, macros and
+  conditions included, so it is the one place that state is right.
+- **Lowering writes every name a line defines fully qualified,** as
+  SjASMPlus builds it: `Module.name`; `.local` under the last plain label
+  or, inside a macro, its instance (`instance>name`); `@name` global; `!`
+  leaves the last label alone; `@.` escapes the macro.
+- **Lowering resolves each reference** by SjASMPlus's search: a local in a
+  macro tries each instance outward, then the last label; a plain name in
+  a module tries `Module.name`, then `name`. It takes the first candidate
+  `Known` says is defined, preferring one with a value, as SjASMPlus
+  prefers a defined entry over an undefined one.
+- **The walk is unchanged:** it stores the names lowering gives. Its
+  `Known` must say a name is defined when SjASMPlus's table would hold it
+  defined at that point: in this pass above the line, or from an earlier
+  pass.
+
+Temporary labels (`1`, `1b`, `1f`) number their definitions in the runner
+the same way, and lowering turns each reference into the definition it
+reaches.
+
+3a and 3b follow step 2's agreed shape. 3c's design is above; 3d needs its own design
+first, because structures depend on lines before: it needs a choice of
+what lowering reports and what the walk keeps, as PasmoNext's `Scope` and
+`Definition` split it. That choice is agreed before it is built.
 
 ## Measured start, 2026-12-02
 
