@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.26](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.25...lang198x-z80-asm-v0.3.26) - 2026-12-03
+
+### Fixed
+
+- *(lower)* cut a SjASMPlus ORG address to 16 bits
+- *(lower)* assemble SjASMPlus's out (c),0
+
 ## [0.3.25](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.24...lang198x-z80-asm-v0.3.25) - 2026-12-03
 
 ### Added
