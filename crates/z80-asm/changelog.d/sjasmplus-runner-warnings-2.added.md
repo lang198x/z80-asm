@@ -3,4 +3,4 @@
   line from where it starts; a `\` in an `INCLUDE` file name; and a
   structure member's default or `BLOCK` fill too wide for it, where the
   structure is defined
-  ([#PR](https://github.com/lang198x/z80-asm/pull/PR)).
+  ([#150](https://github.com/lang198x/z80-asm/pull/150)).
