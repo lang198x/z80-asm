@@ -713,6 +713,27 @@ fn a_division_by_zero_is_zero_until_the_last_pass() {
     assert_eq!(noted(" display /d,10/5", &last), Ok("2".to_owned()));
 }
 
+#[test]
+fn out_c_0_is_ed_71_and_warned_of_as_unstable() {
+    // Measured: `out (c),0` and `out (c), 0` are ED 71 with "[out0]", and
+    // `out (c),256` too, cut to 0 with a truncation warning; `out (c),1` is
+    // an illegal instruction.
+    assert_eq!(written("out (c),0"), Ok("ed71".to_owned()));
+    assert_eq!(written("out (c), 0"), Ok("ed71".to_owned()));
+    let unstable = "'out (c),0' is unstable, on CMOS based chips it does `out (c),255`";
+    assert_eq!(warned(" out (c),0"), Ok(vec![unstable.to_owned()]));
+    assert_eq!(
+        warned(" out (c),256"),
+        Ok(vec![
+            "value 0x100 is truncated to 8bit value: 0x00".to_owned(),
+            unstable.to_owned()
+        ])
+    );
+    assert!(written("out (c),1").is_err());
+    // A register is the ordinary instruction.
+    assert_eq!(written("out (c),a"), Ok("ed79".to_owned()));
+}
+
 mod device;
 mod opt;
 mod save;
