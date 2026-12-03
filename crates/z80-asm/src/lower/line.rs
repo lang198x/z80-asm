@@ -72,6 +72,9 @@ pub enum Warning {
     /// `db "\q"` is `\` and `q`. The text is the line's code from the
     /// backslash on.
     UnknownEscape(String),
+    /// More bytes after a `BLOCK` count than it counts, of which SjASMPlus
+    /// keeps that many: `block 2,1,2,3` is `1,2`. The number is the count.
+    ShortBlock(usize),
     /// A value too wide for where it goes, of which SjASMPlus keeps the low
     /// bits: `bit 256,e` is `bit 0,e`.
     Truncated {
@@ -95,6 +98,7 @@ impl Warning {
                 format!("String literal truncated to 0x{value:X}: {literal}")
             }
             Self::UnknownEscape(rest) => format!("Unknown escape: {rest}"),
+            Self::ShortBlock(count) => format!("init data for block truncated to length: {count}"),
             // SjASMPlus prints both as 32-bit numbers.
             Self::Truncated { value, bits } => {
                 let mask = (1u64 << bits) - 1;
@@ -349,6 +353,9 @@ pub fn line(
                     op: Some(lowered.op),
                 }])
             })
+        }
+        Some(Statement::Directive(d)) if profile.is_sjasmplus() => {
+            super::sjasmplus::directive::lower(&d, label.clone(), profile, known, binaries)
         }
         Some(Statement::Directive(d)) => {
             directive::lower(&d, label.clone(), profile, known, binaries)

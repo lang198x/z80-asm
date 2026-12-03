@@ -70,6 +70,31 @@ DATA = [
     r'db "a\ ;b", 7', 'db "a\\', r"db 'a", r'defb "ab"', r'defm "ab"',
     r'dw "ab"', r"dw 'ab'", r"dw 'a'", r'dw "é"', r'dw "abc"', r"dw 'abcde'",
     r'dw ""', r'dw "\n"',
+    # Step 3a: every data word, with a leading dot too.
+    'db 1,2', 'defb 1', 'dm "ab"', 'defm "a"', 'dm 1', 'byte "ab"', '.db 1',
+    '.byte 1', '.defb 1', '.dm "a"', '.defm 1', 'db 256,-257', 'db -256',
+    'db 255', 'db 1,', 'db', 'db 1,,2', 'db "ab"+1', 'db "a",',
+    'dw 1,-1', 'word "ab"', 'dw 65536', 'dw -65537', '.dw 1', '.word 1',
+    '.defw 1', 'dw', 'dw 1,,2',
+    'dd 1,-1', 'dword 2', 'defd 3', 'dd "abcd"', 'dd $7FFFFFFF', 'dd -1',
+    '.dd 1', '.dword 1', '.defd 1', 'dd', 'dd 1,',
+    'd24 $123456,-1', 'd24 $1000000', 'd24 -16777217', 'd24 "abc"',
+    '.d24 1', 'd24',
+    'dc "ab",1', 'dc "a"', "dc 'a'", "dc 'ab'", 'dc "a"+1', 'dc 1,"ab",2',
+    'dc ""', '.dc "ab"',
+    'dz "ab",1', 'dz ""', 'dz', 'dz 1', '.dz "a"',
+    'abyte 1 "ab",2', 'abyte 200 100', 'abyte 1 300', 'abyte 300 1',
+    'abyte 1 "a"+1', 'abyte 1', 'abyte -1 1', 'abyte 1 -1', 'abyte 1 -1 2', 'abyte 1+1 1', '.abyte 1 1',
+    'abytec 1 "ab"', 'abytec 0 "a"', "abytec 0 'a'", '.abytec 0 "ab"',
+    'abytez 1 "ab"', '.abytez 0 1',
+    'dh "0102 0a"', 'dh "01","02"', 'dh "1"', 'dh "1 2"', 'dh "0g"', 'dh 0102',
+    'dh ""', 'defh "ff"', 'hex "12"', '.dh "01"',
+    'dg "#.#.#.#."', 'dg "-x-x-x-x"', 'dg "#.#"', 'dg "11111111","0"',
+    'dg ########', 'dg 1111 0000', 'dg "________ ########"', 'defg "........"',
+    '.dg "########"',
+    'block 3,1,2', 'block 2,1,2,3', 'block 0', 'block 2', 'ds 3,"ab"',
+    'ds 2,300', 'defs 2', 'ds 2,1', 'block 1,,2', 'ds', '.ds 1', '.block 2',
+    '.defs 1,5', 'ds 1+1,2',
 ]
 
 # Lines SjASMPlus accepts with warnings about their quoted literals, written
@@ -87,11 +112,15 @@ WARNINGS = [
     # A bit number, `rst` address or `im` mode is cut to a byte first.
     ' bit 256,e', ' set 7+256,(hl)', ' rst 264', ' im 258', ' res -512,b',
     ' bit 32768,(hl)',
+    # `ABYTE` checks its offset and each value, not the sums it writes;
+    # `BLOCK` drops bytes past its count.
+    ' abyte 1 300', ' abyte 300 1', ' abytez 1 300', ' block 2,1,2,3',
+    ' ds 1,1,2',
 ]
 
 # The instructions whose value-truncated warnings lowering gives. The
 # engine gives those for operands and data, which lowering leaves alone.
-READ_AS_BYTE = {"bit", "res", "set", "rst", "im"}
+READ_AS_BYTE = {"bit", "res", "set", "rst", "im", "abyte", "abytec", "abytez"}
 
 
 def fail(message):
