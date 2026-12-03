@@ -11,7 +11,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- *(lower)* warn of SjASMPlus labels named as operator words and of backslashes in file names
+- **Two more of SjASMPlus's warnings.** A label, `EQU`, `DEFL` or
+  structure whose full name is one of SjASMPlus 1.24.0's operator words,
+  such as `low` or `XOR`, gives `[opkeyword]`. A `\` in the file name of
+  `INCBIN`, `SAVEBIN`, `SAVETAP`, `SAVECPR`, `SAVENEX OPEN` or
+  `CSPECTMAP` gives `[backslash]`, and becomes `/` in every file name, as
+  SjASMPlus writes and reads them
+  ([#145](https://github.com/lang198x/z80-asm/pull/145)).
 
 ## [0.3.28](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.27...lang198x-z80-asm-v0.3.28) - 2026-12-03
 
