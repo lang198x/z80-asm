@@ -26,6 +26,8 @@ use crate::expand::sjasmplus::{Naming, names};
 use crate::kinds;
 use crate::profile::Profile;
 
+mod save;
+
 /// The most bytes, or values, one data line holds.
 const MOST: usize = 128;
 
@@ -148,9 +150,35 @@ pub(crate) fn lower(
         }
         // `dirINCBIN`.
         "INCBIN" => lowering.incbin(binaries, &mut warned)?,
-        // Step 4 gives these SjASMPlus's rules; until then they are read
-        // as before.
-        "END" | "SAVEBIN" if !keyword.starts_with('.') => {
+        // The words that write files once the assembly is finished. Each
+        // but `SAVENEX`, which the engine checks for the Next, needs a
+        // device.
+        // `dirSAVECPR` asks for the Amstrad Plus by name.
+        "SAVECPR" if device.is_none_or(|device| device.name != "AMSTRADCPCPLUS") => {
+            return Err(lowering.problem("[SAVECPR] is allowed only in AMSTRADCPCPLUS device mode"));
+        }
+        "SAVEBIN" | "SAVETAP" | "SAVECPR" | "CSPECTMAP" | "LABELSLIST" => {
+            let word = keyword.trim_start_matches('.');
+            if device.is_none() {
+                return Err(lowering.problem(format!(
+                    "{word} only allowed in real device emulation mode (See DEVICE)"
+                )));
+            }
+            match word {
+                "SAVEBIN" => lowering.save_bin()?,
+                "SAVETAP" => lowering.save_tap()?,
+                "SAVECPR" => lowering.save_cpr()?,
+                _ => lowering.symbol_map(word)?,
+            }
+        }
+        "SAVENEX" => lowering.save_nex()?,
+        "SLDOPT" => {
+            lowering.sld_opt()?;
+            return Ok(label_only(label));
+        }
+        // Step 4 gives `END` SjASMPlus's rules; until then it is read as
+        // before.
+        "END" if !keyword.starts_with('.') => {
             return pasmonext::lower(directive, label, profile, known, binaries);
         }
         _ => {
@@ -726,29 +754,8 @@ impl Lowering<'_> {
         binaries: &mut dyn FnMut(&str) -> Option<Vec<u8>>,
         warned: &mut Vec<Warning>,
     ) -> Result<Operation, Problem> {
-        let text = self.raw_text();
-        let close = match text.chars().next() {
-            Some('"') => Some('"'),
-            Some('\'') => Some('\''),
-            Some('<') => Some('>'),
-            _ => None,
-        };
-        // `GetDelimitedStringEx`: a quoted or bracketed name, or one that
-        // runs to the next blank.
-        let (name, rest) = match close {
-            Some(close) => {
-                let end = text[1..]
-                    .find(close)
-                    .ok_or_else(|| self.problem(format!("No closing delimiter: {close}")))?;
-                (&text[1..=end], &text[end + 2..])
-            }
-            None => text.split_at(text.find(char::is_whitespace).unwrap_or(text.len())),
-        };
-        let mut pieces = rest.trim_start().split(',');
-        if !pieces.next().is_some_and(|before| before.trim().is_empty()) {
-            return Err(self.problem(format!("Unexpected: {}", rest.trim())));
-        }
-        let pieces: Vec<&str> = pieces.collect();
+        let (name, rest) = self.file_name()?;
+        let pieces = self.after_name(&rest)?;
         if pieces.len() > 2 {
             return Err(self.problem("Unexpected: after <length>"));
         }
@@ -764,7 +771,7 @@ impl Lowering<'_> {
         };
         let offset = given(0, "offset")?.unwrap_or(0);
         let length = given(1, "length")?;
-        let data = binaries(name).ok_or_else(|| self.problem(format!("opening file: {name}")))?;
+        let data = binaries(&name).ok_or_else(|| self.problem(format!("opening file: {name}")))?;
         let total = i64::try_from(data.len()).unwrap_or(i64::MAX);
         let offset = if offset < 0 { offset + total } else { offset };
         let length = match length {
