@@ -287,6 +287,29 @@ moves the address back with a warning, refused as not lowered yet until
 newly differing: 65 for step 3 and 126 for step 4, of which `DISPLAY` is
 117. One step-3 case is `MOD`, an expression operator step 2 missed.
 
+### 3b in detail
+
+Measured on SjASMPlus 1.24.0, 2026-12-03, and read in `dirORG` and
+`dirALIGN`.
+
+- **`ORG`** takes one address, needed as the line is read, and refuses
+  anything after it. The line's label is defined first, at the address
+  before: `x org 7` after `org 5` gives `x` 5, where PasmoNext gives 7.
+- **`EQU`** defines its label's name once; **`DEFL`** and **`=`** again on
+  each line. Each needs a name and one value; `.=` is not a directive.
+- **`ALIGN`** takes a power of two from 1 to 32768, 4 if none is given, and
+  a fill byte from 0 to 255; both may be names defined further on. Without
+  a fill, SjASMPlus skips the bytes, which the assembler's gap fill
+  writes, zeros in a raw file. The line's label is at the address before
+  the padding.
+- Each with a leading dot too.
+
+**`OPT` moves to 3c.** `--syntax` changes how the lines after it are read:
+the argument delimiter (`a`), memory brackets (`b`, `B`), fakes (`f`, `F`),
+case (`i`), `M` for `(hl)`, and define substitution (`s`). That is state
+the runner carries from line to line, as 3c's naming context is. 3b clears
+four of the gate's cases, with none newly differing.
+
 ### 3c, agreed design
 
 Agreed 2026-12-03 with Steve: SjASMPlus's naming lives in z80-asm, so a
