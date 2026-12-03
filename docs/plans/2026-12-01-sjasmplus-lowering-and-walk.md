@@ -510,6 +510,19 @@ Facts the first cut follows, from 1.24.0's `directives.cpp` and
   an offset or length past the file is "file too short".
 - Not in the first cut: `MMU`, `ORG address, page`, `DEFDEVICE`.
 
+The `SAVE` family, built 2026-12-03: the words the old layer writes,
+each read as 1.24.0 reads it. `SAVEBIN "file",start[,length]` (start 0
+to $FFFF, length not negative), `SAVETAP` in its `CODE` and `BASIC`
+five-value form, `SAVECPR "file"[,size]` (1 to 32 pages, 32 by default,
+on the Amstrad Plus only), `SAVENEX` `OPEN`, `CORE`, `AUTO` and `CLOSE`,
+`CSPECTMAP "file"` and `LABELSLIST "file"[,virtual]`, each needing a
+device; `SLDOPT COMMENT`, `SWAPON` and `SWAPOFF` change only SjASMPlus's
+SLD file, which Asm198x does not write. Not yet: `SAVETAP`'s other forms,
+the other `SAVENEX` commands, `CSPECTMAP` without a name, and the other
+`SAVE` words (`SAVESNA`, `SAVETRD`, `SAVE3DOS` and the rest). The 70
+cases of `sjasmplus-savenex.json`, recorded on 1.21.0, were run again on
+1.24.0 and gave the same exits and the same files.
+
 ## Measured start, 2026-12-02
 
 The gate (`crates/asm198x/tests/sjasmplus_lang198x.rs` in Asm198x) checks
