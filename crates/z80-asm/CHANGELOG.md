@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.18](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.17...lang198x-z80-asm-v0.3.18) - 2026-12-03
+
+### Added
+
+- *(lower)* read SjASMPlus's data directives and ASSERT as SjASMPlus does
+
 ## [0.3.17](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.16...lang198x-z80-asm-v0.3.17) - 2026-12-02
 
 ### Changed
