@@ -36,6 +36,9 @@ pub(crate) struct Naming {
     /// The macro call the line runs in, as a number counted from 0 each
     /// pass, with the calls around it after dots: `3.1`.
     pub(crate) macro_instance: Option<String>,
+    /// How many times each temporary label, `1` or `12`, has been defined
+    /// so far this pass.
+    pub(crate) temporary: std::collections::BTreeMap<String, u32>,
 }
 
 impl Naming {

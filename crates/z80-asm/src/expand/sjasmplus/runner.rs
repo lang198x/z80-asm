@@ -276,6 +276,8 @@ pub struct Runner<L> {
     /// How many macro calls have started this pass, SjASMPlus's
     /// `macronummer`, which names each call's local labels.
     macro_calls: u32,
+    /// How many times each temporary label has been defined this pass.
+    temporary: std::collections::BTreeMap<String, u32>,
 }
 
 impl<L: FnMut(&str) -> Option<String>> Runner<L> {
@@ -329,6 +331,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             module: String::new(),
             last_label: Naming::first_label(""),
             macro_calls: 0,
+            temporary: std::collections::BTreeMap::new(),
         };
         runner.set_file_defines(true);
         Ok(runner)
@@ -866,9 +869,13 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
     /// `ENDMODULE` change the module after the line.
     fn hand_over(&mut self, parsed: &Parsed, label_only: bool) {
         if let Some(written) = parsed.line.label().and_then(|label| label.name()) {
-            let defined = names::definition(written.text(), &self.naming());
-            if defined.moves_last {
-                self.last_label = defined.name;
+            if names::is_temporary(written.text()) {
+                *self.temporary.entry(written.text().to_owned()).or_default() += 1;
+            } else {
+                let defined = names::definition(written.text(), &self.naming());
+                if defined.moves_last {
+                    self.last_label = defined.name;
+                }
             }
         }
         let line = ActiveLine::plain(
@@ -912,6 +919,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
                 .iter()
                 .rev()
                 .find_map(|frame| frame.instance.clone()),
+            temporary: self.temporary.clone(),
         }
     }
 
