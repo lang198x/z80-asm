@@ -390,6 +390,17 @@ impl Lowering<'_> {
     fn org(&self, label: Option<String>) -> Result<Lowered, Problem> {
         let address = self.one("[ORG] Syntax error in <address>:")?;
         let address = self.required(&self.value(address)?)?;
+        // `check16u`: an address outside 0 to $FFFF is cut to 16 bits, with
+        // a warning, as `dirORG` does with no `--longptr`.
+        let warned = if (0..=0xFFFF).contains(&address) {
+            Vec::new()
+        } else {
+            vec![Warning::Truncated {
+                value: address,
+                bits: 16,
+            }]
+        };
+        let address = address & 0xFFFF;
         let mut items: Vec<Item> = label
             .map(|name| Item {
                 label: Some(name),
@@ -401,7 +412,10 @@ impl Lowering<'_> {
             label: None,
             op: Some(Operation::Org(Ir::Num(address))),
         });
-        Ok(Lowered::of(items))
+        Ok(Lowered {
+            warned,
+            ..Lowered::of(items)
+        })
     }
 
     /// `name EQU value`, `name DEFL value` or `name = value`: the name the
