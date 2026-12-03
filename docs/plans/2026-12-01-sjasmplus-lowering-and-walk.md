@@ -375,6 +375,18 @@ names as written. In Asm198x's gate, 32 cases clear with none newly
 differing, leaving 159: 33 for step 3, 28 of them structures, and 126 for
 step 4.
 
+### `DISPLAY`, from step 4
+
+Brought forward on 2026-12-03, because 117 of the gate's 159 cases wait
+on it. Read in `dirDISPLAY`: strings and values separated by commas, each
+value printed as the option before it asks (`/H` hex, the default, `/D`,
+`/A`, `/B` or `/C`; `/L` and `/T` ignored), the option then back to hex.
+SjASMPlus prints on its last pass only, so the values are read as the
+line is, through `Known`, and the line becomes a note: `Diagnose` with
+severity `Note`. The text stops at its first NUL, and an empty one prints
+nothing. In the gate, 118 cases clear with none newly differing, leaving
+41; Asm198x's display-format test holds the notes to SjASMPlus's output.
+
 ### 3d, agreed design
 
 Agreed 2026-12-03 with Steve: structures live in z80-asm, as 3c's names

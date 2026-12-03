@@ -624,3 +624,22 @@ fn temporary_labels_reach_back_and_forward() {
     let (labels, _) = named("main:\n1 nop\n.x: nop\n").expect("it lowers");
     assert_eq!(labels, strings(&["main", "1:1", "main.x"]));
 }
+
+#[test]
+fn display_prints_each_value_as_its_option_asks() {
+    // `dirDISPLAY`: hex by default, an option for the next value only.
+    let ops = lowered(r#" display "a",5,/d,10,/a,255,/b,5,/c,65,/c,1,7"#);
+    let [Operation::Diagnose { message, .. }] = ops.as_slice() else {
+        panic!("one note");
+    };
+    assert_eq!(message, r"a0x0005100x00FF, 255%0000'0101'A''\x01'0x0007");
+    // Nothing to print is no note, and the text stops at a NUL.
+    assert!(lowered(r#" display """#).is_empty());
+    let ops = lowered(r#" display "ab\0cd""#);
+    let [Operation::Diagnose { message, .. }] = ops.as_slice() else {
+        panic!("one note");
+    };
+    assert_eq!(message, "ab");
+    assert!(refused(" display /q,1").starts_with("[DISPLAY] Syntax error, unknown option"));
+    assert!(refused(" display 1,").starts_with("[DISPLAY] Expression expected"));
+}
