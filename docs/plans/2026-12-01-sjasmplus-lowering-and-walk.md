@@ -375,10 +375,24 @@ names as written. In Asm198x's gate, 32 cases clear with none newly
 differing, leaving 159: 33 for step 3, 28 of them structures, and 126 for
 step 4.
 
-3a and 3b follow step 2's agreed shape. 3c's design is above; 3d needs its own design
-first, because structures depend on lines before: it needs a choice of
-what lowering reports and what the walk keeps, as PasmoNext's `Scope` and
-`Definition` split it. That choice is agreed before it is built.
+### 3d, agreed design
+
+Agreed 2026-12-03 with Steve: structures live in z80-asm, as 3c's names
+do.
+
+- **The runner records each structure** as it reads `STRUCT` to `ENDS`,
+  as it records macros: its members, their offsets and defaults, and the
+  structures it embeds.
+- **The host carries the table from pass to pass,** handing the previous
+  pass's structures to the next pass's runner as it hands `Defines`, so
+  an instance may use a structure defined further down, as SjASMPlus's
+  later passes allow.
+- **Lowering expands an instance** into its bytes, defaults or
+  initialisers, and the labels for its members, `hit.x` and the rest,
+  named as 3c names them.
+- **The walk stores** the names and bytes it is given.
+
+3a and 3b follow step 2's agreed shape; 3c's and 3d's designs are above.
 
 ## Measured start, 2026-12-02
 
