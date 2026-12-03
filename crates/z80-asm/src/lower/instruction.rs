@@ -336,6 +336,17 @@ impl Lowering<'_> {
             .ok()
     }
 
+    /// `value` where a byte goes. PasmoNext keeps its low byte without a
+    /// word; SjASMPlus's `check8` warns of a value past -256 to 255, so it
+    /// is handed on whole for the assembler to cut and warn of.
+    fn byte(&self, value: &Ir) -> Ir {
+        if self.profile.is_sjasmplus() {
+            value.clone()
+        } else {
+            low_byte(value.clone())
+        }
+    }
+
     fn problem(&self, message: impl Into<String>) -> Problem {
         Problem::at(self.instruction, message)
     }
@@ -632,7 +643,7 @@ impl Lowering<'_> {
             }
             Arg::Address { value, bracket } => {
                 let mut labels = vec![
-                    ("(n)".to_owned(), vec![low_byte(value.clone())], false),
+                    ("(n)".to_owned(), vec![self.byte(value)], false),
                     ("(nn)".to_owned(), vec![value.clone()], false),
                 ];
                 // Where no form has an address here, PasmoNext reads
@@ -677,7 +688,7 @@ impl Lowering<'_> {
             }
             ("JR" | "DJNZ", _) => vec![("e".to_owned(), vec![value.clone()], false)],
             _ => vec![
-                ("n".to_owned(), vec![low_byte(value.clone())], false),
+                ("n".to_owned(), vec![self.byte(value)], false),
                 ("nn".to_owned(), vec![value.clone()], false),
             ],
         })

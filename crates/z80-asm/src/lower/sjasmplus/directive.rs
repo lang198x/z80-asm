@@ -1,0 +1,529 @@
+//! Directives, as SjASMPlus 1.24.0 reads them.
+//!
+//! Each rule follows the routine in SjASMPlus's `directives.cpp` or
+//! `reader.cpp` it names, and was measured on SjASMPlus. A value too wide
+//! for its place is handed on whole: the assembler keeps its low bits and
+//! gives SjASMPlus's warning, as `check8`, `check16` and `check24` do. The
+//! exceptions are where SjASMPlus checks a value other than the one it
+//! writes, which lowering cuts down and warns of itself.
+//!
+//! Directives SjASMPlus shares with PasmoNext that a later step of the
+//! plan gives SjASMPlus's own rules still go to PasmoNext's table, as they
+//! did before this one existed.
+
+use asm198x_ir::{DataRange, Expr as Ir, Operation};
+use lang198x_syntax::SyntaxToken;
+
+use super::super::directive as pasmonext;
+use super::super::expr::{Known, Problem};
+use super::super::instruction::{low_byte, meaningful_tokens};
+use super::super::{Item, Lowered, Warning};
+use super::text;
+use super::warnings::truncated;
+use crate::ast::{self, Operand, View};
+use crate::kinds;
+use crate::profile::Profile;
+
+/// The most bytes, or values, one data line holds.
+const MOST: usize = 128;
+
+/// Lowers `directive`, with the line's `label`, as SjASMPlus does.
+pub(crate) fn lower(
+    directive: &ast::Directive,
+    label: Option<String>,
+    profile: &Profile,
+    known: &dyn Known,
+    binaries: &mut dyn FnMut(&str) -> Option<Vec<u8>>,
+) -> Result<Lowered, Problem> {
+    let keyword = directive
+        .keyword()
+        .map(|t| t.text().to_ascii_uppercase())
+        .ok_or_else(|| Problem::at(directive, "expected a directive"))?;
+    let lowering = Lowering {
+        directive,
+        profile,
+        known,
+        operands: directive.operands().collect(),
+    };
+    let mut warned = Vec::new();
+    let op = match keyword.trim_start_matches('.') {
+        // `dirBYTE`, `dirDC` and `dirDZ`, through `getBytesWithCheck`.
+        "DB" | "DEFB" | "DM" | "DEFM" | "BYTE" => lowering.bytes(0, Ending::None)?,
+        "DC" => lowering.bytes(0, Ending::HighBit)?,
+        "DZ" => lowering.bytes(0, Ending::Zero)?,
+        // `dirABYTE`, `dirABYTEC` and `dirABYTEZ`: an offset, then bytes.
+        "ABYTE" | "ABYTEC" | "ABYTEZ" => {
+            let ending = match keyword.trim_start_matches('.') {
+                "ABYTEC" => Ending::HighBit,
+                "ABYTEZ" => Ending::Zero,
+                _ => Ending::None,
+            };
+            lowering.offset_bytes(ending, &mut warned)?
+        }
+        // `dirWORD`, `dirDWORD` and `dirD24`.
+        "DW" | "DEFW" | "WORD" => Operation::Words(lowering.values("DW/DEFW/WORD")?),
+        "DD" | "DEFD" | "DWORD" => sized(4, lowering.values("DWORD")?),
+        "D24" => sized(3, lowering.values("D24")?),
+        // `dirBLOCK`.
+        "DS" | "DEFS" | "BLOCK" => lowering.block(&mut warned)?,
+        // `dirDH` and `dirDG`.
+        "DH" | "DEFH" | "HEX" => lowering.hex()?,
+        "DG" | "DEFG" => lowering.bits()?,
+        // `dirASSERT`: one value, which must not be 0 on the last pass;
+        // anything after a comma is skipped. The message is the line's text
+        // from the value on, as SjASMPlus prints it.
+        "ASSERT" => {
+            let first = lowering
+                .operands
+                .first()
+                .ok_or_else(|| Problem::at(directive, "[ASSERT] Syntax error"))?;
+            Operation::Assert {
+                cond: lowering.value(first)?,
+                fatal: true,
+                message: format!(
+                    "[ASSERT] Assertion failed: {}",
+                    lowering.text_after_keyword()
+                ),
+            }
+        }
+        // Step 3b gives these SjASMPlus's rules, step 3d structures and
+        // step 4 the `SAVE` family; until then they are read as before.
+        "EQU" | "DEFL" | "ORG" | "ALIGN" | "INCBIN" | "END" | "STRUCT" | "ENDS" | "SAVEBIN"
+            if !keyword.starts_with('.') =>
+        {
+            return pasmonext::lower(directive, label, profile, known, binaries);
+        }
+        _ => {
+            return Err(Problem::not_yet(
+                directive,
+                format!("`{keyword}` is not lowered yet"),
+            ));
+        }
+    };
+    Ok(Lowered {
+        warned,
+        ..Lowered::of(vec![Item {
+            label,
+            op: Some(op),
+        }])
+    })
+}
+
+/// `width` bytes for each of `values`, low byte first.
+fn sized(width: u8, values: Vec<Ir>) -> Operation {
+    Operation::Sized {
+        width,
+        big_endian: false,
+        range: DataRange::SignedOrUnsigned,
+        values,
+    }
+}
+
+/// What a byte list ends with.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Ending {
+    /// Nothing more.
+    None,
+    /// Bit 7 set in each string's last byte, as `DC` sets it.
+    HighBit,
+    /// A 0 after the last byte, as `DZ` writes it.
+    Zero,
+}
+
+struct Lowering<'a> {
+    directive: &'a ast::Directive,
+    profile: &'a Profile,
+    known: &'a dyn Known,
+    operands: Vec<Operand>,
+}
+
+impl Lowering<'_> {
+    fn problem(&self, message: impl Into<String>) -> Problem {
+        Problem::at(self.directive, message)
+    }
+
+    /// The value of `operand`, with SjASMPlus's meaning.
+    fn value(&self, operand: &Operand) -> Result<Ir, Problem> {
+        let expr = operand
+            .expr()
+            .ok_or_else(|| self.problem("Expression expected"))?;
+        super::expr::lower(&expr, self.profile)
+    }
+
+    /// The value of `ir` now, which SjASMPlus needs as it reads the line:
+    /// on its last pass a name not defined is "Label not found".
+    fn required(&self, ir: &Ir) -> Result<i64, Problem> {
+        let missing = std::cell::RefCell::new(None);
+        let value = |name: &str| {
+            let value = self.known.value(name);
+            if value.is_none() {
+                missing.borrow_mut().get_or_insert_with(|| name.to_owned());
+            }
+            value
+        };
+        ir.eval_with(&value, self.known.pc(), 0)
+            .map_err(|error| match missing.into_inner() {
+                Some(name) => self.problem(format!("Label not found: {name}")),
+                None => self.problem(error.message),
+            })
+    }
+
+    /// The value of `ir` now, if everything it uses is known.
+    fn fold(&self, ir: &Ir) -> Option<i64> {
+        ir.eval_with(&|name| self.known.value(name), self.known.pc(), 0)
+            .ok()
+    }
+
+    /// Fails where an operand is empty, as SjASMPlus's `Expression
+    /// expected` does: none at all, or one between commas or after the
+    /// last.
+    fn every_operand(&self) -> Result<(), Problem> {
+        let empty = self.operands.is_empty()
+            || self
+                .operands
+                .iter()
+                .any(|operand| meaningful_tokens(operand.syntax()).is_empty());
+        if empty {
+            return Err(self.problem("Expression expected"));
+        }
+        Ok(())
+    }
+
+    /// `dirWORD`, `dirDWORD` and `dirD24`: each operand a value, at most
+    /// 128 of them.
+    fn values(&self, name: &str) -> Result<Vec<Ir>, Problem> {
+        self.every_operand()?;
+        if self.operands.len() > MOST {
+            return Err(self.problem(format!("Over 128 values in {name}. Values over")));
+        }
+        self.operands
+            .iter()
+            .map(|operand| self.value(operand))
+            .collect()
+    }
+
+    /// `GetBytes`, then `getBytesWithCheck`: each operand a string's bytes
+    /// or a value's low byte, with `add` added to each.
+    fn bytes(&self, add: i64, ending: Ending) -> Result<Operation, Problem> {
+        Ok(Operation::Bytes(self.byte_list(
+            &self.operands,
+            add,
+            ending,
+            &mut Vec::new(),
+        )?))
+    }
+
+    /// The bytes `operands` stand for, as `GetBytes` reads them. A value
+    /// is handed on whole, so the assembler cuts it with `check8`'s
+    /// warning, unless `add` is not 0: then SjASMPlus checks the value but
+    /// writes the sum, so the sum is cut here and the value's warning
+    /// given here, into `warned`.
+    fn byte_list(
+        &self,
+        operands: &[Operand],
+        add: i64,
+        ending: Ending,
+        warned: &mut Vec<Warning>,
+    ) -> Result<Vec<Ir>, Problem> {
+        if operands.is_empty()
+            || operands
+                .iter()
+                .any(|operand| meaningful_tokens(operand.syntax()).is_empty())
+        {
+            return Err(self.problem("Expression expected"));
+        }
+        let mut bytes = Vec::new();
+        for operand in operands {
+            if let Some((token, string, more)) = data_string(operand) {
+                // `GetBytes` reads the string, then wants a comma or the end.
+                if more {
+                    return Err(self.problem("Unexpected text after a string"));
+                }
+                let start = bytes.len();
+                bytes.extend(string.iter().map(|&b| Ir::Num((i64::from(b) + add) & 0xFF)));
+                // A single character in apostrophes is not a string to
+                // `DC`, though it is written as one.
+                let apostrophes = token.text().starts_with('\'');
+                if ending == Ending::HighBit
+                    && bytes.len() > start + usize::from(apostrophes)
+                    && let Some(Ir::Num(last)) = bytes.last_mut()
+                {
+                    *last |= 0x80;
+                }
+                continue;
+            }
+            let value = self.value(operand)?;
+            if add == 0 {
+                bytes.push(value);
+                continue;
+            }
+            if let Some(known) = self.fold(&value) {
+                warned.extend(truncated(known, 8));
+            }
+            bytes.push(low_byte(Ir::Bin(
+                asm198x_ir::BinOp::Add,
+                Box::new(value),
+                Box::new(Ir::Num(add)),
+            )));
+        }
+        if bytes.len() > MOST {
+            return Err(self.problem("Over 128 bytes defined in single DB/DC/... Values over"));
+        }
+        if bytes.is_empty() {
+            return Err(self.problem("no arguments"));
+        }
+        if ending == Ending::Zero {
+            bytes.push(Ir::Num(0));
+        }
+        Ok(bytes)
+    }
+
+    /// `dirABYTE` and its kin: the offset is the expression the first
+    /// operand starts with, which ends where a second expression starts,
+    /// and the bytes are the rest. SjASMPlus warns of an offset too wide
+    /// for a byte and keeps its low byte.
+    fn offset_bytes(
+        &self,
+        ending: Ending,
+        warned: &mut Vec<Warning>,
+    ) -> Result<Operation, Problem> {
+        let text = self.raw_text();
+        let (offset, rest) = split_offset(&text, self.profile)
+            .ok_or_else(|| self.problem("ABYTE <offset> <bytes>: parsing <offset> failed"))?;
+        let offset_ir = super::expr::lower(&offset, self.profile)?;
+        let add = self.required(&offset_ir)?;
+        warned.extend(truncated(add, 8));
+        let operands =
+            reparse(&rest, self.profile).ok_or_else(|| self.problem("Expression expected"))?;
+        Ok(Operation::Bytes(self.byte_list(
+            &operands,
+            add & 0xFF,
+            ending,
+            warned,
+        )?))
+    }
+
+    /// `dirBLOCK`: a count, needed as the line is read, then bytes as
+    /// `DB` reads them; the last byte fills the rest. Bytes past the count
+    /// are dropped, with SjASMPlus's warning.
+    fn block(&self, warned: &mut Vec<Warning>) -> Result<Operation, Problem> {
+        self.every_operand()?;
+        let (count, init) = self
+            .operands
+            .split_first()
+            .ok_or_else(|| self.problem("[BLOCK] Syntax Error in <length>"))?;
+        let count = self.required(&self.value(count)?)?;
+        if count < 0 {
+            return Err(Problem::not_yet(
+                self.directive,
+                "a negative `BLOCK`, which moves the address back, is not lowered yet",
+            ));
+        }
+        let count = usize::try_from(count).unwrap_or(usize::MAX);
+        let mut bytes = if init.is_empty() {
+            Vec::new()
+        } else {
+            self.byte_list(init, 0, Ending::None, &mut Vec::new())?
+        };
+        if bytes.len() > count {
+            warned.push(Warning::ShortBlock(count));
+            bytes.truncate(count);
+        }
+        let fill = bytes.last().cloned().map_or(Ir::Num(0), low_byte);
+        bytes.resize(count, fill);
+        Ok(Operation::Bytes(bytes))
+    }
+
+    /// `GetBytesHexaText`: pairs of hex digits, in quotes or not, with
+    /// spaces between bytes, at most 128 bytes, in one or more operands.
+    fn hex(&self) -> Result<Operation, Problem> {
+        let mut bytes = Vec::new();
+        for part in split_commas(&self.raw_text()) {
+            let digits = self.delimited(part)?;
+            if digits.trim().is_empty() {
+                return Err(self.problem("no arguments"));
+            }
+            let mut chars = digits.chars();
+            while let Some(high) = chars.next() {
+                if high == ' ' || high == '\t' {
+                    continue;
+                }
+                let low = chars.next();
+                let byte = match (high.to_digit(16), low.and_then(|c| c.to_digit(16))) {
+                    (Some(high), Some(low)) => high * 16 + low,
+                    (Some(_), None) if low.is_none_or(char::is_whitespace) => {
+                        return Err(self.problem(format!("Missing next digit: {part}")));
+                    }
+                    _ => return Err(self.problem(format!("Digit not in base: {part}"))),
+                };
+                if bytes.len() == MOST {
+                    return Err(self.problem("Over 128 bytes defined in DH/DEFH/HEX. Values over"));
+                }
+                bytes.push(Ir::Num(i64::from(byte)));
+            }
+        }
+        Ok(Operation::Bytes(bytes))
+    }
+
+    /// `GetBits`: eight characters a byte, in quotes or not, spaces
+    /// skipped; `-`, `.` and `_` are 0 and anything else is 1. Unquoted,
+    /// the bits run to the end of the line.
+    fn bits(&self) -> Result<Operation, Problem> {
+        let text = self.raw_text();
+        let pattern = if text.starts_with(['"', '\'']) {
+            self.delimited(&text)?
+        } else {
+            text.as_str()
+        };
+        let mut chars = pattern
+            .chars()
+            .filter(|c| *c != ' ' && *c != '\t')
+            .peekable();
+        let mut bytes = Vec::new();
+        while chars.peek().is_some() {
+            if bytes.len() == MOST {
+                return Err(self.problem("Over 128 bytes defined in DG. Bits over"));
+            }
+            let mut value = 0i64;
+            for _ in 0..8 {
+                let Some(c) = chars.next() else {
+                    return Err(self.problem("[DG] byte needs eight characters"));
+                };
+                value = value << 1 | i64::from(!matches!(c, '-' | '.' | '_'));
+            }
+            bytes.push(Ir::Num(value));
+        }
+        if bytes.is_empty() {
+            return Err(self.problem("no arguments"));
+        }
+        Ok(Operation::Bytes(bytes))
+    }
+
+    /// What quotes around `part` hold, or `part` itself if it has none.
+    /// Anything after the closing quote is refused, as SjASMPlus's
+    /// `Unexpected` refuses it.
+    fn delimited<'t>(&self, part: &'t str) -> Result<&'t str, Problem> {
+        let part = part.trim();
+        let Some(quote) = part.chars().next().filter(|c| *c == '"' || *c == '\'') else {
+            return Ok(part);
+        };
+        let inner = &part[1..];
+        let close = inner
+            .find(quote)
+            .ok_or_else(|| self.problem("No closing delimiter"))?;
+        if !inner[close + 1..].trim().is_empty() {
+            return Err(self.problem(format!("Unexpected: {}", inner[close + 1..].trim())));
+        }
+        Ok(&inner[..close])
+    }
+
+    /// The text after the keyword exactly as written, its leading space
+    /// included, as SjASMPlus quotes it in a message.
+    fn text_after_keyword(&self) -> String {
+        let whole = self.directive.syntax().text();
+        let after = self.directive.keyword().map_or(0, |keyword| {
+            keyword.text_range().end().to_usize()
+                - self.directive.syntax().text_range().start().to_usize()
+        });
+        whole.get(after..).unwrap_or_default().trim_end().to_owned()
+    }
+
+    /// The text after the keyword, as written, comments aside.
+    fn raw_text(&self) -> String {
+        self.text_after_keyword().trim_start().to_owned()
+    }
+}
+
+/// The string that starts `operand` and stands alone in it, with its
+/// bytes, as `GetBytes` reads one: a string followed by more expression,
+/// such as `"a"+1`, is a value instead, if it has one byte.
+fn data_string(operand: &Operand) -> Option<(SyntaxToken, Vec<u8>, bool)> {
+    let tokens = meaningful_tokens(operand.syntax());
+    let first = tokens.first().filter(|t| t.kind() == kinds::STRING)?;
+    let bytes = text::bytes(first.text())?;
+    let more = tokens.len() > 1;
+    if bytes.len() == 1 && more {
+        return None;
+    }
+    Some((first.clone(), bytes, more))
+}
+
+/// `text` split at the commas outside quotes.
+fn split_commas(text: &str) -> Vec<&str> {
+    let mut parts = Vec::new();
+    let mut quote = None;
+    let mut start = 0;
+    for (at, c) in text.char_indices() {
+        match (quote, c) {
+            (None, '"' | '\'') => quote = Some(c),
+            (Some(q), _) if c == q => quote = None,
+            (None, ',') => {
+                parts.push(&text[start..at]);
+                start = at + 1;
+            }
+            _ => {}
+        }
+    }
+    parts.push(&text[start..]);
+    parts
+}
+
+/// `text`, read as the operands of a `DB` line.
+fn reparse(text: &str, profile: &Profile) -> Option<Vec<Operand>> {
+    let directive = directive_of(&format!(" db {text}\n"), profile)?;
+    Some(directive.operands().collect())
+}
+
+/// The expression `ABYTE`'s operand text starts with, and the text after
+/// it. SjASMPlus reads as long an expression as it can, so `abyte 1 -1`
+/// has the offset 0 and no bytes: the offset is the longest leading run,
+/// ending before a space, that reads as one expression.
+fn split_offset(text: &str, profile: &Profile) -> Option<(ast::Expr, String)> {
+    let text = text.trim();
+    // All of it one expression: an offset and no bytes.
+    if one_expression(text, profile).is_some() {
+        return None;
+    }
+    let spaces: Vec<usize> = text
+        .char_indices()
+        .filter(|(_, c)| *c == ' ' || *c == '\t')
+        .map(|(at, _)| at)
+        .collect();
+    for at in spaces.into_iter().rev() {
+        let (head, rest) = text.split_at(at);
+        let rest = rest.trim_start();
+        if rest.is_empty() || head.trim().is_empty() {
+            continue;
+        }
+        if let Some(expr) = one_expression(head, profile) {
+            return Some((expr, rest.to_owned()));
+        }
+    }
+    None
+}
+
+/// `text` as one expression, if it reads as one and nothing more.
+fn one_expression(text: &str, profile: &Profile) -> Option<ast::Expr> {
+    let directive = directive_of(&format!(" dd {text}\n"), profile)?;
+    let operands: Vec<Operand> = directive.operands().collect();
+    match operands.as_slice() {
+        [only] => only.expr(),
+        _ => None,
+    }
+}
+
+/// The directive `source`, one line, holds, with no problems.
+fn directive_of(source: &str, profile: &Profile) -> Option<ast::Directive> {
+    let parse = crate::parse(source, *profile).ok()?;
+    if !parse.diagnostics().is_empty() {
+        return None;
+    }
+    ast::SourceFile::cast(parse.tree().root())?
+        .lines()
+        .next()?
+        .statement()
+        .and_then(|statement| match statement {
+            ast::Statement::Directive(directive) => Some(directive),
+            _ => None,
+        })
+}

@@ -93,6 +93,12 @@ fn written_with(source: &str, cpu: Cpu) -> Result<String, String> {
                         bytes.extend(((eval(value)? & 0xFFFF) as u16).to_le_bytes());
                     }
                 }
+                Operation::Sized { width, values, .. } => {
+                    for value in values {
+                        let value = eval(value)?.to_le_bytes();
+                        bytes.extend(&value[..usize::from(*width)]);
+                    }
+                }
                 other => {
                     let pc = i64::try_from(bytes.len()).unwrap_or(0);
                     bytes.extend(
@@ -234,4 +240,64 @@ fn every_measured_literal_warning_is_given() {
         SJASMPLUS_WARNINGS.len(),
         wrong.join("\n")
     );
+}
+
+/// The operations `source`, one line, lowers to.
+fn lowered(source: &str) -> Vec<Operation> {
+    let profile = Profile::SJASMPLUS_1_24_0;
+    let text = format!("{source}\n");
+    let mut runner = Runner::new(
+        "main.asm",
+        &text,
+        Vec::new(),
+        |_: &str| None,
+        profile,
+        Defines::default(),
+    )
+    .expect("the runner starts");
+    let active = runner.next_line(&mut Plain).expect("one line");
+    line(&active, &profile, Cpu::Z80, &Nothing, &mut |_| None)
+        .expect("it lowers")
+        .items
+        .into_iter()
+        .filter_map(|item| item.op)
+        .collect()
+}
+
+#[test]
+fn assert_waits_for_the_last_pass_and_quotes_the_line_as_sjasmplus_does() {
+    // Measured on SjASMPlus 1.24.0: `assert 0, "x"` fails with
+    // `[ASSERT] Assertion failed:  0, "x"`, the space after the keyword
+    // kept, and nothing after the comma is read.
+    let ops = lowered(r#" assert 0, "x""#);
+    let [
+        Operation::Assert {
+            cond,
+            fatal,
+            message,
+        },
+    ] = ops.as_slice()
+    else {
+        panic!("one assertion");
+    };
+    assert_eq!(eval(cond), Ok(0));
+    assert!(*fatal);
+    assert_eq!(message, r#"[ASSERT] Assertion failed:  0, "x""#);
+}
+
+#[test]
+fn a_byte_is_handed_on_whole_for_the_assembler_to_cut() {
+    // SjASMPlus warns `value 0x12C is truncated to 8bit value: 0x2C`, which
+    // only the assembler can give once the value is known: lowering keeps
+    // 300, where PasmoNext's lowering keeps its low byte.
+    let ops = lowered(" ld a,300");
+    let [Operation::Instruction { operands, .. }] = ops.as_slice() else {
+        panic!("one instruction");
+    };
+    assert_eq!(operands.iter().map(eval).collect::<Vec<_>>(), [Ok(300)]);
+    let ops = lowered(" db 300");
+    let [Operation::Bytes(bytes)] = ops.as_slice() else {
+        panic!("one data line");
+    };
+    assert_eq!(eval(&bytes[0]), Ok(300));
 }
