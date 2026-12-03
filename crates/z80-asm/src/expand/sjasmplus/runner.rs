@@ -1055,6 +1055,16 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
         }
     }
 
+    /// Warns at `at` of `value` where it must fit in `bits` bits, as
+    /// `check8`, `check16` and `check24` do: each takes from minus the
+    /// width's size to its largest unsigned number.
+    fn warn_truncated(&mut self, at: Span, value: i64, bits: u8) {
+        let size = 1i64 << bits;
+        if !(-size..size).contains(&value) {
+            self.warn(Some(at), Warning::Truncated { value, bits });
+        }
+    }
+
     /// Warns of a module still open where the source ends, once, as
     /// SjASMPlus's `Close` does.
     fn finish_module(&mut self) {

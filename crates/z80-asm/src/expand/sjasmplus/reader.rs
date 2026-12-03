@@ -51,6 +51,8 @@ pub(crate) enum Delimiter {
 pub(crate) struct FileName {
     /// The name, with each `\` turned into `/` as SjASMPlus does.
     pub(crate) name: String,
+    /// The name as written, any `\` kept, for SjASMPlus's warning of one.
+    pub(crate) written: String,
     /// How the name, or its last part, was written.
     pub(crate) delimiter: Delimiter,
 }
@@ -99,8 +101,14 @@ pub(crate) fn file_name(text: &str) -> Result<(FileName, usize), String> {
             pos = next + 2;
             continue;
         }
-        let name = name.replace('\\', "/");
-        return Ok((FileName { name, delimiter }, pos));
+        return Ok((
+            FileName {
+                written: name.clone(),
+                name: name.replace('\\', "/"),
+                delimiter,
+            },
+            pos,
+        ));
     }
 }
 

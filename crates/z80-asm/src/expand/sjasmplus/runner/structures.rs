@@ -243,6 +243,16 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             self.unexpected(text, at, site);
         }
         let default = read.values.first().copied().flatten().unwrap_or(0);
+        // `check8`, `check16` or `check24` on the default, as it is read.
+        let bits = match width {
+            Width::Byte => Some(8),
+            Width::Word => Some(16),
+            Width::D24 => Some(24),
+            Width::Dword => None,
+        };
+        if let Some(bits) = bits {
+            self.warn_truncated(site, default, bits);
+        }
         self.add(Member::Value { width, default });
     }
 
@@ -257,7 +267,10 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             }
         };
         let fill = match read.values.get(1) {
-            Some(Some(fill)) => Some((fill & 0xFF) as u8),
+            Some(Some(fill)) => {
+                self.warn_truncated(site, *fill, 8);
+                Some((fill & 0xFF) as u8)
+            }
             Some(None) => {
                 self.report(site, "[STRUCT] Expression expected".to_owned());
                 Some(0)

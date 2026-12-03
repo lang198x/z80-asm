@@ -539,6 +539,7 @@ fn the_reader_reports_its_position() {
     reader.include(
         &FileName {
             name: "a.asm".to_owned(),
+            written: "a.asm".to_owned(),
             delimiter: Delimiter::Quotes,
         },
         Span::new(TextId::File(FileId::new(0)), first.range),

@@ -47,6 +47,9 @@ pub enum Warning {
     NoData,
     /// `out (c),0`, which a CMOS Z80 runs as `out (c),255`.
     Out0,
+    /// An empty SjASMPlus macro argument or `DEFARRAY` item, as in `mm 1,`.
+    /// The text is the line from where the argument starts.
+    EmptyArgument(String),
     /// SjASMPlus's `OPT pop` with no syntax pushed before it.
     OptPopEmpty,
     /// SjASMPlus's `OPT reset push`: a push after a reset on the same line.
@@ -135,6 +138,9 @@ impl Warning {
             Self::Out0 => {
                 "'out (c),0' is unstable, on CMOS based chips it does `out (c),255`".to_owned()
             }
+            Self::EmptyArgument(rest) => format!("[Macro argument parser] empty value: {rest}")
+                .trim_end()
+                .to_owned(),
             Self::OptPopEmpty => "[OPT] no previous syntax found".to_owned(),
             Self::OptPushAfterReset => "[OPT] pushing syntax status after reset".to_owned(),
             Self::UndefineNotFound(name) => format!("[UNDEFINE] Identifier not found: {name}"),
