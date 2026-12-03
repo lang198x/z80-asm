@@ -38,6 +38,7 @@ use super::macros::BodyLine;
 use super::{Frame, Host, Parsed, RawLine, Runner, Source};
 use crate::ast::{Expr, Statement, View};
 use crate::expand::Running;
+use crate::warning::Warning;
 
 /// How many lines repeats may run in one pass, counting one for each time
 /// through a body. SjASMPlus sets no limit.
@@ -101,7 +102,10 @@ impl Repeat {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Word {
     Opens,
-    Closes,
+    /// A closing word; `endm` is `ENDM`, which SjASMPlus warns of here.
+    Closes {
+        endm: bool,
+    },
 }
 
 /// The repeat word on a raw line read into a body, as `PrepareLine` looks
@@ -139,7 +143,8 @@ fn repeat_word(bytes: &[u8]) -> Option<Word> {
     }
     match lower.as_slice() {
         b"dup" | b"rept" | b"while" => Some(Word::Opens),
-        b"edup" | b"endr" | b"endw" | b"endm" => Some(Word::Closes),
+        b"edup" | b"endr" | b"endw" => Some(Word::Closes { endm: false }),
+        b"endm" => Some(Word::Closes { endm: true }),
         _ => None,
     }
 }
@@ -260,13 +265,23 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
         let Some(collecting) = self.collecting.as_mut() else {
             return;
         };
+        let mut nested_endm = false;
         match repeat_word(raw.raw.bytes()) {
             Some(Word::Opens) => collecting.level += 1,
-            Some(Word::Closes) if collecting.level > 0 => collecting.level -= 1,
-            Some(Word::Closes) => {
+            // SjASMPlus warns of each `ENDM` that closes a repeat as the
+            // body is read, nested ones included, and again whenever a
+            // nested repeat's body is read as it runs.
+            Some(Word::Closes { endm }) if collecting.level > 0 => {
+                collecting.level -= 1;
+                nested_endm = endm;
+            }
+            Some(Word::Closes { endm }) => {
                 let Some(collecting) = self.collecting.take() else {
                     return;
                 };
+                if endm {
+                    self.warn(Some(raw.site), Warning::EndmEndsRepeat);
+                }
                 // After `END` the frame is dropped before it runs.
                 let running = Rc::new(Running {
                     name: collecting.start.name.to_owned(),
@@ -295,6 +310,9 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             line: raw.line,
             size_tag: raw.size_tag,
         });
+        if nested_endm {
+            self.warn(Some(raw.site), Warning::EndmEndsRepeat);
+        }
     }
 
     /// The innermost repeat has finished a pass through its body, or is

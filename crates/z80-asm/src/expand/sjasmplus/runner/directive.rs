@@ -18,6 +18,7 @@ use super::super::substitute::Value;
 use super::super::traced::Traced;
 use super::super::words::{identifier, is_blank, skip_blanks};
 use super::{Frame, Parsed, Runner, Source};
+use crate::warning::Warning;
 
 impl<L: FnMut(&str) -> Option<String>> Runner<L> {
     /// Runs `DEFINE` or `DEFINE+`. `line_comment` says whether the line had
@@ -61,7 +62,11 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
         let bytes = parsed.text.bytes();
         let at = parsed.keyword_end.unwrap_or(bytes.len());
         let end = if let Some((start, end)) = identifier(bytes, at) {
-            self.defines.remove(parsed.text.slice(start, end));
+            let name = parsed.text.slice(start, end).to_owned();
+            if !self.defines.remove(&name) {
+                let site = self.after_keyword(parsed);
+                self.warn(Some(site), Warning::UndefineNotFound(name));
+            }
             end
         } else {
             let star = skip_blanks(bytes, at);

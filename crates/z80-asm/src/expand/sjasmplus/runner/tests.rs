@@ -85,6 +85,8 @@ struct Run {
     lines: Vec<String>,
     problems: Vec<String>,
     unsupported: Vec<String>,
+    /// Each warning the runner gave.
+    warnings: Vec<String>,
 }
 
 fn run_files(files: &[(&str, &str)], host: &mut TestHost) -> Run {
@@ -108,6 +110,11 @@ fn run_files(files: &[(&str, &str)], host: &mut TestHost) -> Run {
             text
         });
     }
+    let warnings = runner
+        .take_warnings()
+        .into_iter()
+        .map(|(_, warning)| warning.message())
+        .collect();
     let diagnostics = runner.diagnostics();
     let pick = |kind: DiagnosticKind| {
         diagnostics
@@ -120,6 +127,7 @@ fn run_files(files: &[(&str, &str)], host: &mut TestHost) -> Run {
         lines,
         problems: pick(DiagnosticKind::Invalid),
         unsupported: pick(DiagnosticKind::Unsupported),
+        warnings,
     }
 }
 
@@ -727,3 +735,4 @@ mod dot;
 mod locate;
 mod macros;
 mod repeats;
+mod warnings;

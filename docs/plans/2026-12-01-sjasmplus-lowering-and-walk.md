@@ -585,6 +585,13 @@ or module boundary; `{address}` and the `$$` page forms, which read the
 device's memory and pages; and fractional numbers, a lexer change in
 their own pull request.
 
+Warnings the runner finds, which lowering never sees, go through
+`Runner::take_warnings`: each with the place it was given, or none for one
+about the whole source, such as a module left open. `Warning` moved out of
+the `ir` feature for it, and is re-exported where it was. Asm198x's walk
+takes them after each line and records them in the last pass, as it does
+lowering's.
+
 ## Measured start, 2026-12-02
 
 The gate (`crates/asm198x/tests/sjasmplus_lang198x.rs` in Asm198x) checks
