@@ -169,9 +169,9 @@ dependencies = [
 
 [[package]]
 name = "isa198x"
-version = "0.1.11"
+version = "0.1.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "331e786259043ed1af59cc66ea1efd941879b8781fb8f0f90234dd8918224b6b"
+checksum = "f440785f50690bf49a3324d58acfcd25e0dd53d694158d0feb5e5a6ae73c5802"
 
 [[package]]
 name = "lang198x-syntax"
