@@ -140,6 +140,9 @@ pub struct ActiveLine {
     /// The comment SjASMPlus's line ends with, from its `;` or `//`, as its
     /// runner kept it.
     comment: Option<String>,
+    /// The SjASMPlus `LUA` block the line opens, read up to its `ENDLUA`,
+    /// for a host that runs Lua.
+    lua: Option<Rc<crate::expand::sjasmplus::LuaBlock>>,
 }
 
 /// A macro call, `REPT` or `IRP` being run, linked to the one around it, so
@@ -194,6 +197,21 @@ impl ActiveLine {
     ) -> Self {
         self.structure = Some(structure);
         self
+    }
+
+    /// The same line, opening the SjASMPlus `LUA` block `block`.
+    pub(crate) fn with_lua(mut self, block: Rc<crate::expand::sjasmplus::LuaBlock>) -> Self {
+        self.lua = Some(block);
+        self
+    }
+
+    /// The SjASMPlus `LUA` block the line opens, read up to its `ENDLUA`,
+    /// if it opens one and the host said it runs Lua. The host runs it
+    /// rather than assembling the line; a label on the line was handed
+    /// over already, on a line of its own.
+    #[must_use]
+    pub fn lua(&self) -> Option<&crate::expand::sjasmplus::LuaBlock> {
+        self.lua.as_deref()
     }
 
     /// The same line, under SjASMPlus's syntax options `syntax`.
@@ -281,6 +299,7 @@ impl ActiveLine {
             syntax: None,
             device: None,
             comment: None,
+            lua: None,
         }
     }
 
@@ -1366,6 +1385,7 @@ impl Expander {
             syntax: None,
             device: None,
             comment: None,
+            lua: None,
         });
     }
 
@@ -1392,6 +1412,7 @@ impl Expander {
             syntax: None,
             device: None,
             comment: None,
+            lua: None,
         });
     }
 

@@ -19,7 +19,10 @@
 mod conditional;
 mod directive;
 mod dot;
+mod lua;
 mod macros;
+
+pub use lua::{LuaBlock, LuaPass};
 mod opt;
 mod repeats;
 mod structures;
@@ -103,6 +106,14 @@ pub trait Host {
 
     /// The macro last entered has finished.
     fn leave_macro(&mut self) {}
+
+    /// Whether the host runs SjASMPlus's `LUA` blocks. If it does, the
+    /// runner hands each block over, read up to its `ENDLUA`, as a line of
+    /// its own kind: see [`LuaBlock`]. If not, the default, a `LUA` block
+    /// is reported as not supported and skipped.
+    fn runs_lua(&self) -> bool {
+        false
+    }
 
     /// Evaluates `expr`, a `DUP` or `REPT` count, or a `WHILE` condition or
     /// limit, with what the host knows in this pass.
@@ -190,6 +201,9 @@ enum Source {
     Macro(Call),
     /// A repeat's body, running.
     Repeat(Repeat),
+    /// A line a host's Lua script gave through [`Runner::inject`], until
+    /// it has been read.
+    Injected(Option<RawLine>),
 }
 
 /// A file open or a macro or repeat running, with its conditional blocks
@@ -301,6 +315,12 @@ pub struct Runner<L> {
     frames: Vec<Frame>,
     /// Whether a `LUA` block is being skipped.
     lua: bool,
+    /// The `LUA` block whose script is being read for the host, if any.
+    script: Option<lua::Script>,
+    /// For each line [`Runner::inject`] gave that is still running, how
+    /// many frames were open before it: `next_line` returns `None` once
+    /// they are all that are left.
+    stops: Vec<usize>,
     /// The repeat whose body is being read, if any.
     collecting: Option<Collecting>,
     /// How many lines repeats have run, counting one for each pass.
@@ -391,6 +411,8 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
                 swaps: 0,
             }],
             lua: false,
+            script: None,
+            stops: Vec::new(),
             collecting: None,
             repeated: 0,
             max_repeated: MAX_REPEATED,
@@ -549,6 +571,14 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
                 }
                 None => {}
             }
+            // A line `inject` gave has finished running.
+            if let Some(&depth) = self.stops.last()
+                && self.frames.len() <= depth
+            {
+                self.stops.pop();
+                self.injection_ended();
+                return None;
+            }
             if self.repeated > self.max_repeated {
                 self.halt(host);
             }
@@ -608,6 +638,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
                 Some(brought_in(body_line, repeat.site()))
             }
             Source::File => self.next_file_line(),
+            Source::Injected(line) => line.take(),
         }
     }
 
@@ -615,6 +646,9 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
     /// returns `None` if it has no more. A line too long is reported, and
     /// stops the run, as SjASMPlus's `ReadBufData` does.
     fn next_file_line(&mut self) -> Option<RawLine> {
+        if self.script.is_some() {
+            return self.next_script_line();
+        }
         let segment = self.reader.next()?;
         let file = usize::try_from(segment.file.get())
             .ok()
@@ -641,6 +675,11 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
     /// A dot repeater's copy may run first, and a repeat may go round again
     /// instead.
     fn frame_ended(&mut self, host: &mut dyn Host) {
+        if let Some(frame) = self.frames.last()
+            && !matches!(frame.source, Source::Injected(_))
+        {
+            self.lua_unfinished();
+        }
         if self.release_copy() || self.repeat_again(host) {
             return;
         }
@@ -664,7 +703,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
                 }
                 host.leave_macro();
             }
-            Source::Repeat(_) => {}
+            Source::Repeat(_) | Source::Injected(_) => {}
             Source::File => {
                 self.lua = false;
                 if unpaired && self.reader.depth() > 0 {
@@ -699,6 +738,10 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
         // SjASMPlus parses a copy as it stands, not through `ReadFile`.
         if raw.copy {
             self.run(&raw, host);
+            return;
+        }
+        if self.script.is_some() {
+            self.lua_line(&raw);
             return;
         }
         if self.lua {
@@ -860,6 +903,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             "macro" => self.define_macro(&parsed, host),
             "struct" => self.start_structure(&parsed, host),
             "opt" => self.opt(&parsed),
+            "lua" if host.runs_lua() && !self.ended => self.start_lua(parsed, raw),
             "lua" => {
                 self.unsupported(&parsed, "Lua is not supported yet");
                 // After `END` it reads no lines.
@@ -948,7 +992,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             .rev()
             .find_map(|frame| match &frame.source {
                 Source::Macro(call) => Some(Rc::clone(&call.args)),
-                Source::File | Source::Repeat(_) => None,
+                Source::File | Source::Repeat(_) | Source::Injected(_) => None,
             })
     }
 
@@ -1032,17 +1076,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
                 }
             }
         }
-        let line = ActiveLine::plain(
-            parsed.line.clone(),
-            TextId::Expansion(parsed.id),
-            TextSize::ZERO,
-            label_only,
-        )
-        .with_running(self.running())
-        .with_naming(Rc::new(self.naming()))
-        .with_syntax(self.syntax)
-        .with_device(self.device)
-        .with_comment(self.line_comment.clone());
+        let line = self.active(parsed, label_only);
         let line = match instance {
             Some(structure) => line.with_structure(super::structure::Use::Instance(structure)),
             None => line,
@@ -1092,6 +1126,21 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
     /// The macro call or repeat running the innermost frame's lines.
     fn running(&self) -> Option<Rc<Running>> {
         self.frames.last().and_then(|frame| frame.running.clone())
+    }
+
+    /// `parsed` as a line for the host, under what is in force now.
+    fn active(&self, parsed: &Parsed, label_only: bool) -> ActiveLine {
+        ActiveLine::plain(
+            parsed.line.clone(),
+            TextId::Expansion(parsed.id),
+            TextSize::ZERO,
+            label_only,
+        )
+        .with_running(self.running())
+        .with_naming(Rc::new(self.naming()))
+        .with_syntax(self.syntax)
+        .with_device(self.device)
+        .with_comment(self.line_comment.clone())
     }
 
     /// The whole of `parsed`'s text.

@@ -122,6 +122,11 @@ pub enum Warning {
     /// A SjASMPlus structure instance at a designed address, `s = $8000`,
     /// with no label, which makes nothing.
     DesignedWithoutLabel,
+    /// A SjASMPlus `LUA` block run in one pass only, `PASS1`, `PASS2` or
+    /// `PASS3`, that wrote machine code. SjASMPlus warns at its `ENDLUA`
+    /// line; `luamc-ok` on the `LUA` or `ENDLUA` line silences it. The
+    /// host gives it, as only the host knows what the block wrote.
+    LuaMachineCode,
 }
 
 impl Warning {
@@ -158,6 +163,7 @@ impl Warning {
             Self::DevRamtop => Some("devramtop"),
             Self::OpKeyword(_) => Some("opkeyword"),
             Self::Backslash(_) => Some("backslash"),
+            Self::LuaMachineCode => Some("luamc"),
             _ => None,
         }
     }
@@ -244,6 +250,9 @@ impl Warning {
                 "File name contains \\, use / instead (\\ fails on most of the supported \
                  platforms): {name}"
             ),
+            Self::LuaMachineCode => {
+                "When lua script emits machine code bytes, use \"ALLPASS\" modifier".to_owned()
+            }
         }
     }
 }
