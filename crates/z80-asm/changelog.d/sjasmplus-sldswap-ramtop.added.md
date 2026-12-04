@@ -5,4 +5,4 @@
   RAMTOP, which only a name written in capitals can do. A pass that runs
   one `DEVICE` line only sets that device before the next pass begins, as
   SjASMPlus does: `Runner::global_device` and `Runner::set_global_device`
-  carry it ([#PR](https://github.com/lang198x/z80-asm/pull/PR)).
+  carry it ([#159](https://github.com/lang198x/z80-asm/pull/159)).
