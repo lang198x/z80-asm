@@ -316,6 +316,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
                     dots: Vec::new(),
                     running: Some(running),
                     instance: None,
+                    swaps: self.swaps,
                 });
                 return;
             }
