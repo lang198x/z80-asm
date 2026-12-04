@@ -65,6 +65,13 @@ pub enum Warning {
         /// The value now.
         now: i64,
     },
+    /// A SjASMPlus `DG` line writing its 1s with more than one character.
+    /// SjASMPlus gives it once an assembly: see
+    /// [`is_once`](Self::is_once).
+    DgOnes,
+    /// A SjASMPlus `DG` line writing a 1 as `0`. SjASMPlus gives it once an
+    /// assembly.
+    DgZero,
     /// An empty SjASMPlus macro argument or `DEFARRAY` item, as in `mm 1,`.
     /// The text is the line from where the argument starts.
     EmptyArgument(String),
@@ -115,6 +122,13 @@ impl Warning {
     #[must_use]
     pub const fn is_early(&self) -> bool {
         matches!(self, Self::ForwardReference(_))
+    }
+
+    /// Whether SjASMPlus gives the warning at most once an assembly, so an
+    /// assembler keeps only the first of a kind.
+    #[must_use]
+    pub const fn is_once(&self) -> bool {
+        matches!(self, Self::DgOnes | Self::DgZero)
     }
 
     /// SjASMPlus's name for the warning, which it prints in brackets and
@@ -178,6 +192,8 @@ impl Warning {
                 "Label has different value in pass 3: previous value {} not equal {}",
                 *previous as u32, *now as u32
             ),
+            Self::DgOnes => "[DG] multiple characters used for 'ones'".to_owned(),
+            Self::DgZero => "[DG] character '0' in DG works as value 1".to_owned(),
             Self::EmptyArgument(rest) => format!("[Macro argument parser] empty value: {rest}")
                 .trim_end()
                 .to_owned(),
