@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.39](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.38...lang198x-z80-asm-v0.3.39) - 2026-12-04
+
+### Added
+
+- *(sjasmplus)* tell a Lua host the module the runner is in
+- *(sjasmplus)* hand LUA blocks to a host that runs Lua
+
 ## [0.3.38](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.37...lang198x-z80-asm-v0.3.38) - 2026-12-04
 
 ### Fixed
