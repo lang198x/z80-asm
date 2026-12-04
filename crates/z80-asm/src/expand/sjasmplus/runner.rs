@@ -196,6 +196,17 @@ struct Frame {
     /// A macro call's instance, `3.1`, which its local labels are named
     /// under; `None` for any other frame.
     instance: Option<String>,
+    /// How many more `SLDOPT swapon` than `swapoff` had run when it
+    /// started, SjASMPlus's `sldSwapSrcPos`.
+    swaps: i64,
+}
+
+/// A device set before a pass begins, because the pass before ran one
+/// `DEVICE` line only: see [`Runner::global_device`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct GlobalDevice {
+    device: &'static super::devices::Device,
+    ramtop: i64,
 }
 
 /// What runs once the host has seen a line's label.
@@ -271,6 +282,8 @@ pub struct Runner<L> {
     comments: u32,
     /// The comment the line being run ends with, from its `;` or `//`.
     line_comment: Option<String>,
+    /// How many more `SLDOPT swapon` than `swapoff` have run.
+    swaps: i64,
     frames: Vec<Frame>,
     /// Whether a `LUA` block is being skipped.
     lua: bool,
@@ -308,6 +321,16 @@ pub struct Runner<L> {
     syntax: super::Syntax,
     /// The device `DEVICE` chose, if any.
     device: Option<&'static super::devices::Device>,
+    /// The devices `DEVICE` has made this pass, each with its RAMTOP, as
+    /// SjASMPlus's `Devices` list keeps them: a name finds one only as its
+    /// ID is written, in capitals.
+    opened: Vec<(&'static super::devices::Device, i64)>,
+    /// How many `DEVICE` lines have run this pass, SjASMPlus's
+    /// `deviceDirectivesCount`.
+    device_lines: usize,
+    /// The device set before the pass began, if the pass before ran one
+    /// `DEVICE` line only.
+    global_device: Option<GlobalDevice>,
     syntax_stack: Vec<super::Syntax>,
 }
 
@@ -344,12 +367,14 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             macros: HashMap::new(),
             comments: 0,
             line_comment: None,
+            swaps: 0,
             frames: vec![Frame {
                 source: Source::File,
                 blocks: Vec::new(),
                 dots: Vec::new(),
                 running: None,
                 instance: None,
+                swaps: 0,
             }],
             lua: false,
             collecting: None,
@@ -369,6 +394,9 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             building: None,
             syntax: super::Syntax::default(),
             device: None,
+            opened: Vec::new(),
+            device_lines: 0,
+            global_device: None,
             syntax_stack: Vec::new(),
         };
         runner.set_file_defines(true);
@@ -603,11 +631,31 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
                 format!("this {} has no ENDIF", block.kind.name()),
             );
         }
+        // A macro or included file that leaves `SLDOPT swapon` and
+        // `swapoff` unpaired is warned of by name, as `ReadFile` and
+        // `CMacroTable::Emit` do; the root file is not.
+        let unpaired = frame.swaps != self.swaps;
         match frame.source {
-            Source::Macro(_) => host.leave_macro(),
+            Source::Macro(call) => {
+                if unpaired {
+                    self.warn(Some(call.site), Warning::SldSwap(call.name().to_owned()));
+                }
+                host.leave_macro();
+            }
             Source::Repeat(_) => {}
             Source::File => {
                 self.lua = false;
+                if unpaired && self.reader.depth() > 0 {
+                    let file = self
+                        .reader
+                        .current()
+                        .and_then(|id| usize::try_from(id.get()).ok())
+                        .and_then(|index| self.reader.files().get(index))
+                        .map(|file| (file.path.clone(), file.included_at));
+                    if let Some((path, at)) = file {
+                        self.warn(at, Warning::SldSwap(path));
+                    }
+                }
                 if self.reader.leave() {
                     self.set_file_defines(false);
                 }
@@ -731,8 +779,14 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
                 | "opt"
         );
         self.report_parse_problems(&parsed, handled);
+        if directive == "sldopt" {
+            self.count_swaps(&parsed);
+        }
         if !handled {
             self.hand_over(&parsed, false);
+            if directive == "device" {
+                self.device_directive(&parsed, host);
+            }
             if directive == "end" {
                 self.end();
             }
@@ -974,24 +1028,6 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             return;
         }
         match parsed.directive.as_deref() {
-            // `dirDEVICE`: the lines after it are assembled for the device.
-            // The Next turns on its instructions, which stay on.
-            Some("device") => {
-                let bytes = parsed.text.bytes();
-                let named =
-                    super::words::identifier(bytes, parsed.keyword_end.unwrap_or(bytes.len()))
-                        .map(|(start, end)| super::devices::named(parsed.text.slice(start, end)));
-                self.device = match named {
-                    Some(super::devices::Named::Device(device)) => Some(device),
-                    _ => None,
-                };
-                if self.device.is_some_and(|device| device.is_next()) {
-                    self.syntax.next = true;
-                    if !self.profile.zxnext() {
-                        self.profile = self.profile.with_zxnext();
-                    }
-                }
-            }
             Some("module") => {
                 if let Some(name) = names::module_name(&parsed.line) {
                     if !self.module.is_empty() {
@@ -1071,6 +1107,123 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
         let size = 1i64 << bits;
         if !(-size..size).contains(&value) {
             self.warn(Some(at), Warning::Truncated { value, bits });
+        }
+    }
+
+    /// Runs a `DEVICE` line, as `dirDEVICE` and `SetDevice` do: the lines
+    /// after it are assembled for the device, and the Next turns on its
+    /// instructions, which stay on. A device not made yet this pass is made,
+    /// warning that a RAMTOP is ignored where the device keeps none; one
+    /// made already warns if given a RAMTOP other than its own. Where the
+    /// device was set before the pass began, the pass's first `DEVICE` line
+    /// does nothing.
+    fn device_directive(&mut self, parsed: &Parsed, host: &mut dyn Host) {
+        use super::devices::{Named, named};
+        self.device_lines += 1;
+        if self.device_lines == 1 && self.global_device.is_some() {
+            return;
+        }
+        let bytes = parsed.text.bytes();
+        let Some((start, end)) =
+            super::words::identifier(bytes, parsed.keyword_end.unwrap_or(bytes.len()))
+        else {
+            return;
+        };
+        let written = parsed.text.slice(start, end).to_owned();
+        let device = match named(&written) {
+            Named::Device(device) => device,
+            Named::None => {
+                self.device = None;
+                return;
+            }
+            Named::Unknown => return,
+        };
+        let ramtop = match parsed.line.statement() {
+            Some(Statement::Directive(directive)) => directive
+                .operands()
+                .nth(1)
+                .and_then(|operand| operand.expr())
+                .and_then(|expr| host.evaluate(&expr).ok())
+                .unwrap_or(0),
+            _ => 0,
+        };
+        let site = self.whole(parsed);
+        let current = self.device.map(|device| device.name);
+        if current != Some(written.as_str()) {
+            if let Some(&(found, _)) = self.opened.iter().find(|(made, _)| made.name == written) {
+                self.device = Some(found);
+            } else {
+                // Only the Spectrums keep a RAMTOP.
+                let spectrum = device.name.starts_with("ZXSPECTRUM") && !device.is_next();
+                if ramtop != 0 && !spectrum {
+                    self.warn(Some(site), Warning::NoRamtop);
+                }
+                let kept = if spectrum {
+                    if ramtop == -1 || (0x5D00..=0xFFFF).contains(&ramtop) {
+                        ramtop
+                    } else {
+                        0x5D5B
+                    }
+                } else {
+                    0
+                };
+                self.opened.push((device, kept));
+                self.device = Some(device);
+            }
+        }
+        let kept = self
+            .device
+            .and_then(|device| {
+                self.opened
+                    .iter()
+                    .rev()
+                    .find(|(made, _)| made.name == device.name)
+            })
+            .map_or(0, |&(_, kept)| kept);
+        if ramtop != 0 && kept != 0 && ramtop != kept {
+            self.warn(Some(site), Warning::DevRamtop);
+        }
+        if self.device.is_some_and(|device| device.is_next()) {
+            self.syntax.next = true;
+            if !self.profile.zxnext() {
+                self.profile = self.profile.with_zxnext();
+            }
+        }
+    }
+
+    /// The device to set before the next pass begins, if this pass ran one
+    /// `DEVICE` line only: SjASMPlus then assembles the whole of the next
+    /// pass for it, the lines above that `DEVICE` included.
+    #[must_use]
+    pub fn global_device(&self) -> Option<GlobalDevice> {
+        (self.device_lines == 1)
+            .then(|| self.opened.first())
+            .flatten()
+            .map(|&(device, ramtop)| GlobalDevice { device, ramtop })
+    }
+
+    /// Sets `device` before the pass begins, as the pass before's
+    /// [`global_device`](Self::global_device) asks.
+    pub fn set_global_device(&mut self, device: GlobalDevice) {
+        self.global_device = Some(device);
+        self.device = Some(device.device);
+        self.opened = vec![(device.device, device.ramtop)];
+        if device.device.is_next() {
+            self.syntax.next = true;
+            if !self.profile.zxnext() {
+                self.profile = self.profile.with_zxnext();
+            }
+        }
+    }
+
+    /// Counts `SLDOPT swapon` and `swapoff`, as `dirSLDOPT` does.
+    fn count_swaps(&mut self, parsed: &Parsed) {
+        let bytes = parsed.text.bytes();
+        let at = super::words::skip_blanks(bytes, parsed.keyword_end.unwrap_or(bytes.len()));
+        if super::words::word_at(bytes, at, "swapon") {
+            self.swaps += 1;
+        } else if super::words::word_at(bytes, at, "swapoff") {
+            self.swaps -= 1;
         }
     }
 

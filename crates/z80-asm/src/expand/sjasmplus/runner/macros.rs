@@ -70,6 +70,13 @@ pub(super) struct Call {
     pub(super) args: Rc<[(String, Traced)]>,
 }
 
+impl Call {
+    /// The macro's name, as it was called.
+    pub(super) fn name(&self) -> &str {
+        &self.name
+    }
+}
+
 impl<L: FnMut(&str) -> Option<String>> Runner<L> {
     /// Defines the macro `parsed` starts, reading its body from the file.
     pub(super) fn define_macro(&mut self, parsed: &Parsed, host: &mut dyn Host) {
@@ -285,6 +292,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             dots: Vec::new(),
             running: Some(running),
             instance: Some(instance),
+            swaps: self.swaps,
         });
     }
 

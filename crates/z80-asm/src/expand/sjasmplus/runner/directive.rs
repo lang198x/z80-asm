@@ -112,6 +112,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
                 dots: Vec::new(),
                 running,
                 instance: None,
+                swaps: self.swaps,
             });
             self.set_file_defines(false);
         }

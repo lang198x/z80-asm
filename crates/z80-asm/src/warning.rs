@@ -72,6 +72,15 @@ pub enum Warning {
     /// A SjASMPlus `DG` line writing a 1 as `0`. SjASMPlus gives it once an
     /// assembly.
     DgZero,
+    /// A SjASMPlus macro or included file that ends with `SLDOPT swapon`
+    /// and `swapoff` unpaired: `[sldswap]`. The text is its name.
+    SldSwap(String),
+    /// A SjASMPlus `DEVICE` given a RAMTOP for a device that keeps none:
+    /// the Next, `NOSLOT64K` and the Amstrads. `[noramtop]`.
+    NoRamtop,
+    /// A SjASMPlus `DEVICE` reopening a device with a RAMTOP other than the
+    /// one it was made with. `[devramtop]`.
+    DevRamtop,
     /// An empty SjASMPlus macro argument or `DEFARRAY` item, as in `mm 1,`.
     /// The text is the line from where the argument starts.
     EmptyArgument(String),
@@ -144,6 +153,9 @@ impl Warning {
             Self::DecimalPart(_) => Some("decimaln"),
             Self::ForwardReference(_) => Some("fwdref"),
             Self::FileOrg(_) => Some("fileorg"),
+            Self::SldSwap(_) => Some("sldswap"),
+            Self::NoRamtop => Some("noramtop"),
+            Self::DevRamtop => Some("devramtop"),
             Self::OpKeyword(_) => Some("opkeyword"),
             Self::Backslash(_) => Some("backslash"),
             _ => None,
@@ -194,6 +206,15 @@ impl Warning {
             ),
             Self::DgOnes => "[DG] multiple characters used for 'ones'".to_owned(),
             Self::DgZero => "[DG] character '0' in DG works as value 1".to_owned(),
+            Self::SldSwap(name) => {
+                format!("SLDOPT swapon/swapoff unevenly paired within macro/include: {name}")
+            }
+            Self::NoRamtop => {
+                "current device doesn't init memory in any way (RAMTOP is ignored)".to_owned()
+            }
+            Self::DevRamtop => {
+                "[DEVICE] this device was already opened with different RAMTOP value".to_owned()
+            }
             Self::EmptyArgument(rest) => format!("[Macro argument parser] empty value: {rest}")
                 .trim_end()
                 .to_owned(),

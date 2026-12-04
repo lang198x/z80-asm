@@ -206,3 +206,97 @@ fn an_assemblers_own_warnings_read_the_lines_comment() {
     assert!(!silences(" org 5 ; fileorg\n"));
     assert!(!silences(" org 5\n"));
 }
+
+#[test]
+fn sldopt_swaps_left_unpaired_in_a_macro_or_an_include() {
+    let unpaired =
+        |name: &str| format!("SLDOPT swapon/swapoff unevenly paired within macro/include: {name}");
+    let run = run_files(
+        &[
+            (
+                "main.asm",
+                " include \"inc.asm\"\n nop\n macro mm\n sldopt swapoff\n endm\n mm\n \
+                 sldopt swapon\n sldopt swapoff\n nop\n",
+            ),
+            ("inc.asm", " sldopt swapon\n nop\n"),
+        ],
+        &mut TestHost::default(),
+    );
+    assert!(run.problems.is_empty(), "{:?}", run.problems);
+    assert_eq!(run.warnings, [unpaired("inc.asm"), unpaired("mm")]);
+    // The root file is never warned of, nor a balanced macro.
+    assert_eq!(warned(" sldopt swapon\n nop\n"), none());
+    assert_eq!(
+        warned(" macro mm\n sldopt swapon\n sldopt swapoff\n endm\n mm\n"),
+        none()
+    );
+}
+
+/// The warnings the last of two passes over `text` gives, the device a
+/// lone `DEVICE` set carried from the first, as SjASMPlus carries it.
+fn warned_second_pass(text: &str) -> Vec<String> {
+    let pass = |global: Option<crate::expand::sjasmplus::GlobalDevice>| {
+        let mut runner = Runner::new(
+            "main.asm",
+            text,
+            Vec::new(),
+            |_: &str| None,
+            Profile::SJASMPLUS_1_24_0,
+            predefined(3, 0, 0),
+        )
+        .expect("a SjASMPlus profile");
+        if let Some(global) = global {
+            runner.set_global_device(global);
+        }
+        let mut host = TestHost::default();
+        while runner.next_line(&mut host).is_some() {}
+        let warnings: Vec<String> = runner
+            .take_warnings()
+            .into_iter()
+            .map(|(_, warning)| warning.message())
+            .collect();
+        (runner.global_device(), warnings)
+    };
+    let (global, _) = pass(None);
+    pass(global).1
+}
+
+#[test]
+fn a_ramtop_a_device_ignores_or_a_device_reopened_with_another() {
+    // Measured: each as SjASMPlus's last pass gives it.
+    let ignored = "current device doesn't init memory in any way (RAMTOP is ignored)";
+    let reopened = "[DEVICE] this device was already opened with different RAMTOP value";
+    assert_eq!(
+        warned_second_pass(" device zxspectrumnext, 32768\n nop\n"),
+        none()
+    );
+    assert_eq!(
+        warned_second_pass(" device zxspectrum48\n device zxspectrumnext, 32768\n nop\n"),
+        [ignored]
+    );
+    assert_eq!(
+        warned_second_pass(
+            " device zxspectrumnext, 32768\n device zxspectrum48\n device zxspectrumnext, 32768\n"
+        ),
+        [ignored, ignored]
+    );
+    assert_eq!(
+        warned_second_pass(" DEVICE ZXSPECTRUM48, 32768\n DEVICE ZXSPECTRUM48, 36864\n"),
+        [reopened]
+    );
+    // A name written in small letters never finds the device made before.
+    assert_eq!(
+        warned_second_pass(" device zxspectrum48, 32768\n device zxspectrum48, 36864\n"),
+        none()
+    );
+    assert_eq!(
+        warned_second_pass(
+            " DEVICE ZXSPECTRUM48, 32768\n DEVICE ZXSPECTRUM128\n DEVICE ZXSPECTRUM48, 36864\n"
+        ),
+        [reopened]
+    );
+    assert_eq!(
+        warned_second_pass(" DEVICE ZXSPECTRUM48\n DEVICE ZXSPECTRUM48, 36864\n"),
+        [reopened]
+    );
+}
