@@ -96,6 +96,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             return;
         };
         let site = self.span(parsed, at + 1, count_end);
+        self.tell_names(host);
         let times = match host.evaluate(&expr) {
             Ok(value) => count(value),
             Err(message) => {

@@ -297,6 +297,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
     /// keyword, or for `ELSEIF` from the character after it.
     fn evaluate(&mut self, parsed: &Parsed, elseif: bool, host: &mut dyn Host) -> Option<i64> {
         let expr = self.operand_expr(parsed, 0, "condition")?;
+        self.tell_names(host);
         match host.evaluate_condition(&expr) {
             Ok(value) => {
                 if value.forward {

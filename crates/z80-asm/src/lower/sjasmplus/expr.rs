@@ -263,12 +263,13 @@ fn larger(a: Ir, b: Ir) -> Ir {
     )
 }
 
-/// The name a reference reads: the word, after any `?`.
+/// The name a reference reads: the word, after any `?`, or a temporary
+/// label reference's number and direction, as in `1_b`.
 fn name_token(name: &ast::NameRef) -> Option<lang198x_syntax::SyntaxToken> {
     name.syntax()
         .children()
         .filter_map(|element| element.into_token())
-        .find(|token| token.kind() == kinds::IDENT)
+        .find(|token| matches!(token.kind(), kinds::IDENT | kinds::NUMBER))
 }
 
 /// The second value of `PAIR(hi,lo)`.
