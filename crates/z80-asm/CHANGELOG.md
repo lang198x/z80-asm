@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.36](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.35...lang198x-z80-asm-v0.3.36) - 2026-12-04
+
+### Added
+
+- *(expand)* give SjASMPlus's sldswap and RAMTOP warnings
+
 ## [0.3.35](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.34...lang198x-z80-asm-v0.3.35) - 2026-12-04
 
 ### Added
