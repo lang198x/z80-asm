@@ -4,4 +4,4 @@
   runner asks its host through `Host::evaluate_condition`, which falls back
   to `evaluate` with no forward reference, and `Warning::is_early` marks it
   as one SjASMPlus gives before its last pass only
-  ([#PR](https://github.com/lang198x/z80-asm/pull/PR)).
+  ([#153](https://github.com/lang198x/z80-asm/pull/153)).
