@@ -7,4 +7,4 @@
   and set defines and macro arguments. A new `Warning::LuaMachineCode`
   is SjASMPlus's `luamc` warning, for the host to give. A host that does
   not run Lua sees no change
-  ([#PR](https://github.com/lang198x/z80-asm/pull/PR)).
+  ([#168](https://github.com/lang198x/z80-asm/pull/168)).
