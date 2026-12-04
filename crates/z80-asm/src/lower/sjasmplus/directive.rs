@@ -79,7 +79,7 @@ pub(crate) fn lower(
         "DS" | "DEFS" | "BLOCK" => lowering.block(&mut warned)?,
         // `dirDH` and `dirDG`.
         "DH" | "DEFH" | "HEX" => lowering.hex()?,
-        "DG" | "DEFG" => lowering.bits()?,
+        "DG" | "DEFG" => lowering.bits(&mut warned)?,
         // `dirASSERT`: one value, which must not be 0 on the last pass;
         // anything after a comma is skipped. The message is the line's text
         // from the value on, as SjASMPlus prints it.
@@ -645,7 +645,7 @@ impl Lowering<'_> {
     /// `GetBits`: eight characters a byte, in quotes or not, spaces
     /// skipped; `-`, `.` and `_` are 0 and anything else is 1. Unquoted,
     /// the bits run to the end of the line.
-    fn bits(&self) -> Result<Operation, Problem> {
+    fn bits(&self, warned: &mut Vec<Warning>) -> Result<Operation, Problem> {
         let text = self.raw_text();
         let pattern = if text.starts_with(['"', '\'']) {
             self.delimited(&text)?
@@ -657,6 +657,9 @@ impl Lowering<'_> {
             .filter(|c| *c != ' ' && *c != '\t')
             .peekable();
         let mut bytes = Vec::new();
+        // The first character a 1 was written with, and whether another
+        // was seen, as `GetBits` tracks them.
+        let mut one = None;
         while chars.peek().is_some() {
             if bytes.len() == MOST {
                 return Err(self.problem("Over 128 bytes defined in DG. Bits over"));
@@ -666,7 +669,20 @@ impl Lowering<'_> {
                 let Some(c) = chars.next() else {
                     return Err(self.problem("[DG] byte needs eight characters"));
                 };
-                value = value << 1 | i64::from(!matches!(c, '-' | '.' | '_'));
+                let set = !matches!(c, '-' | '.' | '_');
+                if set {
+                    match one {
+                        None => one = Some(c),
+                        Some(first) if first != c && !warned.contains(&Warning::DgOnes) => {
+                            warned.push(Warning::DgOnes);
+                        }
+                        _ => {}
+                    }
+                    if c == '0' && !warned.contains(&Warning::DgZero) {
+                        warned.push(Warning::DgZero);
+                    }
+                }
+                value = value << 1 | i64::from(set);
             }
             bytes.push(Ir::Num(value));
         }

@@ -178,3 +178,23 @@ fn a_decimal_part_is_read_and_thrown_away() {
         assert!(written(refused).is_err(), "{refused}");
     }
 }
+
+#[test]
+fn dg_warns_of_mixed_ones_and_of_zero_as_one() {
+    // Measured: `dg "11xx0000"` warned of both, in this order; `dg ----xxxx`
+    // of neither. SjASMPlus gives each once an assembly, which its
+    // assembler keeps.
+    assert_eq!(
+        warned(" dg \"11xx0000\""),
+        Ok(vec![
+            "[DG] multiple characters used for 'ones'".to_owned(),
+            "[DG] character '0' in DG works as value 1".to_owned(),
+        ])
+    );
+    assert_eq!(warned(" dg ----xxxx"), Ok(Vec::new()));
+    assert_eq!(
+        warned(" dg 0000----"),
+        Ok(vec!["[DG] character '0' in DG works as value 1".to_owned()])
+    );
+    assert!(crate::warning::Warning::DgZero.is_once());
+}
