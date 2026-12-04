@@ -258,6 +258,35 @@ impl<L: FnMut(&str) -> Option<String>> Reader<L> {
         Some(segment)
     }
 
+    /// Reads the rest of the innermost open file's current line as it is
+    /// written, with no comment, colon or block-comment reading, as
+    /// SjASMPlus reads a `LUA` block's script. Returns the file and the
+    /// line's range without its line ending, or `None` at the end of the
+    /// file.
+    pub(crate) fn whole_line(&mut self) -> Option<(FileId, TextRange)> {
+        let frame = *self.stack.last()?;
+        let text = Rc::clone(&self.file(frame.file)?.text);
+        if frame.pos >= text.len() {
+            return None;
+        }
+        let rest = &text.as_bytes()[frame.pos..];
+        let length = rest
+            .iter()
+            .position(|byte| matches!(byte, b'\n' | b'\r'))
+            .unwrap_or(rest.len());
+        let end = frame.pos + length;
+        let next = match &text.as_bytes()[end..] {
+            [b'\r', b'\n', ..] => end + 2,
+            [_, ..] => end + 1,
+            [] => end,
+        };
+        if let Some(top) = self.stack.last_mut() {
+            top.pos = next;
+            top.after_colon = false;
+        }
+        Some((frame.file, range(frame.pos, end)?))
+    }
+
     /// Closes the innermost open file, and returns whether a file that
     /// included it is still open.
     pub(crate) fn leave(&mut self) -> bool {

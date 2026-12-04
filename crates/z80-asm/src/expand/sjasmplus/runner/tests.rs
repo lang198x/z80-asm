@@ -747,6 +747,7 @@ fn line_numbers_count_paired_line_endings_once() {
 
 mod dot;
 mod locate;
+mod lua;
 mod macros;
 mod repeats;
 mod warnings;

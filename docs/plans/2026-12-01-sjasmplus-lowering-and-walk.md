@@ -661,6 +661,26 @@ and labels read after a `_pc` would be stale.
 - **The gate holds it.** The old layer's Lua tests and every committed
   verdict with Lua must match on the new path before the switch.
 
+### Step 5, the runner's half, as built
+
+- `Host::runs_lua`, off by default, makes the runner hand a `LUA` block
+  over as an `ActiveLine` whose `lua()` is a `LuaBlock`: its passes, its
+  script and where its `LUA` and `ENDLUA` lines are.
+- A script is read in whole lines, as SjASMPlus 1.24.0 reads it: a `;`,
+  `:`, `//` or `/*` in it is Lua's. Measured, that holds in a file, a
+  macro and a `DUP`. A macro or repeat body was split at colons when it
+  was stored, so its physical lines are read again from their file.
+- `Runner::inject` runs one line at once, and `next_line` returns `None`
+  when it is done. A line that opens a block it does not close is
+  refused, as `_pc("if 1")` is.
+- `define_text`, `argument_text` and `set_define` serve `sj.get_define`
+  and `sj.insert_define`.
+- `Warning::LuaMachineCode` is the `luamc` warning, which the host gives,
+  as only it knows whether the block wrote machine code.
+- `INCLUDELUA` is still refused as not yet.
+- The 15 Lua verdicts were re-recorded on 1.24.0 (asm198x/asm198x#1226),
+  with the same bytes, so the walk's half is held to the pinned version.
+
 ## Measured start, 2026-12-02
 
 The gate (`crates/asm198x/tests/sjasmplus_lang198x.rs` in Asm198x) checks
