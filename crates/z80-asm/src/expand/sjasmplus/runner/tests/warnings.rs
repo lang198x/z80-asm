@@ -169,3 +169,40 @@ fn a_condition_using_a_label_with_no_value_yet() {
     assert_eq!(warned_forward(" if later ; fwdref-ok\n endif\n"), none());
     assert_eq!(warned_forward(" if 1\n endif\n"), none());
 }
+
+#[test]
+fn an_assemblers_own_warnings_read_the_lines_comment() {
+    // Measured wording: `org $9000` after a byte at $8000 skipped 4095, and
+    // a label at 1 in pass 3 that was 0 in pass 2.
+    let org = Warning::FileOrg(4095);
+    assert_eq!(
+        org.message(),
+        "ORG does not pad output file to reach target address, bytes skipped: 4095"
+    );
+    assert_eq!(
+        Warning::LabelChanged {
+            previous: 0,
+            now: -1
+        }
+        .message(),
+        "Label has different value in pass 3: previous value 0 not equal 4294967295"
+    );
+    let silences = |text: &str| {
+        let mut runner = Runner::new(
+            "main.asm",
+            text,
+            Vec::new(),
+            |_: &str| None,
+            Profile::SJASMPLUS_1_24_0,
+            predefined(3, 0, 0),
+        )
+        .expect("a SjASMPlus profile");
+        let line = runner
+            .next_line(&mut TestHost::default())
+            .expect("one line");
+        line.silences(&org)
+    };
+    assert!(silences(" org 5 ; fileorg-ok\n"));
+    assert!(!silences(" org 5 ; fileorg\n"));
+    assert!(!silences(" org 5\n"));
+}

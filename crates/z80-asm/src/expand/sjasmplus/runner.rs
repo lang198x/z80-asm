@@ -1058,12 +1058,8 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
     /// Gives `warning` at `at`, unless `-ok` in the line's comment
     /// silences it.
     fn warn(&mut self, at: Option<Span>, warning: Warning) {
-        let silenced = warning.id().is_some_and(|id| {
-            self.line_comment.as_deref().is_some_and(|comment| {
-                comment.contains(&format!("{id}-ok")) || (id == "fake" && comment.contains(id))
-            })
-        });
-        if !silenced {
+        let comment = self.line_comment.as_deref().unwrap_or_default();
+        if !crate::warning::silenced(&warning, comment) {
             self.warnings.push((at, warning));
         }
     }

@@ -52,6 +52,19 @@ pub enum Warning {
     /// pass only: see [`is_early`](Self::is_early). The text is the line as
     /// SjASMPlus quotes it for that directive.
     ForwardReference(String),
+    /// A SjASMPlus `ORG` that moves the address once bytes have gone to the
+    /// output file, which it does not pad: `[fileorg]`. The number is how
+    /// far it moves, which may be negative. An assembler gives it, where it
+    /// writes bytes as SjASMPlus's `--raw` does.
+    FileOrg(i64),
+    /// A SjASMPlus label or `EQU` whose value in the last pass differs from
+    /// the pass before. An assembler gives it.
+    LabelChanged {
+        /// The value in the pass before.
+        previous: i64,
+        /// The value now.
+        now: i64,
+    },
     /// An empty SjASMPlus macro argument or `DEFARRAY` item, as in `mm 1,`.
     /// The text is the line from where the argument starts.
     EmptyArgument(String),
@@ -116,6 +129,7 @@ impl Warning {
             Self::Out0 => Some("out0"),
             Self::DecimalPart(_) => Some("decimaln"),
             Self::ForwardReference(_) => Some("fwdref"),
+            Self::FileOrg(_) => Some("fileorg"),
             Self::OpKeyword(_) => Some("opkeyword"),
             Self::Backslash(_) => Some("backslash"),
             _ => None,
@@ -155,6 +169,15 @@ impl Warning {
             Self::ForwardReference(rest) => format!("forward reference of symbol: {rest}")
                 .trim_end()
                 .to_owned(),
+            Self::FileOrg(by) => {
+                format!("ORG does not pad output file to reach target address, bytes skipped: {by}")
+            }
+            // SjASMPlus prints both as unsigned 32-bit numbers.
+            #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+            Self::LabelChanged { previous, now } => format!(
+                "Label has different value in pass 3: previous value {} not equal {}",
+                *previous as u32, *now as u32
+            ),
             Self::EmptyArgument(rest) => format!("[Macro argument parser] empty value: {rest}")
                 .trim_end()
                 .to_owned(),
@@ -186,4 +209,17 @@ impl Warning {
             ),
         }
     }
+}
+
+/// Whether `comment` silences `warning`, as SjASMPlus's `suppressedById`
+/// reads it: the warning's name then `-ok` anywhere in it, in that case,
+/// as in `; out0-ok`. For `fake`, the name alone is enough.
+pub(crate) fn silenced(warning: &Warning, comment: &str) -> bool {
+    let Some(id) = warning.id() else {
+        return false;
+    };
+    if id == "fake" {
+        return comment.contains(id);
+    }
+    comment.contains(&format!("{id}-ok"))
 }

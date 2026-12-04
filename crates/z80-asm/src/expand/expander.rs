@@ -218,6 +218,15 @@ impl ActiveLine {
         self
     }
 
+    /// Whether the line's comment silences `warning`, as SjASMPlus's
+    /// `suppressedById` reads it: the warning's name then `-ok` anywhere in
+    /// the comment that ends the line, or for `fake` the name alone. For an
+    /// assembler giving a warning of its own about the line.
+    #[must_use]
+    pub fn silences(&self, warning: &crate::warning::Warning) -> bool {
+        crate::warning::silenced(warning, self.comment.as_deref().unwrap_or_default())
+    }
+
     /// The comment the line ends with, from its `;` or `//`, if its runner
     /// kept one.
     #[cfg(feature = "ir")]

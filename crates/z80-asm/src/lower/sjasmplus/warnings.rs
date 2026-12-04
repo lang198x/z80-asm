@@ -144,19 +144,6 @@ pub(crate) fn fix_slashes(name: String, warn: bool, warned: &mut Vec<Warning>) -
     fixed
 }
 
-/// Whether `comment` silences `warning`, as SjASMPlus's `suppressedById`
-/// reads it: the warning's name then `-ok` anywhere in it, in that case,
-/// as in `; out0-ok`. For `fake`, the name alone is enough.
-pub(crate) fn silenced(warning: &Warning, comment: &str) -> bool {
-    let Some(id) = warning.id() else {
-        return false;
-    };
-    if id == "fake" {
-        return comment.contains(id);
-    }
-    comment.contains(&format!("{id}-ok"))
-}
-
 /// The warnings `PAIR(hi,lo)` gives, by `check8`, for each value too wide
 /// for a byte, the high one first. A value not known yet gives none.
 pub(crate) fn pairs(line: &Line, profile: &Profile, known: &dyn Known) -> Vec<Warning> {
