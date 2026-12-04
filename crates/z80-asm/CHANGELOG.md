@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.37](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.36...lang198x-z80-asm-v0.3.37) - 2026-12-04
+
+### Added
+
+- *(expand)* read SjASMPlus's OPT --syntax=w
+
 ## [0.3.36](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.35...lang198x-z80-asm-v0.3.36) - 2026-12-04
 
 ### Added
