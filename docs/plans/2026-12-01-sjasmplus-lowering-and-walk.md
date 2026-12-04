@@ -602,6 +602,21 @@ the drive-letter warning for an input file named like `c:x.bin`, which
 only Windows reads as a drive, and the warnings of forms this path still
 refuses, such as `SIZEOF`, `DISP` and `MMU`.
 
+### The gate is empty, 2026-12-04
+
+With `w` honoured (lang198x-z80-asm 0.3.37, and Asm198x's walk taking
+each warning up), every SjASMPlus verdict and fixture case the gate
+replays matches on the Lang198x path: 3,787 checked, none differing, the
+list of differences empty. The new path is still not the default; that
+is step 6. Still to come before it, beside step 5's Lua:
+
+- the forms this path refuses as not yet that SjASMPlus accepts, such as
+  `SIZEOF`, `{address}`, the `$$` page forms, `DISP`, `MMU`, the `SAVENEX`
+  commands past `CLOSE`, and a temporary label referenced in an `IF`;
+- the warnings named above as not given, such as the drive-letter one;
+- the frozen layer's gaps, recorded against asm198x/asm198x#1208, which
+  close when the switch is made.
+
 ## Measured start, 2026-12-02
 
 The gate (`crates/asm198x/tests/sjasmplus_lang198x.rs` in Asm198x) checks
