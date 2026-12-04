@@ -617,6 +617,50 @@ is step 6. Still to come before it, beside step 5's Lua:
 - the frozen layer's gaps, recorded against asm198x/asm198x#1208, which
   close when the switch is made.
 
+### An `ORG` jump warns only with `--raw`, 2026-12-04
+
+Measured on SjASMPlus 1.24.0: `ORG does not pad output file` is given
+only while an output file is open, `--raw` or `OUTPUT`, and only once
+bytes have gone into it. `sjasmplus prog.asm`, with neither, gives no
+warning, so under `OPT --syntax=w` it accepts a program with several
+`ORG`s that `--raw` refuses. Asm198x's walk now gives the warning only
+when the caller asks for `--raw` output; the gate asks, because its
+verdicts were recorded with `--raw`.
+
+For step 6: the `asm198x` command writes a `.bin` by default. Whether
+that file counts as `--raw`, or only an explicit flag does, is decided
+with the switch.
+
+### Step 5, agreed design: Lua runs synchronously, 2026-12-04
+
+SjASMPlus runs a `LUA` block in the middle of its pass. `_pc("nop")`
+assembles that line at once, so a later `_c("$")` in the same block sees
+the address move. The old layer matches this, and so must the new path.
+Agreed: the block runs synchronously, line by line, as SjASMPlus does.
+Reporting its effects after the whole block was rejected, because `$`
+and labels read after a `_pc` would be stale.
+
+- **z80-asm stays Lua-free.** The runner reads `LUA [PASS1|PASS2|PASS3|
+  ALLPASS]` up to `ENDLUA` without substituting defines, and
+  `INCLUDELUA` through its loader in pass 1. It hands the host the
+  body, the pass it runs in and where it came from, as a line of its
+  own kind. It keeps the `luamc` warning for a block that gives machine
+  code outside `ALLPASS`, silenced by `luamc-ok` on either line.
+- **The runner gains small, additive calls for the host** while it runs
+  the block: run one line of source now, `_pc` and `_pl` alike, so the
+  host pulls the line's expansion through `next_line` and applies it
+  before Lua goes on; read a define; set one (`Runner::define` exists).
+  A line from Lua that would open a block, such as `MACRO`, `DUP`, `IF`
+  or `LUA`, is refused as not yet until it is measured.
+- **Asm198x owns the sandbox and the API.** The walk runs the block in
+  `sjasmplus_lua`'s sandbox, with the old layer's limits: memory and
+  instruction caps, no IO, no binary chunks, `sj.shellexec` refused.
+  The `sj.*` and `zx.*` calls the old layer supports keep their
+  behaviour, now against the walk's symbols, output and device. Without
+  Asm198x's `lua` feature, a `LUA` line is refused, as today.
+- **The gate holds it.** The old layer's Lua tests and every committed
+  verdict with Lua must match on the new path before the switch.
+
 ## Measured start, 2026-12-02
 
 The gate (`crates/asm198x/tests/sjasmplus_lang198x.rs` in Asm198x) checks
