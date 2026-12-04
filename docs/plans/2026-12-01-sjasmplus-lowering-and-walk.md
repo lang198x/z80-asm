@@ -592,6 +592,16 @@ the `ir` feature for it, and is re-exported where it was. Asm198x's walk
 takes them after each line and records them in the last pass, as it does
 lowering's.
 
+`OPT --syntax=w` is read once the warnings are in: the runner keeps it
+with the other syntax options, and `ActiveLine::warnings_are_errors` and
+`Runner::warnings_are_errors` say when it is on. Asm198x turns each
+warning given while it is on into a refusal with the warning's text, as
+SjASMPlus does; `-ok` still silences one first. Left unmeasured or not
+given, and so a `w` program SjASMPlus refuses that this path may accept:
+the drive-letter warning for an input file named like `c:x.bin`, which
+only Windows reads as a drive, and the warnings of forms this path still
+refuses, such as `SIZEOF`, `DISP` and `MMU`.
+
 ## Measured start, 2026-12-02
 
 The gate (`crates/asm198x/tests/sjasmplus_lang198x.rs` in Asm198x) checks

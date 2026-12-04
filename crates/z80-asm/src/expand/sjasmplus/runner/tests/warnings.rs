@@ -300,3 +300,34 @@ fn a_ramtop_a_device_ignores_or_a_device_reopened_with_another() {
         [reopened]
     );
 }
+
+#[test]
+fn opt_w_makes_the_lines_after_it_treat_warnings_as_errors() {
+    // Measured: under `--syntax=w` each warning is an error with its text;
+    // `OPT reset` turns it off again, and a line before it is unaffected.
+    let flags = |text: &str| {
+        let mut runner = Runner::new(
+            "main.asm",
+            text,
+            Vec::new(),
+            |_: &str| None,
+            Profile::SJASMPLUS_1_24_0,
+            predefined(3, 0, 0),
+        )
+        .expect("a SjASMPlus profile");
+        let mut host = TestHost::default();
+        let mut flags = Vec::new();
+        while let Some(line) = runner.next_line(&mut host) {
+            flags.push(line.warnings_are_errors());
+        }
+        (flags, runner.warnings_are_errors())
+    };
+    assert_eq!(
+        flags(" nop\n opt --syntax=abfw\n nop\n"),
+        (vec![false, true], true)
+    );
+    assert_eq!(
+        flags(" opt --syntax=w\n nop\n opt reset\n nop\n"),
+        (vec![true, false], false)
+    );
+}
