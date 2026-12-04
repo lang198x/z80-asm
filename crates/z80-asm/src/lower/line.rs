@@ -396,7 +396,7 @@ pub fn line(
                 let comment = line.comment().unwrap_or_default();
                 lowered
                     .warned
-                    .retain(|warning| !super::sjasmplus::warnings::silenced(warning, comment));
+                    .retain(|warning| !crate::warning::silenced(warning, comment));
             }
             lowered
         })
