@@ -11,7 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- *(expand)* read SjASMPlus's OPT --syntax=w
+- **SjASMPlus's `OPT --syntax=w`,** which makes every warning an error,
+  where it was refused as not supported yet.
+  `ActiveLine::warnings_are_errors` and `Runner::warnings_are_errors` say
+  when it is on, for the assembler to refuse a warning with its text, as
+  SjASMPlus 1.24.0 does; `OPT reset` turns it off again
+  ([#161](https://github.com/lang198x/z80-asm/pull/161)).
 
 ## [0.3.36](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.35...lang198x-z80-asm-v0.3.36) - 2026-12-04
 
