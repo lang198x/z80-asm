@@ -4,4 +4,4 @@
   in the last pass differs from the pass before. `ActiveLine::silences`
   says whether `-ok` in the line's comment silences a warning, so an
   assembler can follow SjASMPlus for warnings of its own
-  ([#PR](https://github.com/lang198x/z80-asm/pull/PR)).
+  ([#154](https://github.com/lang198x/z80-asm/pull/154)).
