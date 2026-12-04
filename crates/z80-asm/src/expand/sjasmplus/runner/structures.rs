@@ -106,6 +106,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
         if bytes.get(after) == Some(&b',') && bytes.get(after + 1) != Some(&b',') {
             expected = 2;
             let value = operands.get(1).and_then(|operand| operand.expr());
+            self.tell_names(host);
             match value.map(|expr| host.evaluate_repeat(&expr)) {
                 Some(Ok(value)) => {
                     offset = value.value();
@@ -370,6 +371,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
         };
         let elements = self.initialiser(text, start, site);
         let mut problems = Vec::new();
+        self.tell_names(host);
         let filled = structure::fill(
             &embedded.members,
             &elements,
@@ -561,6 +563,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             _ => Vec::new(),
         };
         let mut values = Vec::new();
+        self.tell_names(host);
         for operand in operands {
             let value = match operand.expr().map(|expr| host.evaluate(&expr)) {
                 Some(Ok(value)) => Some(value),

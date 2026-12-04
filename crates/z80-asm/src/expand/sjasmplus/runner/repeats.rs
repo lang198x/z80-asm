@@ -183,6 +183,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
         };
         let expr = self.operand_expr(parsed, 0, "count")?;
         let at = self.whole_of(parsed, &expr);
+        self.tell_names(host);
         let value = match host.evaluate_repeat(&expr) {
             Ok(value) => value,
             Err(message) => {
@@ -261,6 +262,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             let Some(limit) = self.operand_expr(parsed, 1, "limit") else {
                 return start;
             };
+            self.tell_names(host);
             match host.evaluate_repeat(&limit) {
                 Ok(value) => start.left = count(value.value).wrapping_add(1),
                 Err(message) => {
@@ -367,6 +369,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
                     );
                     false
                 } else {
+                    self.tell_names(host);
                     match host.evaluate_repeat(condition) {
                         Ok(value) => {
                             if value.forward {

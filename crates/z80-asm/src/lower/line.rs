@@ -209,6 +209,27 @@ pub fn expression(
         .map_err(|problem| Diagnostic::new(problem.kind, problem.range, problem.message))
 }
 
+/// As [`expression`], with the names in `expr` read under `names`, as
+/// SjASMPlus reads the names in an expression its runner evaluates: under
+/// the module, the last label and the macro call, and a temporary label
+/// reference as the definition it reaches.
+///
+/// # Errors
+///
+/// As [`expression`].
+pub fn expression_in(
+    expr: &ast::Expr,
+    profile: &Profile,
+    known: &dyn Known,
+    names: &crate::expand::sjasmplus::Names,
+) -> Result<Ir, Diagnostic> {
+    let named = Named {
+        known,
+        naming: &names.0,
+    };
+    expression(expr, profile, &named)
+}
+
 /// Lowers `line` as PasmoNext 0.1.3 assembles it for `cpu`.
 ///
 /// `known` answers for the values PasmoNext needs as soon as it reads the

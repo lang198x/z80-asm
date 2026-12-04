@@ -628,6 +628,10 @@ fn temporary_labels_reach_back_and_forward() {
     // A temporary label leaves the last plain label alone.
     let (labels, _) = named("main:\n1 nop\n.x: nop\n").expect("it lowers");
     assert_eq!(labels, strings(&["main", "1:1", "main.x"]));
+    // Outside a jump a reference needs its underscore, and is a value like
+    // any other: `dw 1_b+1`, `dw 1_F`, `ld hl,1_b`.
+    let (_, used) = named("1: nop\n dw 1_b+1\n dw 1_F\n ld hl,1_b\n1: nop\n").expect("it lowers");
+    assert_eq!(used, strings(&["1:1", "1:2", "1:1"]));
 }
 
 #[test]

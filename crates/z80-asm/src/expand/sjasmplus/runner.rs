@@ -62,6 +62,15 @@ pub trait Host {
     /// it and opens no block, as SjASMPlus does for a syntax error.
     fn evaluate(&mut self, expr: &Expr) -> Result<i64, String>;
 
+    /// The names in the expressions the host is asked for next are read
+    /// under `names`: the module, the last label, the macro call and the
+    /// temporary labels so far, as a line's names are. The runner says so
+    /// before each. A host that reads names as written keeps the default,
+    /// which ignores it.
+    fn names(&mut self, names: &Names) {
+        let _ = names;
+    }
+
     /// Evaluates `expr`, an `IF`, `IFN` or `ELSEIF` condition, and says
     /// whether a label in it has no value yet in this pass, which SjASMPlus
     /// warns of as a forward reference. A host that does not say keeps the
@@ -200,6 +209,11 @@ struct Frame {
     /// started, SjASMPlus's `sldSwapSrcPos`.
     swaps: i64,
 }
+
+/// What SjASMPlus names a name under where the runner evaluates an
+/// expression: see [`Host::names`].
+#[derive(Debug, Clone)]
+pub struct Names(#[cfg_attr(not(feature = "ir"), allow(dead_code))] pub(crate) Rc<Naming>);
 
 /// A device set before a pass begins, because the pass before ran one
 /// `DEVICE` line only: see [`Runner::global_device`].
@@ -909,6 +923,8 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             .flatten();
         let raw = registered.as_ref().unwrap_or(raw);
         let args = self.arguments();
+        // A `DEFARRAY` index is an expression the host evaluates.
+        self.tell_names(host);
         let profile = self.profile;
         let mut substituter = Substituter {
             provenance: &mut self.provenance,
@@ -1055,6 +1071,11 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
     }
 
     /// What the next line is named by.
+    /// Tells `host` the names its next expressions are read under.
+    fn tell_names(&self, host: &mut dyn Host) {
+        host.names(&Names(Rc::new(self.naming())));
+    }
+
     fn naming(&self) -> Naming {
         Naming {
             module: self.module.clone(),
@@ -1151,7 +1172,10 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
                 .operands()
                 .nth(1)
                 .and_then(|operand| operand.expr())
-                .and_then(|expr| host.evaluate(&expr).ok())
+                .and_then(|expr| {
+                    self.tell_names(host);
+                    host.evaluate(&expr).ok()
+                })
                 .unwrap_or(0),
             _ => 0,
         };

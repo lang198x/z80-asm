@@ -10,7 +10,8 @@ use crate::kinds;
 pub enum Expr {
     /// A number, a string, or the current address: `$` or `PC`.
     Literal(Literal),
-    /// A name, such as a label, a symbol or a register.
+    /// A name, such as a label, a symbol or a register, or SjASMPlus's
+    /// temporary label reference, `1_b`.
     Name(NameRef),
     /// An expression in parentheses.
     Paren(ParenExpr),
@@ -32,7 +33,8 @@ impl View for Expr {
     fn cast(node: SyntaxNode) -> Option<Self> {
         Some(match node.kind() {
             kinds::LITERAL => Self::Literal(Literal(node)),
-            kinds::NAME_REF => Self::Name(NameRef(node)),
+            // A temporary label reference, `1_b` or `2_f`, names a label.
+            kinds::NAME_REF | kinds::TEMP_LABEL_REF => Self::Name(NameRef(node)),
             kinds::PAREN_EXPR => Self::Paren(ParenExpr(node)),
             kinds::UNARY_EXPR => Self::Unary(UnaryExpr(node)),
             kinds::BIN_EXPR => Self::Binary(BinExpr(node)),

@@ -20,7 +20,9 @@ mod sjasmplus;
 
 pub use expr::Known;
 pub use instruction::Quirk;
-pub use line::{Definition, Item, Lowered, Message, Piece, Scope, Warning, expression, line};
+pub use line::{
+    Definition, Item, Lowered, Message, Piece, Scope, Warning, expression, expression_in, line,
+};
 
 /// Which instructions lowering accepts.
 ///
