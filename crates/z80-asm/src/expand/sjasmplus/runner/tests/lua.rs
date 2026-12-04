@@ -285,3 +285,23 @@ fn a_script_is_read_in_whole_lines() {
     assert_eq!(run.blocks[0].script(), " x = 1 /* y\n");
     assert_eq!(run.lines, ["lua AllPasses", "nop"]);
 }
+
+#[test]
+fn the_module_is_read_as_the_runner_is_in_it() {
+    let mut runner = Runner::new(
+        "main.asm",
+        " module a\n module b\n nop\n",
+        Vec::new(),
+        |_: &str| None,
+        Profile::SJASMPLUS_1_24_0,
+        predefined(3, 0, 0),
+    )
+    .expect("a SjASMPlus profile");
+    assert_eq!(runner.module(), "");
+    let mut host = LuaHost::default();
+    while let Some(line) = runner.next_line(&mut host) {
+        if line.line().syntax().text().trim() == "nop" {
+            assert_eq!(runner.module(), "a.b");
+        }
+    }
+}
