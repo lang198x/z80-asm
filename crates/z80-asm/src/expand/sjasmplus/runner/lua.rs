@@ -327,6 +327,13 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             .map(|(_, value)| value.text().to_owned())
     }
 
+    /// The module the runner is in, its parts joined with dots, as
+    /// `sj.get_modules` gives it: empty outside every module.
+    #[must_use]
+    pub fn module(&self) -> &str {
+        &self.module
+    }
+
     /// Defines `name` as the text `value`, as `sj.insert_define` does,
     /// replacing any value it had.
     pub fn set_define(&mut self, name: &str, value: &str) {
