@@ -142,10 +142,8 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             'b' => syntax.brackets = 1,
             'B' => syntax.brackets = 2,
             'M' => syntax.m_memory = true,
-            // `w` makes every warning an error, and this path does not give
-            // every warning SjASMPlus gives yet, so it could not refuse all
-            // that SjASMPlus refuses.
-            'i' | 's' | 'w' => {
+            'w' => syntax.warnings_as_errors = true,
+            'i' | 's' => {
                 return Err((
                     DiagnosticKind::Unsupported,
                     format!("`OPT --syntax={letter}` is not supported yet"),

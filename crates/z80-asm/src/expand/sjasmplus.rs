@@ -64,6 +64,8 @@ pub(crate) struct Syntax {
     /// Whether the Next's instructions are on, as `DEVICE ZXSPECTRUMNEXT`
     /// turns them on.
     pub(crate) next: bool,
+    /// Whether every warning is an error, `w`.
+    pub(crate) warnings_as_errors: bool,
 }
 
 impl Naming {

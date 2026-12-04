@@ -492,6 +492,14 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             .collect()
     }
 
+    /// Whether SjASMPlus's `OPT --syntax=w` is on now, making every warning
+    /// an error: for the warnings [`take_warnings`](Self::take_warnings)
+    /// gives, and any the source's end gives.
+    #[must_use]
+    pub fn warnings_are_errors(&self) -> bool {
+        self.syntax.warnings_as_errors
+    }
+
     /// Takes the warnings SjASMPlus gives for what the runner has read
     /// since they were last taken, each with where it was given; a warning
     /// for the whole source, such as a module left open, has no place. A

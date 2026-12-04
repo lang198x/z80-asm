@@ -149,7 +149,6 @@ fn what_opt_cannot_read_is_refused() {
     refuses(" opt --syntax=l\n", "Syntax option not implemented yet: l");
     // Not supported yet, rather than read wrongly.
     for program in [
-        " opt --syntax=abfw\n",
         " opt --syntax=i\n",
         " opt --syntax=s\n",
         " opt --dirbol\n",

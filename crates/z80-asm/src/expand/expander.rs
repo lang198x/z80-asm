@@ -218,6 +218,13 @@ impl ActiveLine {
         self
     }
 
+    /// Whether SjASMPlus's `OPT --syntax=w` is on for the line, making every
+    /// warning about it an error with the warning's text.
+    #[must_use]
+    pub fn warnings_are_errors(&self) -> bool {
+        self.syntax.is_some_and(|syntax| syntax.warnings_as_errors)
+    }
+
     /// Whether the line's comment silences `warning`, as SjASMPlus's
     /// `suppressedById` reads it: the warning's name then `-ok` anywhere in
     /// the comment that ends the line, or for `fake` the name alone. For an
