@@ -9,7 +9,7 @@ leaves each one's exact meaning to the step that implements it.
 **Binding records:** Lang198x's
 [shared syntax layer decision](https://github.com/lang198x/lang198x/blob/main/decisions/shared-syntax-layer.md)
 and 198x's
-assembly source layer decision (the umbrella's decision *The assembly source layer moves to Lang198x*, private).
+assembly source layer decision (the 198x family's decision *The assembly source layer moves to Lang198x*, private).
 
 Teach the parser SjASMPlus 1.24.0's line structure, labels, expressions and
 vocabulary, without changing a PasmoNext tree. As in step 2, every rule was
