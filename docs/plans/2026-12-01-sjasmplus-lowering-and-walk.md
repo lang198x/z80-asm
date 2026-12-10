@@ -13,7 +13,7 @@ does for PasmoNext.
 
 ## Agreed 2026-12-01: the old layer is frozen
 
-The umbrella's assembly source layer decision, *The assembly source layer moves to Lang198x* (private)
+The 198x family's assembly source layer decision, *The assembly source layer moves to Lang198x* (private)
 runs old and new paths side by side and gives the old reader no new parity
 fixes while a move is open. From the start of step 5, SjASMPlus parity work
 goes into this path; Asm198x's `dialects/sjasmplus.rs` and the shared Z80

@@ -7,7 +7,7 @@ until SjASMPlus has a profile here.
 **Binding records:** Lang198x's
 [shared syntax layer decision](https://github.com/lang198x/lang198x/blob/main/decisions/shared-syntax-layer.md)
 and 198x's
-assembly source layer decision (the umbrella's decision *The assembly source layer moves to Lang198x*, private),
+assembly source layer decision (the 198x family's decision *The assembly source layer moves to Lang198x*, private),
 stage 2.
 
 Build one parser for the Z80 assembler family, with its first profile, and
@@ -331,7 +331,7 @@ Design agreed 2026-10-23.
     pieces. A miscompile keeps PasmoNext's bytes, for the gate, and adds a
     warning that names what PasmoNext really assembled.
   - **Amended 2026-10-25: the bugs are fixed, not copied.** Under 198x's
-    decision on reference bugs (the umbrella's decision *Reference assemblers' bugs are fixed, not copied*, private),
+    decision on reference bugs (the 198x family's decision *Reference assemblers' bugs are fixed, not copied*, private),
     Steve reversed the choice above. The silent miscompiles, `ret` with a
     word after it, and `push nn` with text after its value are now rejected,
     each with a message saying what PasmoNext 0.1.3 assembles. `push nn` is
@@ -343,7 +343,7 @@ Design agreed 2026-10-23.
       the 8 `push nn` lines. Each bug in `REJECTED_BUGS` was measured on
       PasmoNext again, alone. No curriculum program and no Asm198x verdict
       source hits any of them.
-  - **Amended 2026-12-02: the bugs are copied.** The umbrella's decision *Reference assemblers' behaviour is copied, bugs included* (private)
+  - **Amended 2026-12-02: the bugs are copied.** The 198x family's decision *Reference assemblers' behaviour is copied, bugs included* (private)
     reverses the 2026-10-25 amendment. Every PasmoNext bug this plan fixed
     is now copied, with a quirk and a warning: the 693 swept lines, the
     8080 warning on `OUT (n),A` and `JP (C)`, text after `ORG`, `ENDM`

@@ -10,7 +10,7 @@ anything here:
 
 - Lang198x's [shared syntax layer decision](https://github.com/lang198x/lang198x/blob/main/decisions/shared-syntax-layer.md):
   families, profiles, the tree, testing.
-- the umbrella's decision *The assembly source layer moves to Lang198x* (private; not part of this repository):
+- the 198x family's decision *The assembly source layer moves to Lang198x* (private; not part of this repository):
   what Lang198x owns and what Asm198x owns, and the migration gates.
 
 ## What belongs here
@@ -33,7 +33,7 @@ artifacts and the verdict corpus belong to Asm198x.
   means only Julian Albo's original, which has no profile yet. Asm198x's
   dialect names appear as code: its `pasmonext` is PasmoNext 0.1.3, and its
   `pasmo` is Julian Albo's Pasmo, which waits for its own profile and
-  verdicts, under the umbrella's decision
+  verdicts, under the 198x family's decision
   *`pasmo` means Julian Albo's Pasmo* (private; not part of this repository).
   PasmoNext has no plain-Z80 mode. A CPU target is never part of a
   dialect's name.
