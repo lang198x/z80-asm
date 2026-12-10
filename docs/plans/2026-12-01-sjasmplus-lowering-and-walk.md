@@ -13,7 +13,7 @@ does for PasmoNext.
 
 ## Agreed 2026-12-01: the old layer is frozen
 
-The umbrella's [assembly source layer decision](https://github.com/stevehill1981/198x/blob/main/decisions/assembly-source-layer-moves-to-lang198x.md)
+The umbrella's assembly source layer decision, *The assembly source layer moves to Lang198x* (private)
 runs old and new paths side by side and gives the old reader no new parity
 fixes while a move is open. From the start of step 5, SjASMPlus parity work
 goes into this path; Asm198x's `dialects/sjasmplus.rs` and the shared Z80
@@ -177,7 +177,7 @@ Asm198x's `a1dff7d9` added 6,008 mutant verdicts on 2026-12-02. 32 of
 them reach the gate, so step 2's list is open again: 30 cases name step 2
 and two name step 3. Measured on SjASMPlus 1.24.0 and read in `reader.cpp`
 and `z80.cpp`. The umbrella's
-[reference behaviour decision](https://github.com/stevehill1981/198x/blob/main/decisions/reference-behaviour-is-copied.md)
+reference behaviour decision, *Reference assemblers' behaviour is copied, bugs included* (private)
 applies: lowering does what SjASMPlus does, with its warnings.
 
 - **A value too wide is cut down, with a warning.** `check8` accepts

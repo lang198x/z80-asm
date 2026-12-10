@@ -7,7 +7,7 @@ and the profile stays crate-private until step 4.
 **Binding records:** Lang198x's
 [shared syntax layer decision](https://github.com/lang198x/lang198x/blob/main/decisions/shared-syntax-layer.md)
 and 198x's
-[assembly source layer decision](https://github.com/stevehill1981/198x/blob/main/decisions/assembly-source-layer-moves-to-lang198x.md).
+assembly source layer decision (the umbrella's decision *The assembly source layer moves to Lang198x*, private).
 
 Teach the lexer SjASMPlus 1.24.0's tokens, as profile data, without changing
 a single PasmoNext token. Every rule below was measured by assembling a short
