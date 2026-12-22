@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.40](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.39...lang198x-z80-asm-v0.3.40) - 2026-12-22
+
+### Fixed
+
+- stop a SjASMPlus program whose macros never stop calling themselves
+
 ## [0.3.39](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.38...lang198x-z80-asm-v0.3.39) - 2026-12-04
 
 ### Added
