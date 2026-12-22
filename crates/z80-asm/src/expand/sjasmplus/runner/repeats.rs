@@ -44,6 +44,12 @@ use crate::warning::Warning;
 /// through a body. SjASMPlus sets no limit.
 pub(super) const MAX_REPEATED: usize = 10_000_000;
 
+/// How much text a program may run in all, counting each time a line runs.
+/// SjASMPlus has no such limit, but a macro that calls itself with a growing
+/// argument makes a long line of every line it has, at every level. A fuzzing
+/// build stops far sooner, to stay within the fuzzer's time limit.
+pub(super) const MAX_TEXT: usize = if cfg!(fuzzing) { 64 * 1024 } else { 1 << 30 };
+
 /// How many times a `WHILE` without a limit may run.
 const WHILE_LIMIT: i32 = 100_001;
 
@@ -476,6 +482,24 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
                 self.max_repeated
             ),
         );
+        self.abandon(host);
+    }
+
+    /// Stops the run once it has made too much text.
+    pub(super) fn halt_on_text(&mut self, host: &mut dyn Host) {
+        self.report_as(
+            DiagnosticKind::Unsupported,
+            super::nowhere(),
+            format!(
+                "the program ran more than {} bytes of text, and this runner stops there",
+                self.max_text
+            ),
+        );
+        self.abandon(host);
+    }
+
+    /// Ends the run where it is, leaving every macro running.
+    pub(super) fn abandon(&mut self, host: &mut dyn Host) {
         while let Some(frame) = self.frames.pop() {
             if matches!(frame.source, Source::Macro(_)) {
                 host.leave_macro();

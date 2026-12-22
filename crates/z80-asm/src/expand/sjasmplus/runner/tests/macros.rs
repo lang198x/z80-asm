@@ -366,6 +366,46 @@ fn deep_nesting_is_reported_as_unsupported() {
 }
 
 #[test]
+fn a_macro_that_calls_itself_twice_stops_at_the_depth_limit() {
+    // Carrying on at the limit would double the calls at every level.
+    let mut host = TestHost::default();
+    let run = run_files(
+        &[("main.asm", "r MACRO\n r\n r\n ENDM\n r\n nop\n")],
+        &mut host,
+    );
+    assert!(run.lines.is_empty(), "nothing runs after the limit");
+    assert_eq!(run.unsupported.len(), 1);
+    assert_eq!(
+        host.events.len(),
+        1024,
+        "each call is entered once and left"
+    );
+}
+
+#[test]
+fn a_program_that_makes_too_much_text_stops() {
+    let mut runner = Runner::new(
+        "main.asm",
+        "m MACRO a\n db a\n m a+1\n ENDM\n m 1\n",
+        Vec::new(),
+        |_: &str| None,
+        Profile::SJASMPLUS_1_24_0,
+        Defines::default(),
+    )
+    .expect("a SjASMPlus profile");
+    runner.max_text = 1000;
+    let mut host = TestHost::default();
+    let mut lines = 0;
+    while runner.next_line(&mut host).is_some() {
+        lines += 1;
+    }
+    assert!((1..100).contains(&lines), "{lines} lines ran");
+    let diagnostics = runner.diagnostics();
+    let (_, last) = diagnostics.last().expect("the stop is reported");
+    assert!(last.message().contains("more than 1000 bytes of text"));
+}
+
+#[test]
 fn arguments_trace_back_through_the_call() {
     let mut runner = Runner::new(
         "main.asm",
