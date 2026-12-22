@@ -235,6 +235,9 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
                  not far past that"
             );
             self.report_as(DiagnosticKind::Unsupported, site, message);
+            // Going on would run the rest of every macro on the way out. One
+            // that calls itself twice would then double the calls per level.
+            self.too_deep = true;
             return;
         }
         // An argument shadows an outer one of the same name, since the

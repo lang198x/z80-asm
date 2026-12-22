@@ -17,6 +17,8 @@ repository = "https://github.com/lang198x/z80-asm"
 unsafe_code = "forbid"
 unused_must_use = "deny"
 missing_docs = "deny"
+# cargo-fuzz sets `--cfg fuzzing`.
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(fuzzing)"] }
 
 [workspace.lints.clippy]
 dbg_macro = "deny"

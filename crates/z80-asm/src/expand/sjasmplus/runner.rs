@@ -50,7 +50,7 @@ use crate::{ParseError, Profile};
 use conditional::{Block, Kind};
 use dot::Dot;
 use macros::{BodyLine, Call, Macro};
-use repeats::{Collecting, MAX_REPEATED, Repeat};
+use repeats::{Collecting, MAX_REPEATED, MAX_TEXT, Repeat};
 use structures::Building;
 
 /// What the [`Runner`] needs from the assembler running it.
@@ -327,6 +327,12 @@ pub struct Runner<L> {
     repeated: usize,
     /// How many they may run before the runner stops.
     max_repeated: usize,
+    /// How much text has been parsed, counting each time a line runs.
+    text_run: usize,
+    /// How much may be before the run stops.
+    max_text: usize,
+    /// Set when macro calls nest too deeply for the run to go on.
+    too_deep: bool,
     queue: VecDeque<ActiveLine>,
     pending: Option<Pending>,
     /// Whether `END` ran. Macro bodies already running still finish, as
@@ -416,6 +422,9 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             collecting: None,
             repeated: 0,
             max_repeated: MAX_REPEATED,
+            text_run: 0,
+            max_text: MAX_TEXT,
+            too_deep: false,
             queue: VecDeque::new(),
             pending: None,
             ended: false,
@@ -579,8 +588,12 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
                 self.injection_ended();
                 return None;
             }
-            if self.repeated > self.max_repeated {
+            if self.too_deep {
+                self.abandon(host);
+            } else if self.repeated > self.max_repeated {
                 self.halt(host);
+            } else if self.text_run > self.max_text {
+                self.halt_on_text(host);
             }
             // A dot repeater's copies still run after `END`, as
             // `ParseDirective` does not stop for it.
@@ -998,6 +1011,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
 
     /// Registers `text` as an expansion and parses it.
     fn parse(&mut self, text: Traced) -> Option<Parsed> {
+        self.text_run = self.text_run.saturating_add(text.len());
         let mut builder = ExpansionBuilder::new();
         for (range, origin) in text.pieces() {
             builder.push(text.slice(range.start, range.end), origin);
