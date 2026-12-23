@@ -17,7 +17,7 @@ use asm198x_ir::{BinOp, Expr as Ir};
 use crate::ast::{self, View};
 use crate::kinds;
 use crate::lexer::number_value;
-use crate::lower::expr::{Known, Problem};
+use crate::lower::expr::{Known, Place, Problem};
 use crate::profile::Profile;
 
 /// Lowers `expr` to an IR expression whose value is the one SjASMPlus gives
@@ -45,6 +45,9 @@ impl Lowering<'_> {
     fn expr(&self, expr: &ast::Expr) -> Result<Ir, Problem> {
         let missing = || Problem::at(expr, "this expression is incomplete");
         match expr {
+            ast::Expr::Literal(literal) if literal.syntax().kind() == kinds::PAGE_EXPR => {
+                self.place(literal)
+            }
             ast::Expr::Literal(literal) => self.literal(literal),
             ast::Expr::Name(name) => {
                 // `?name` is `name`.
@@ -119,6 +122,45 @@ impl Lowering<'_> {
                 bank,
                 "`??` is not lowered yet (Lang198x's SjASMPlus front end)",
             )),
+        }
+    }
+
+    /// `$$`, `$$$` or `$$$$`, alone or before a label. The value is fixed as
+    /// the line is read, as SjASMPlus's is.
+    fn place(&self, literal: &ast::Literal) -> Result<Ir, Problem> {
+        let text = literal.syntax().text().to_string();
+        let written = text.trim_start_matches('$');
+        let dollars = text.len() - written.len();
+        if written.is_empty() {
+            let place = match dollars {
+                2 => Place::Page,
+                3 => Place::Address,
+                _ => Place::PhysicalPage,
+            };
+            // Where there is no such place, SjASMPlus reads `$` and stops.
+            return self
+                .known
+                .place(place)
+                .map(Ir::Num)
+                .ok_or_else(|| Problem::at(literal, format!("Unexpected: {}", &text[1..])));
+        }
+        let name = self.known.resolve(&self.profile.grammar.name(written));
+        let place = match dollars {
+            2 => Place::LabelPage(&name),
+            3 => Place::LabelAddress(&name),
+            _ => Place::LabelPhysicalPage(&name),
+        };
+        match self.known.place(place) {
+            Some(value) => Ok(Ir::Num(value)),
+            None if self.known.defined(&name) => {
+                Err(Problem::at(literal, format!("Unexpected: {}", &text[1..])))
+            }
+            None if self.known.last_pass() => {
+                Err(Problem::at(literal, format!("Label not found: {name}")))
+            }
+            // A label not defined yet is at 0, in no page.
+            None if dollars == 3 => Ok(Ir::Num(0)),
+            None => Ok(Ir::Num(-1)),
         }
     }
 

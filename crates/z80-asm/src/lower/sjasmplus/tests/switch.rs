@@ -5,6 +5,7 @@ use asm198x_ir::Operation;
 
 use super::opt::{hex, refuses, run};
 use super::*;
+use crate::lower::{Lowered, Place, Warning};
 
 /// What `source`, one line, lowers to, an item each, and its warnings.
 fn lowered(source: &str) -> (Vec<String>, Vec<String>) {
@@ -120,4 +121,89 @@ fn sldopt_comment_needs_its_words() {
     refuses(" SLDOPT COMMENT\n", "[SLDOPT COMMENT] invalid keyword: ");
     refuses(" SLDOPT COMMENT a,\n", "[SLDOPT COMMENT] invalid keyword: ");
     refuses(" SLDOPT COMMENT a b\n", "Unexpected: b");
+}
+
+/// In a `DISP $4000,6` block whose bytes go to `$8000` in page 3, with
+/// `known` defined there and nothing else.
+struct Displaced;
+
+impl Known for Displaced {
+    fn defined(&self, name: &str) -> bool {
+        name == "known"
+    }
+
+    fn value(&self, name: &str) -> Option<i64> {
+        (name == "known").then_some(0x4000)
+    }
+
+    fn pc(&self) -> Option<i64> {
+        Some(0x4000)
+    }
+
+    fn place(&self, place: Place<'_>) -> Option<i64> {
+        match place {
+            Place::Address | Place::LabelAddress("known") => Some(0x8000),
+            Place::Page | Place::LabelPage("known") => Some(6),
+            Place::PhysicalPage | Place::LabelPhysicalPage("known") => Some(3),
+            _ => None,
+        }
+    }
+}
+
+/// `program`'s one line, lowered with what `known` says.
+fn one_line(program: &str, known: &dyn Known) -> Result<Lowered, String> {
+    let profile = Profile::SJASMPLUS_1_24_0;
+    let mut runner = Runner::new(
+        "main.asm",
+        program,
+        Vec::new(),
+        |_: &str| None,
+        profile,
+        Defines::default(),
+    )
+    .expect("a program");
+    let active = runner.next_line(&mut Numbers).expect("a line");
+    line(&active, &profile, Cpu::Z80, known, &mut |_| None)
+        .map_err(|diagnostic| diagnostic.message().to_owned())
+}
+
+#[test]
+fn the_dollar_forms_ask_the_host_for_an_address_or_page() {
+    for (form, value) in [
+        ("$$", 6),
+        ("$$$", 0x8000),
+        ("$$$$", 3),
+        ("$$known", 6),
+        ("$$$known", 0x8000),
+        ("$$$$known+1", 4),
+    ] {
+        let lowered = one_line(&format!(" dw {form}\n"), &Displaced).expect(form);
+        let Some(Operation::Words(values)) = &lowered.items[0].op else {
+            panic!("{form} makes no word");
+        };
+        let given = values[0].eval_with(&|_| None, None, 0).expect(form);
+        assert_eq!(given & 0xFFFF, value, "{form}");
+    }
+    let refusal = |line: &str| one_line(line, &Displaced).err().expect(line);
+    assert_eq!(refusal(" dw $$other\n"), "Label not found: other");
+}
+
+#[test]
+fn disp_opens_a_block_and_ent_closes_it() {
+    refuses(" ent\n", "ENT should be after DISP");
+    refuses(" disp\n", "[DISP] Syntax error in <address>:");
+    refuses(
+        " disp 1,2\n",
+        "[DISP] <page number> is accepted only in device mode",
+    );
+    let again = one_line(" phase 5\n", &Displaced).expect("ignored");
+    assert!(again.items.is_empty());
+    assert_eq!(again.warned, [Warning::DisplacedTwice]);
+    for word in ["ent", "dephase", "unphase", "endt"] {
+        let closed = one_line(&format!(" {word}\n"), &Displaced).expect(word);
+        assert!(matches!(
+            closed.items[0].op,
+            Some(Operation::PseudoPc(None))
+        ));
+    }
 }
