@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.41](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.40...lang198x-z80-asm-v0.3.41) - 2026-12-23
+
+### Fixed
+
+- *(pasmonext)* accept #$12 numbers and operands after add hl,a
+
 ## [0.3.40](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.39...lang198x-z80-asm-v0.3.40) - 2026-12-22
 
 ### Fixed
