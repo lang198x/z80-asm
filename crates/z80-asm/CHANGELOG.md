@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.50](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.49...lang198x-z80-asm-v0.3.50) - 2026-12-23
+
+### Added
+
+- *(sjasmplus)* read SIZEOF and say how each label counts
+
 ## [0.3.49](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.48...lang198x-z80-asm-v0.3.49) - 2026-12-23
 
 ### Added
