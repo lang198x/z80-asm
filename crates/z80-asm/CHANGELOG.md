@@ -11,7 +11,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- *(sjasmplus)* lower DISP blocks and the $$ forms
+- **SjASMPlus's `DISP` blocks are lowered.** `DISP`, `PHASE` and `TEXTAREA`,
+  with or without a page, and the words that end them, become `PseudoPc`
+  operations, and `Lowered::displaced_page` carries the page
+  ([#189](https://github.com/lang198x/z80-asm/pull/189)).
+- **The `$$` forms are lowered.** `$$`, `$$$` and `$$$$`, alone or before a
+  label, ask the host for a page or a physical address through `Known::place`
+  ([#189](https://github.com/lang198x/z80-asm/pull/189)).
 
 ## [0.3.45](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.44...lang198x-z80-asm-v0.3.45) - 2026-12-23
 
