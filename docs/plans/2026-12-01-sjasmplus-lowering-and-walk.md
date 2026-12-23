@@ -722,6 +722,23 @@ forms, `DISP`, `MMU` or the `SAVENEX` commands past `CLOSE`, and neither turns
 the Next's instructions on for `DEVICE ZXSPECTRUMNEXT`. Making this path the
 default loses none of them. They are new features, which can come after it.
 
+`::` was not the only loss, though. Asm198x's whole test suite, run with this
+path as the default on 2026-12-23, found more that the 43 programs had missed:
+
+- Not lowered: `.END`, a negative `DS` or `BLOCK`, `OPT --zxnext`,
+  `CSPECTMAP` with no name, and the Next's `MUL`, `BREAK` and `EXIT`. `EXA`,
+  `EXD` and `INF`, which the old layer lacked too, came with them.
+- Too strict in the walk: a `DEFL` name made a label or `EQU`. `INCBIN` was
+  looked for beside the root file, not the file that asks for it.
+- Too lax: a number label given to `DEFL` or `EQU`, a `DEFL` of a name not
+  defined yet, and `SLDOPT COMMENT` with no words.
+- A false warning that `DC`, `DZ`, `DM` and `BYTE` truncate a long string.
+
+Each now follows SjASMPlus 1.24.0, and `DEVICE ZXSPECTRUMNEXT` turns the
+Next's instructions on. `nextreg` written above that `DEVICE` still differs:
+SjASMPlus accepts it from its second pass on, and this path refuses it in the
+first.
+
 ## Measured start, 2026-12-02
 
 The gate (`crates/asm198x/tests/sjasmplus_lang198x.rs` in Asm198x) checks

@@ -1,0 +1,123 @@
+//! Forms Asm198x's own SjASMPlus layer read before this one took its place,
+//! against what SjASMPlus 1.24.0 did with each measured program.
+
+use asm198x_ir::Operation;
+
+use super::opt::{hex, refuses, run};
+use super::*;
+
+/// What `source`, one line, lowers to, an item each, and its warnings.
+fn lowered(source: &str) -> (Vec<String>, Vec<String>) {
+    lowered_on(source, "")
+}
+
+/// As [`lowered`], after the line `before`, if there is one.
+fn lowered_on(source: &str, before: &str) -> (Vec<String>, Vec<String>) {
+    let profile = Profile::SJASMPLUS_1_24_0;
+    let mut runner = Runner::new(
+        "main.asm",
+        &format!("{before}{source}"),
+        Vec::new(),
+        |_: &str| None,
+        profile,
+        Defines::default(),
+    )
+    .expect("source small enough to read");
+    if !before.is_empty() {
+        runner.next_line(&mut Plain).expect("the line before");
+    }
+    let active = runner.next_line(&mut Plain).expect("a line");
+    let lowered = line(&active, &profile, Cpu::Z80, &Nothing, &mut |_| None)
+        .unwrap_or_else(|problem| panic!("{source}: {}", problem.message()));
+    let items = lowered.items.iter().map(|item| {
+        let op = match &item.op {
+            None => String::new(),
+            Some(Operation::Entry(_)) => "entry".to_owned(),
+            Some(Operation::Org(at)) => format!("org {:?}", eval(at)),
+            Some(Operation::SymbolMap { name, .. }) => format!("map {name:?}"),
+            Some(_) => "bytes".to_owned(),
+        };
+        format!("{}|{op}", item.label.as_deref().unwrap_or(""))
+    });
+    (items.collect(), lowered.warnings().collect())
+}
+
+#[test]
+fn end_takes_an_entry_with_or_without_its_dot() {
+    for source in ["x: end 5\n", "x: .end 5\n"] {
+        let (items, _) = lowered(source);
+        assert_eq!(items, ["x|entry"], "{source}");
+    }
+    let (items, _) = lowered("x: .end\n");
+    assert_eq!(items, ["x|"]);
+    refuses(" end 1,2\n", "Unexpected: ,2");
+}
+
+#[test]
+fn a_negative_block_moves_the_address_back() {
+    let back = "Negative BLOCK moves PC backwards";
+    // The address is 0 here, and wraps to 16 bits.
+    let (items, warnings) = lowered("x: ds -1\n");
+    assert_eq!(items, ["x|", "|org Ok(65535)"]);
+    assert_eq!(warnings, [back]);
+    let (_, warnings) = lowered(" ds -2,7,8,9\n");
+    assert_eq!(warnings.len(), 2, "{warnings:?}");
+    assert!(warnings.contains(&back.to_owned()), "{warnings:?}");
+}
+
+#[test]
+fn opt_turns_the_next_on_and_off() {
+    assert_eq!(hex(" opt --zxnext\n nextreg 7,2\n"), "ed910702");
+    assert_eq!(
+        hex(" opt --zxnext\n mul de\n mul d,e\n mul\n"),
+        "ed30ed30ed30"
+    );
+    assert_eq!(hex(" opt --zxnext=cspect\n break\n exit\n"), "fd00dd00");
+    for off in [
+        " opt --zxnext=cspect --zxnext\n break\n",
+        " opt push\n opt --zxnext\n opt pop\n mul d,e\n",
+        " opt --zxnext\n opt reset\n nextreg 7,2\n",
+        " opt --zxnext\n mul e,d\n",
+    ] {
+        assert!(run(off).is_err(), "{off}");
+    }
+}
+
+#[test]
+fn exa_exd_and_inf_are_short_for_instructions() {
+    assert_eq!(hex(" exa\n exd\n inf\n"), "08ebed70");
+    refuses(" exa 1\n", "Unexpected: 1");
+    assert!(run(" .inf\n").is_err());
+}
+
+#[test]
+fn an_unnamed_cspectmap_leaves_the_name_to_the_host() {
+    let (items, _) = lowered_on(" cspectmap\n", " device zxspectrum48\n");
+    assert_eq!(items, ["|map \"\""]);
+}
+
+#[test]
+fn every_byte_directive_reads_a_long_string_without_a_warning() {
+    for keyword in ["db", "defb", "dm", "defm", "byte", "dc", "dz", ".dc"] {
+        let (_, warnings) = lowered(&format!(" {keyword} 'ABCDE'\n"));
+        assert!(warnings.is_empty(), "{keyword}: {warnings:?}");
+    }
+}
+
+#[test]
+fn a_number_label_is_an_address_only() {
+    for keyword in ["=", "defl", "equ"] {
+        refuses(
+            &format!("1 {keyword} 5\n"),
+            "Number labels are allowed as address labels only, not for DEFL/=/EQU: 1",
+        );
+    }
+}
+
+#[test]
+fn sldopt_comment_needs_its_words() {
+    assert_eq!(hex(" SLDOPT COMMENT wpmem, logpoint\n"), "");
+    refuses(" SLDOPT COMMENT\n", "[SLDOPT COMMENT] invalid keyword: ");
+    refuses(" SLDOPT COMMENT a,\n", "[SLDOPT COMMENT] invalid keyword: ");
+    refuses(" SLDOPT COMMENT a b\n", "Unexpected: b");
+}

@@ -5,7 +5,7 @@ use super::*;
 
 /// The bytes `program` writes from address 0 and the warnings lowering
 /// gave, or every refusal, the runner's then lowering's, a line each.
-fn run(program: &str) -> Result<(String, Vec<String>), String> {
+pub(super) fn run(program: &str) -> Result<(String, Vec<String>), String> {
     let profile = Profile::SJASMPLUS_1_24_0;
     let mut runner = Runner::new(
         "main.asm",
@@ -48,13 +48,13 @@ fn run(program: &str) -> Result<(String, Vec<String>), String> {
     Ok((bytes.iter().map(|b| format!("{b:02x}")).collect(), warnings))
 }
 
-fn hex(program: &str) -> String {
+pub(super) fn hex(program: &str) -> String {
     run(program)
         .unwrap_or_else(|problems| panic!("{program}: {problems}"))
         .0
 }
 
-fn refuses(program: &str, message: &str) {
+pub(super) fn refuses(program: &str, message: &str) {
     let found = run(program).expect_err(program);
     assert!(
         found.lines().any(|line| line == message),
@@ -152,7 +152,6 @@ fn what_opt_cannot_read_is_refused() {
         " opt --syntax=i\n",
         " opt --syntax=s\n",
         " opt --dirbol\n",
-        " opt --zxnext\n",
         " opt -Wno-fake\n",
     ] {
         assert!(run(program).is_err(), "{program}");

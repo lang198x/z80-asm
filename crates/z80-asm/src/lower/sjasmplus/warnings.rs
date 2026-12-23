@@ -12,15 +12,15 @@
 //! - Each value too wide for where it goes, by `check8`, `check16` or
 //!   `check24` in `reader.cpp`: `value 0x… is truncated to 8bit value`.
 //!
-//! A literal is data where `DB`, `DEFB` or `DEFM` writes it as bytes, and a
-//! value everywhere else it is part of an expression. The line's code ends
+//! A literal is data where `DB` or a directive like it writes it as bytes,
+//! and a value everywhere else it is part of an expression. The line's code ends
 //! where its comment starts. Conditions and repeat counts, which the runner
 //! evaluates, are not lines lowered here, so they give no warnings yet.
 
 use lang198x_syntax::{SyntaxKind, SyntaxToken};
 
 use super::super::Warning;
-use super::super::directive::{data_string, writes_bytes};
+use super::super::directive::data_string;
 use super::expr::{lower, pair_low};
 use super::text;
 use crate::ast::{self, Line, Statement, View};
@@ -28,6 +28,16 @@ use crate::kinds;
 use crate::lexer::split_fraction;
 use crate::lower::expr::Known;
 use crate::profile::Profile;
+
+/// Whether the directive `keyword` writes its strings as bytes, as
+/// `GetBytes` reads them. `ABYTE` and its like do too, but after an offset,
+/// so lowering reads their operands itself.
+fn writes_bytes(keyword: &str) -> bool {
+    matches!(
+        keyword.trim_start_matches('.'),
+        "DB" | "DEFB" | "DM" | "DEFM" | "BYTE" | "DC" | "DZ"
+    )
+}
 
 /// The warnings SjASMPlus gives for the quoted literals of `line`, in the
 /// order it gives them.

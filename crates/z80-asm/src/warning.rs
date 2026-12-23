@@ -29,6 +29,11 @@ pub enum Warning {
     /// More bytes after a `BLOCK` count than it counts, of which SjASMPlus
     /// keeps that many: `block 2,1,2,3` is `1,2`. The number is the count.
     ShortBlock(usize),
+    /// A negative `BLOCK` count, which moves SjASMPlus's address back.
+    NegativeBlock,
+    /// Bytes after a negative `BLOCK` count, which SjASMPlus drops. The
+    /// number is the count.
+    NegativeBlockFill(i64),
     /// A value too wide for where it goes, of which SjASMPlus keeps the low
     /// bits: `bit 256,e` is `bit 0,e`.
     Truncated {
@@ -152,7 +157,7 @@ impl Warning {
     pub fn id(&self) -> Option<&'static str> {
         match self {
             Self::EmptyString(_) => Some("emptystr"),
-            Self::ShortBlock(_) => Some("shortblock"),
+            Self::ShortBlock(_) | Self::NegativeBlockFill(_) => Some("shortblock"),
             Self::Fake(_) => Some("fake"),
             Self::Out0 => Some("out0"),
             Self::DecimalPart(_) => Some("decimaln"),
@@ -181,6 +186,10 @@ impl Warning {
             }
             Self::UnknownEscape(rest) => format!("Unknown escape: {rest}"),
             Self::ShortBlock(count) => format!("init data for block truncated to length: {count}"),
+            Self::NegativeBlock => "Negative BLOCK moves PC backwards".to_owned(),
+            Self::NegativeBlockFill(count) => {
+                format!("init data for block truncated to length: {count}")
+            }
             // SjASMPlus prints both as 32-bit numbers.
             Self::Truncated { value, bits } => {
                 let mask = (1u64 << bits) - 1;

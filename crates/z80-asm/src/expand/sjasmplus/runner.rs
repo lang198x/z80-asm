@@ -523,6 +523,21 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             .map(|file| file.path.as_str())
     }
 
+    /// Returns where the `INCLUDE` that opened `file` is, or `None` for the
+    /// root.
+    #[must_use]
+    pub fn included_at(&self, file: FileId) -> Option<Location> {
+        let file = self.reader.files().get(usize::try_from(file.get()).ok()?)?;
+        self.locate(file.included_at?)
+    }
+
+    /// Returns how many files the program has opened so far, the root among
+    /// them. [`FileId`]s count from 0, the root, in the order opened.
+    #[must_use]
+    pub fn file_count(&self) -> usize {
+        self.reader.files().len()
+    }
+
     /// Returns the problems found so far, each in the text it is in: the
     /// reader's, then the runner's. Problems on lines the runner hands over
     /// are reported only before the directive's keyword; the rest of such a
@@ -1276,10 +1291,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             self.warn(Some(site), Warning::DevRamtop);
         }
         if self.device.is_some_and(|device| device.is_next()) {
-            self.syntax.next = true;
-            if !self.profile.zxnext() {
-                self.profile = self.profile.with_zxnext();
-            }
+            self.turn_on_next();
         }
     }
 
@@ -1301,10 +1313,17 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
         self.device = Some(device.device);
         self.opened = vec![(device.device, device.ramtop)];
         if device.device.is_next() {
-            self.syntax.next = true;
-            if !self.profile.zxnext() {
-                self.profile = self.profile.with_zxnext();
-            }
+            self.turn_on_next();
+        }
+    }
+
+    /// Turns on the Next's instructions, as `DEVICE ZXSPECTRUMNEXT` and
+    /// `OPT --zxnext` do. The profile then reads their words from here on,
+    /// and lowering refuses them while an `OPT` has turned them off.
+    fn turn_on_next(&mut self) {
+        self.syntax.next = true;
+        if !self.profile.zxnext() {
+            self.profile = self.profile.with_zxnext();
         }
     }
 
