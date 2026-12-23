@@ -11,7 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- *(sjasmplus)* let jumps go to labels named like registers
+- **A SjASMPlus jump may go to a label named like a register,** as in `call b`,
+  `jr nz,hl` and `djnz (c)`. `jp hl`, `jp ix` and `jp iy` mean `jp (hl)` and so
+  on. All were refused before ([#201](https://github.com/lang198x/z80-asm/pull/201)).
 
 ## [0.3.51](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.50...lang198x-z80-asm-v0.3.51) - 2026-12-23
 
