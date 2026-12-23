@@ -63,8 +63,10 @@ fn built_warned(program: &str) -> Result<Built, String> {
             }
         };
         warned.extend(lowered.warnings());
+        // Where a label is placed, between a `PseudoPc` and the next.
+        let mut placed = None;
         for item in lowered.items {
-            let pc = i64::try_from(bytes.len()).unwrap_or(0);
+            let pc = placed.unwrap_or(i64::try_from(bytes.len()).unwrap_or(0));
             *labels.pc.borrow_mut() = pc;
             let value = |expr: &Ir| {
                 expr.eval(&labels.values.borrow(), pc, 0)
@@ -93,7 +95,9 @@ fn built_warned(program: &str) -> Result<Built, String> {
                         bytes.extend(&value(v)?.to_le_bytes()[..usize::from(*width)]);
                     }
                 }
-                Some(Operation::Equ(_) | Operation::Assert { .. }) | None => {}
+                Some(Operation::PseudoPc(at)) => placed = at.as_ref().map(value).transpose()?,
+                Some(Operation::Equ(_) | Operation::StructSymbol(_) | Operation::Assert { .. })
+                | None => {}
                 Some(_) => return Err("an operation not built here".to_owned()),
             }
         }
@@ -417,4 +421,36 @@ fn a_designed_address_without_a_label_makes_nothing_and_is_warned_of() {
         warned,
         ["[STRUCT] designed address without label = no effect"]
     );
+}
+
+#[test]
+fn a_structure_is_marked_and_its_instances_are_labels() {
+    let program = " struct S\nf byte\n ends\ns S\nv S = $4000\n";
+    let mut runner = Runner::new(
+        "main.asm",
+        program,
+        Vec::new(),
+        |_: &str| None,
+        Profile::SJASMPLUS_1_24_0,
+        Defines::default(),
+    )
+    .expect("a program");
+    let mut marked = Vec::new();
+    let mut labels = Vec::new();
+    while let Some(active) = runner.next_line(&mut Numbers) {
+        let profile = Profile::SJASMPLUS_1_24_0;
+        let lowered = line(&active, &profile, Cpu::Z80, &Labels::default(), &mut |_| {
+            None
+        })
+        .expect("it lowers");
+        for item in lowered.items {
+            match (item.label, item.op) {
+                (None, Some(Operation::StructSymbol(name))) => marked.push(name),
+                (Some(name), None) => labels.push(name),
+                _ => {}
+            }
+        }
+    }
+    assert_eq!(marked, ["S", "S.f"]);
+    assert_eq!(labels, ["s", "s.f", "v", "v.f"]);
 }

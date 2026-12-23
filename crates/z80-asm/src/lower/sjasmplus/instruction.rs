@@ -49,10 +49,11 @@ pub(crate) fn lower(
         known,
         syntax,
     };
-    let operands = written
+    let mut operands = written
         .iter()
         .map(|operand| lowering.as_read(&mnemonic, operand))
         .collect::<Result<Vec<_>, _>>()?;
+    bracket_ports(&mnemonic, &mut operands);
     if matches!(mnemonic.as_str(), "in" | "out") && operands.iter().any(|o| o.starts_with('[')) {
         return Err(Problem::at(
             instruction,
@@ -103,7 +104,11 @@ pub(crate) fn lower(
     let unchanged = matches!(real.as_slice(),
         [Step::Text((m, ops))] if *m == mnemonic && *ops == written);
     if unchanged {
-        let lowered = lowering.checked(shared::lower(instruction, profile, cpu, known)?)?;
+        let lowered = lowering.checked(
+            &mnemonic,
+            &written,
+            shared::lower(instruction, profile, cpu, known)?,
+        )?;
         return Ok((vec![lowered], warned));
     }
     let lowered = real
@@ -115,6 +120,9 @@ pub(crate) fn lower(
         .collect::<Result<_, _>>()?;
     Ok((lowered, warned))
 }
+
+/// The refusal where the syntax option `b` makes a value memory.
+const NO_MEMORY: &str = "Illegal instruction (can't access memory)";
 
 /// One real instruction: as text for the shared lowering, or already built.
 enum Step {
@@ -160,22 +168,49 @@ impl Lowering<'_> {
             }
             return Ok(inner.to_owned());
         }
+        // The shared lowering reads PasmoNext's rules for these, where a
+        // parenthesis opens memory. SjASMPlus reads a value, so
+        // `jp (5)+1` and `add hl,(5)` are written to start another way.
+        if !matches!(kind(operand), Kind::Other) {
+            return Ok(operand.to_owned());
+        }
+        let grouped = operand.starts_with('(');
+        let whole = enclosed(operand).is_some();
+        match mnemonic {
+            "jp" if grouped && !whole => return Ok(format!("0+{operand}")),
+            "add" | "nextreg" if grouped && self.syntax.brackets == 0 => {
+                return Ok(format!("0+{operand}"));
+            }
+            "add" if grouped && !whole => return Ok(format!("0+{operand}")),
+            _ => {}
+        }
         Ok(operand.to_owned())
     }
 
     /// `lowered` without its quirks, or refused where the syntax option `b`
     /// lets parentheses mean only memory and they were read as a value:
-    /// `ld b,(5)`.
-    fn checked(&self, lowered: Lowered) -> Result<Lowered, Problem> {
-        if self.syntax.brackets == 1
-            && lowered
+    /// `ld b,(5)`. As in `ParseExpressionMemAccess`, they mean memory only
+    /// around the whole operand, so `ld b,(5)+1` is a value. `call`, `jr`
+    /// and `djnz` take their address in parentheses under either.
+    fn checked(
+        &self,
+        mnemonic: &str,
+        operands: &[String],
+        lowered: Lowered,
+    ) -> Result<Lowered, Problem> {
+        // The shared lowering makes no note of a bit number in parentheses.
+        let grouped = matches!(mnemonic, "bit" | "res" | "set")
+            || lowered
                 .quirks
-                .contains(&super::super::Quirk::ParenthesisedValue)
+                .contains(&super::super::Quirk::ParenthesisedValue);
+        if self.syntax.brackets == 1
+            && grouped
+            && !matches!(mnemonic, "call" | "jr" | "djnz")
+            && operands
+                .iter()
+                .any(|o| enclosed(o).is_some() && matches!(kind(o), Kind::Other))
         {
-            return Err(Problem::at(
-                self.instruction,
-                "Illegal instruction (can't access memory)",
-            ));
+            return Err(Problem::at(self.instruction, NO_MEMORY));
         }
         Ok(quiet(lowered))
     }
@@ -376,6 +411,15 @@ impl Lowering<'_> {
             "exa" => &[0x08],
             "exd" => &[0xEB],
             "inf" => &[0xED, 0x70],
+            // `in f,(c)` or `in (c)`, which only sets the flags.
+            "in" if matches!(operands, [port] | [_, port] if port.eq_ignore_ascii_case("(c)"))
+                && (operands.len() == 1 || operands[0].eq_ignore_ascii_case("f")) =>
+            {
+                return Ok(Some(Lowered {
+                    op: Operation::ComputedInstruction(vec![Piece::Lit(0xED), Piece::Lit(0x70)]),
+                    quirks: Vec::new(),
+                }));
+            }
             "mul" | "break" | "exit" if cpu != Cpu::Z80N => return Ok(None),
             "mul" => {
                 let operands: Vec<String> =
@@ -439,6 +483,9 @@ impl Lowering<'_> {
         else {
             return Ok(None);
         };
+        if self.syntax.brackets == 1 && bit.is_some_and(|bit| enclosed(bit).is_some()) {
+            return Err(Problem::at(self.instruction, NO_MEMORY));
+        }
         let last = match bit {
             Some(bit) => Piece::Packed {
                 expr: Ir::Bin(
@@ -563,7 +610,7 @@ impl Lowering<'_> {
             })?;
         shared::lower(&instruction, self.profile, self.cpu, self.known)
             .map_err(elsewhere)
-            .and_then(|lowered| self.checked(lowered))
+            .and_then(|lowered| self.checked(mnemonic, operands, lowered))
     }
 }
 
@@ -602,6 +649,24 @@ fn double_comma_groups(mnemonic: &str, operands: &[String]) -> Result<Vec<Text>,
             Ok((mnemonic.to_owned(), ops.to_vec()))
         })
         .collect()
+}
+
+/// Puts parentheses around a port written without them all round, beside
+/// `a`: `in a,5` and `out (5)+1,a` are `in a,(5)` and `out ((5)+1),a`.
+fn bracket_ports(mnemonic: &str, operands: &mut [String]) {
+    let (register, port) = match mnemonic {
+        "in" => (0, 1),
+        "out" => (1, 0),
+        _ => return,
+    };
+    for pair in operands.as_chunks_mut::<2>().0 {
+        if pair[register].eq_ignore_ascii_case("a")
+            && matches!(kind(&pair[port]), Kind::Other)
+            && enclosed(&pair[port]).is_none()
+        {
+            pair[port] = format!("({})", pair[port]);
+        }
+    }
 }
 
 /// How SjASMPlus splits an instruction's operands into instructions, or
@@ -668,11 +733,18 @@ fn groups(mnemonic: &str, operands: &[String]) -> Result<Vec<Text>, &'static str
             out
         }
         "jp" | "jr" | "call" => {
-            let lead = if is_condition(&first) { 2 } else { 1 };
-            std::iter::once(group(&operands[..lead]))
-                .chain(operands[lead..].chunks(1).map(group))
-                .collect()
+            let mut out = Vec::new();
+            let mut at = 0;
+            while at < operands.len() {
+                let lead = is_condition(&operands[at].to_ascii_lowercase());
+                let take = (if lead { 2 } else { 1 }).min(operands.len() - at);
+                out.push(group(&operands[at..at + take]));
+                at += take;
+            }
+            out
         }
+        // `ld b,4,c,6` is two loads. A lone last operand is refused.
+        "ld" | "in" | "out" | "nextreg" => operands.chunks(2).map(group).collect(),
         "bit" | "set" | "res" => {
             let mut out = Vec::new();
             let mut at = 0;
