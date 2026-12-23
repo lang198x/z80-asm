@@ -778,12 +778,8 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             }
             None => {}
         }
+        // SjASMPlus reads a size tag as a line of its own that does nothing.
         if raw.size_tag {
-            self.report_as(
-                DiagnosticKind::Unsupported,
-                raw.site,
-                "size tags, `::` and `:.:`, are not supported yet".to_owned(),
-            );
             return;
         }
         self.run(&raw, host);
