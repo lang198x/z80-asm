@@ -79,9 +79,6 @@ pub enum Quirk {
     /// The Next's `push nn`, which PasmoNext writes low byte first, though
     /// the Next reads it high byte first, so `push 1234h` pushes `3412h`.
     PushLowByteFirst,
-    /// On the Next, operands after `add hl,a`, which PasmoNext ignores:
-    /// `add hl,a,b` is `add hl,a`.
-    AddIgnoresRest,
     /// Text after a directive's operands that PasmoNext never reads, so it
     /// drops it: `org 5 junk` is `org 5`.
     RestIgnored,
@@ -103,6 +100,9 @@ pub enum Quirk {
     /// A name with `$` in it that PasmoNext strips other than as its manual
     /// says, taking the characters before the `$` too: `ab$c` is `ac`.
     NameStripped,
+    /// On the Next, operands after `add hl,a`, which PasmoNext ignores:
+    /// `add hl,a,b` is `add hl,a`.
+    AddIgnoresRest,
 }
 
 impl Quirk {
