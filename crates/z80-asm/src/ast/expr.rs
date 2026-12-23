@@ -33,7 +33,7 @@ pub enum Expr {
 impl View for Expr {
     fn cast(node: SyntaxNode) -> Option<Self> {
         Some(match node.kind() {
-            kinds::LITERAL | kinds::PAGE_EXPR => Self::Literal(Literal(node)),
+            kinds::LITERAL | kinds::PAGE_EXPR | kinds::SIZE_EXPR => Self::Literal(Literal(node)),
             // A temporary label reference, `1_b` or `2_f`, names a label.
             kinds::NAME_REF | kinds::TEMP_LABEL_REF => Self::Name(NameRef(node)),
             kinds::PAREN_EXPR => Self::Paren(ParenExpr(node)),
