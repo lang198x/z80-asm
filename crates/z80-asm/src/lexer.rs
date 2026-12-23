@@ -495,7 +495,11 @@ impl Lexer<'_> {
         bases.iter().find_map(|&(prefixes, radix)| {
             prefixes.iter().find_map(|prefix| {
                 let digits = rest.strip_prefix(prefix)?;
-                if !digits.chars().next()?.is_digit(radix) {
+                let separated = self.rules.separated_hex_prefixes.contains(prefix);
+                let first = digits
+                    .chars()
+                    .find(|&c| !separated || Some(c) != self.rules.digit_separator)?;
+                if !first.is_digit(radix) {
                     return None;
                 }
                 let run = digits

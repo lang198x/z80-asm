@@ -79,6 +79,9 @@ pub enum Quirk {
     /// The Next's `push nn`, which PasmoNext writes low byte first, though
     /// the Next reads it high byte first, so `push 1234h` pushes `3412h`.
     PushLowByteFirst,
+    /// On the Next, operands after `add hl,a`, which PasmoNext ignores:
+    /// `add hl,a,b` is `add hl,a`.
+    AddIgnoresRest,
     /// Text after a directive's operands that PasmoNext never reads, so it
     /// drops it: `org 5 junk` is `org 5`.
     RestIgnored,
@@ -121,6 +124,7 @@ impl Quirk {
             ),
             Self::RetIgnoresOperand => bug("the word after `ret` ignored"),
             Self::PushIgnoresRest => bug("everything after `push`'s value ignored"),
+            Self::AddIgnoresRest => bug("everything after `a` ignored"),
             Self::PushLowByteFirst => {
                 bug("`push nn` written low byte first, though the Next reads it high byte first")
             }
@@ -155,6 +159,8 @@ enum Bug {
     RetIgnoresOperand,
     /// Text after the Next's `push nn` that PasmoNext ignores.
     PushIgnoresRest,
+    /// Operands after the Next's `add hl,a` that PasmoNext ignores.
+    AddIgnoresRest,
 }
 
 impl Bug {
@@ -166,6 +172,7 @@ impl Bug {
                 .to_owned(),
             Self::RetIgnoresOperand => "ignores the word after `ret` and assembles `ret`".into(),
             Self::PushIgnoresRest => "ignores everything after `push`'s value".into(),
+            Self::AddIgnoresRest => "ignores everything after `a`".into(),
         };
         format!("this is not a Z80 instruction as written: PasmoNext 0.1.3 {what}")
     }
@@ -414,13 +421,16 @@ impl Lowering<'_> {
             ("LD", [dest, src]) if is_index_half(dest) || is_index_half(src) => {
                 self.ld_index_half(dest, src, operands, args)
             }
-            // `parseADD` reaches `parseADDADCSBCHL` with `hl`, `ix` or `iy`;
-            // `parseADC` and `parseSBC` only with `hl`.
-            ("ADD", [Arg::Reg(dest), second]) if matches!(dest.as_str(), "HL" | "IX" | "IY") => {
+            (_, [Arg::Reg(dest), second]) if adds_to_pair(mnemonic, dest) => {
                 self.add_pair(mnemonic, dest, second, args)
             }
-            ("ADC" | "SBC", [Arg::Reg(dest), second]) if dest == "HL" => {
-                self.add_pair(mnemonic, dest, second, args)
+            // It returns straight after the `a`, so nothing past it is read.
+            // `add bc,a` and `add de,a` do check the end of the line.
+            (_, [Arg::Reg(dest), second @ Arg::Reg(a), _, ..])
+                if next && a == "A" && adds_to_pair(mnemonic, dest) =>
+            {
+                let lowered = self.add_pair(mnemonic, dest, second, args)?;
+                self.copied(&Bug::AddIgnoresRest, Quirk::AddIgnoresRest, lowered)
             }
             ("ADD", [Arg::Reg(dest), second]) if matches!(dest.as_str(), "BC" | "DE") => {
                 self.add_bc_de(second, args)
@@ -1224,6 +1234,17 @@ fn index_half(reg: &str) -> Option<(u8, u8)> {
         "IYL" => (0xFD, 5),
         _ => return None,
     })
+}
+
+/// Whether PasmoNext's `parseADDADCSBCHL` reads `mnemonic` with `dest` first:
+/// `parseADD` reaches it with `hl`, `ix` or `iy`, `parseADC` and `parseSBC`
+/// only with `hl`.
+fn adds_to_pair(mnemonic: &str, dest: &str) -> bool {
+    match mnemonic {
+        "ADD" => matches!(dest, "HL" | "IX" | "IY"),
+        "ADC" | "SBC" => dest == "HL",
+        _ => false,
+    }
 }
 
 fn is_pair(reg: &str) -> bool {

@@ -55,6 +55,10 @@ pub(crate) struct Lexical {
     /// What starts a hexadecimal number. The prefix must be followed directly
     /// by a hexadecimal digit, or it is not a number.
     pub(crate) hex_prefixes: &'static [&'static str],
+    /// The hexadecimal prefixes that may have [`Self::digit_separator`]
+    /// between them and the first digit, such as PasmoNext's `#`, whose
+    /// `#$12` is 12h. After any other prefix a digit must come first.
+    pub(crate) separated_hex_prefixes: &'static [&'static str],
     /// What always starts a number, digits or not, with the number's base.
     /// The number takes hexadecimal digits, and is invalid without any or
     /// with one outside its base, rather than being something else.
@@ -964,6 +968,7 @@ impl Profile {
             line_continuation: false,
             unprotected_string_stops: &[],
             hex_prefixes: &["$", "#", "&"],
+            separated_hex_prefixes: &["#"],
             committed_prefixes: &[
                 ("&H", 16),
                 ("&h", 16),
@@ -1099,6 +1104,7 @@ impl Profile {
             line_continuation: true,
             unprotected_string_stops: &[":", ";", "//", "/*"],
             hex_prefixes: &[],
+            separated_hex_prefixes: &[],
             committed_prefixes: &[],
             binary_prefixes: &[],
             operand_binary_prefix: Some("%"),
