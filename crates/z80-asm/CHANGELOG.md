@@ -11,7 +11,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- *(sjasmplus)* read the relocation directives
+- **SjASMPlus's relocation.** `RELOCATE_START`, `RELOCATE_END` and
+  `RELOCATE_TABLE` are read, and `NOREL` keeps a value from moving with the
+  block. `Lowered::relocation`, `Lowered::fixed`, `Lowered::displaces` and
+  `Lowered::moving` give an assembler what it needs to build the table
+  ([#203](https://github.com/lang198x/z80-asm/pull/203)).
+- **A live `__WARNINGS__`.** `Runner::set_warning_count` lets an assembler
+  keep SjASMPlus's count up to date as it gives warnings
+  ([#203](https://github.com/lang198x/z80-asm/pull/203)).
+
+### Fixed
+
+- **Local names in SjASMPlus assignments.** In `next equ .loop`, `.loop`
+  belongs to the label before `next`, as it does in SjASMPlus. It was looked
+  up under `next` and refused. `=`, `DEFL` and the address in `name STRUCT =
+  .loop` are fixed too ([#203](https://github.com/lang198x/z80-asm/pull/203)).
+- **Silenced warnings in SjASMPlus structures.** An `-ok` comment on a member's
+  line now silences its warning
+  ([#203](https://github.com/lang198x/z80-asm/pull/203)).
 
 ## [0.3.52](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.51...lang198x-z80-asm-v0.3.52) - 2026-12-23
 
