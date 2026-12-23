@@ -721,6 +721,39 @@ impl Parser<'_> {
         self.builder.finish_node();
     }
 
+    /// Whether this is `SIZEOF` and a name, which may be in parentheses.
+    /// Before anything else the word is a label's name.
+    fn at_size(&self) -> bool {
+        self.profile.is_sjasmplus()
+            && self.at_word(Some("SIZEOF"))
+            && match self.peek_nth(1) {
+                Some(kinds::IDENT) => true,
+                Some(kinds::L_PAREN) => {
+                    self.peek_nth(2) == Some(kinds::IDENT)
+                        && self.peek_nth(3) == Some(kinds::R_PAREN)
+                }
+                _ => false,
+            }
+    }
+
+    /// `SIZEOF name` or `SIZEOF(name)`.
+    fn size_expr(&mut self) {
+        self.builder.start_node(kinds::SIZE_EXPR);
+        self.bump();
+        let parens = self.next_kind() == Some(kinds::L_PAREN);
+        if parens {
+            self.bump_next();
+        }
+        self.trivia();
+        self.builder.start_node(kinds::NAME_REF);
+        self.bump();
+        self.builder.finish_node();
+        if parens {
+            self.expect(kinds::R_PAREN, "expected `)`");
+        }
+        self.builder.finish_node();
+    }
+
     /// `$$`, `$$$` or `$$$$`, then a label straight after if there is one.
     fn page_expr(&mut self) {
         self.builder.start_node(kinds::PAGE_EXPR);
@@ -1146,6 +1179,7 @@ impl Parser<'_> {
                 }
                 self.builder.finish_node();
             }
+            Some(kinds::IDENT) if self.at_size() => self.size_expr(),
             Some(kinds::IDENT) if self.at_defined() => {
                 self.builder.start_node(kinds::DEFINED_EXPR);
                 self.bump();

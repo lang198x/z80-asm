@@ -39,14 +39,8 @@ pub(crate) fn lower(
     binaries: &mut dyn FnMut(&str) -> Option<Vec<u8>>,
 ) -> Result<Lowered, Problem> {
     // `label = value` has no word, only its `=`.
-    let assignment = meaningful_tokens(directive.syntax())
-        .first()
-        .is_some_and(|token| token.kind() == kinds::EQ);
-    let keyword = match directive.keyword() {
-        _ if assignment => "=".to_owned(),
-        Some(token) => token.text().to_ascii_uppercase(),
-        None => return Err(Problem::at(directive, "expected a directive")),
-    };
+    let keyword =
+        keyword(directive).ok_or_else(|| Problem::at(directive, "expected a directive"))?;
     let lowering = Lowering {
         directive,
         profile,
@@ -216,6 +210,23 @@ pub(crate) fn lower(
             op: Some(op),
         }])
     })
+}
+
+/// The directive's word in capitals, or `=`.
+fn keyword(directive: &ast::Directive) -> Option<String> {
+    let assignment = meaningful_tokens(directive.syntax())
+        .first()
+        .is_some_and(|token| token.kind() == kinds::EQ);
+    if assignment {
+        return Some("=".to_owned());
+    }
+    Some(directive.keyword()?.text().to_ascii_uppercase())
+}
+
+/// Whether `directive` gives the line's label a value of its own.
+pub(crate) fn assigns(directive: &ast::Directive) -> bool {
+    keyword(directive)
+        .is_some_and(|word| matches!(word.trim_start_matches('.'), "EQU" | "DEFL" | "="))
 }
 
 /// The line's label alone, if it has one.

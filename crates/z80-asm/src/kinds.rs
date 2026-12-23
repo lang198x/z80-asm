@@ -178,6 +178,8 @@ kinds! {
     /// `$$`, `$$$` or `$$$$`, alone or before a label, which ask for a page or
     /// a physical address rather than the address itself.
     PAGE_EXPR,
+    /// `SIZEOF name` or `SIZEOF(name)`.
+    SIZE_EXPR,
     /// An instance of a structure, such as `hit Hitbox { 1, 2 }`: the
     /// structure's name, then values for its members, which braces may group
     /// and spread over several lines.

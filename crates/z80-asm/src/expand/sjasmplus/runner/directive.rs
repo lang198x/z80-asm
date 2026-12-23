@@ -119,6 +119,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
                 swaps: self.swaps,
             });
             self.set_file_defines(false);
+            self.mark_size(super::SizeMark::Open);
         }
     }
 

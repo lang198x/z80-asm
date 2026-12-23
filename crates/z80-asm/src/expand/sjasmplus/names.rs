@@ -40,6 +40,9 @@ pub(crate) struct Defined {
     /// Whether it becomes the last plain label, which later `.local`
     /// names are qualified under.
     pub(crate) moves_last: bool,
+    /// Whether it is a local label.
+    #[cfg_attr(not(feature = "ir"), allow(dead_code))]
+    pub(crate) local: bool,
 }
 
 /// The parts of a written name, after `ValidateLabel` reads its prefixes.
@@ -123,12 +126,14 @@ pub(crate) fn definition(written: &str, naming: &Naming) -> Defined {
         return Defined {
             name: temporary_name(written, n),
             moves_last: false,
+            local: false,
         };
     }
     let parts = read(written, naming, true);
     Defined {
         name: qualified(&parts, naming),
         moves_last: parts.sets_last && !parts.local,
+        local: parts.local,
     }
 }
 
@@ -228,7 +233,8 @@ mod tests {
                 definition(written, naming),
                 Defined {
                     name: name.to_owned(),
-                    moves_last
+                    moves_last,
+                    local: written.trim_start_matches('@').starts_with('.'),
                 },
                 "{written}"
             );

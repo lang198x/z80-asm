@@ -229,6 +229,25 @@ struct Frame {
 #[derive(Debug, Clone)]
 pub struct Names(#[cfg_attr(not(feature = "ir"), allow(dead_code))] pub(crate) Rc<Naming>);
 
+/// A place in a SjASMPlus program that `SIZEOF` counts by, which no line
+/// shows: see [`Runner::take_size_marks`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum SizeMark {
+    /// A macro or an included file starts. Its labels are further in than
+    /// those around it.
+    Open,
+    /// A `MODULE` starts, which stops every count, and is further in.
+    Module,
+    /// A macro, a file or a module ends, and with it the counts of its
+    /// labels.
+    Close,
+    /// `::`, which stops counts as a main label does.
+    Main,
+    /// `:.:`, which stops counts as a local label does.
+    Local,
+}
+
 /// A device a SjASMPlus program has open: see [`Runner::open_device`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
@@ -376,6 +395,11 @@ pub struct Runner<L> {
     /// SjASMPlus's `Devices` list keeps them: a name finds one only as its
     /// ID is written, in capitals.
     opened: Vec<(&'static super::devices::Device, i64)>,
+    /// What `SIZEOF` counts by, each with how many lines were handed over
+    /// before it.
+    sizes: Vec<(usize, SizeMark)>,
+    /// How many lines [`next_line`](Self::next_line) has given.
+    given: usize,
     /// Which of those is open.
     open: Option<usize>,
     /// How many `DEVICE` lines have run this pass, SjASMPlus's
@@ -453,6 +477,8 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             syntax: super::Syntax::default(),
             device: None,
             opened: Vec::new(),
+            sizes: Vec::new(),
+            given: 0,
             open: None,
             device_lines: 0,
             global_device: None,
@@ -588,6 +614,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
     pub fn next_line(&mut self, host: &mut dyn Host) -> Option<ActiveLine> {
         loop {
             if let Some(line) = self.queue.pop_front() {
+                self.given += 1;
                 return Some(line);
             }
             match self.pending.take() {
@@ -744,10 +771,12 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
                     self.warn(Some(call.site), Warning::SldSwap(call.name().to_owned()));
                 }
                 host.leave_macro();
+                self.mark_size(SizeMark::Close);
             }
             Source::Repeat(_) | Source::Injected(_) => {}
             Source::File => {
                 self.lua = false;
+                self.mark_size(SizeMark::Close);
                 if unpaired && self.reader.depth() > 0 {
                     let file = self
                         .reader
@@ -809,6 +838,12 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
         }
         // SjASMPlus reads a size tag as a line of its own that does nothing.
         if raw.size_tag {
+            let local = raw.raw.bytes().contains(&b'.');
+            self.mark_size(if local {
+                SizeMark::Local
+            } else {
+                SizeMark::Main
+            });
             return;
         }
         self.run(&raw, host);
@@ -1133,9 +1168,11 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
                     }
                     self.module.push_str(&name);
                     self.last_label = Naming::first_label(&self.module);
+                    self.mark_size(SizeMark::Module);
                 }
             }
             Some("endmodule" | "endmod") if !self.module.is_empty() => {
+                self.mark_size(SizeMark::Close);
                 let kept = self.module.rfind('.').unwrap_or(0);
                 self.module.truncate(kept);
                 self.last_label = Naming::first_label(&self.module);
@@ -1308,6 +1345,20 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
         if self.device.is_some_and(|device| device.is_next()) {
             self.turn_on_next();
         }
+    }
+
+    /// Notes `mark` after the lines handed over so far.
+    fn mark_size(&mut self, mark: SizeMark) {
+        self.sizes.push((self.given + self.queue.len(), mark));
+    }
+
+    /// Takes the marks that `SIZEOF` counts by, in order, that came before
+    /// the line [`next_line`](Self::next_line) gave last; or all of them, if
+    /// it gave none.
+    pub fn take_size_marks(&mut self, ended: bool) -> Vec<SizeMark> {
+        let before = |&(at, _): &(usize, SizeMark)| ended || at < self.given;
+        let taken = self.sizes.iter().take_while(|mark| before(mark)).count();
+        self.sizes.drain(..taken).map(|(_, mark)| mark).collect()
     }
 
     /// Which device is open, after the line [`next_line`](Self::next_line)

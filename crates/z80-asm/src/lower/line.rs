@@ -59,6 +59,36 @@ pub struct Lowered {
     pub mapping: Option<Mapping>,
 }
 
+/// A label as SjASMPlus's `SIZEOF` sees it.
+///
+/// A label's count goes on until another at its level: a main label's until
+/// the next main label, a local one's until the next of either. A label
+/// further in, by [`SizeMark`](crate::expand::sjasmplus::SizeMark), stops no
+/// count outside. An `ORG` outside a `DISP` block stops every count.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct LabelSize {
+    /// The label.
+    pub name: String,
+    /// Whether it is a local label.
+    pub local: bool,
+    /// What its size is.
+    pub size: Size,
+}
+
+/// What `SIZEOF` gives for a label.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Size {
+    /// The bytes counted from it.
+    Counted,
+    /// 0, with a warning: an `EQU`, `DEFL` or `=`. It stops a count as
+    /// another label does.
+    None,
+    /// This many: a structure, or an instance of one. It stops no count.
+    Fixed(i64),
+}
+
 /// Pages mapped into a device's slots by `MMU`: `page` into the first slot,
 /// and the pages after it into the slots after that.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -542,6 +572,46 @@ pub fn line(
             lowered
         })
         .map_err(|problem| at_line(line, problem))
+}
+
+/// The label a SjASMPlus line defines, as `SIZEOF` sees it. A temporary
+/// label is none, and neither is a line with no label.
+///
+/// SjASMPlus defines a line's label before it reads the rest, so a count the
+/// label ends has its size by then; but [`Size::None`]'s after.
+#[must_use]
+pub fn label_size(line: &ActiveLine) -> Option<LabelSize> {
+    let source = line.line();
+    let size = match line.structure() {
+        Some(Use::Defined(structure)) => {
+            return Some(LabelSize {
+                name: structure.name.clone(),
+                local: false,
+                size: Size::Fixed(structure.size()),
+            });
+        }
+        Some(Use::Instance(structure)) => Size::Fixed(structure.size()),
+        None if line.in_struct() => return None,
+        None => match source.statement() {
+            Some(Statement::Directive(directive))
+                if !line.label_only() && super::sjasmplus::directive::assigns(&directive) =>
+            {
+                Size::None
+            }
+            _ => Size::Counted,
+        },
+    };
+    let written = source.label()?.name()?;
+    let written = written.text();
+    if names::is_temporary(written) {
+        return None;
+    }
+    let defined = names::definition(written, line.naming()?);
+    Some(LabelSize {
+        name: defined.name,
+        local: defined.local,
+        size,
+    })
 }
 
 /// `Known` for a line SjASMPlus names: each name resolves as

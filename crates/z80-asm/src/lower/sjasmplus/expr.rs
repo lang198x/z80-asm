@@ -48,6 +48,9 @@ impl Lowering<'_> {
             ast::Expr::Literal(literal) if literal.syntax().kind() == kinds::PAGE_EXPR => {
                 self.place(literal)
             }
+            ast::Expr::Literal(literal) if literal.syntax().kind() == kinds::SIZE_EXPR => {
+                self.size(literal)
+            }
             ast::Expr::Literal(literal) => self.literal(literal),
             ast::Expr::Name(name) => {
                 // `?name` is `name`.
@@ -122,6 +125,29 @@ impl Lowering<'_> {
                 bank,
                 "`??` is not lowered yet (Lang198x's SjASMPlus front end)",
             )),
+        }
+    }
+
+    /// `SIZEOF name`: how many bytes the label has, fixed as the line is
+    /// read, as SjASMPlus's is.
+    fn size(&self, size: &ast::Literal) -> Result<Ir, Problem> {
+        let written = size
+            .syntax()
+            .children()
+            .filter_map(|child| child.into_node())
+            .find_map(ast::NameRef::cast)
+            .as_ref()
+            .and_then(name_token)
+            .ok_or_else(|| Problem::at(size, "this expression is incomplete"))?;
+        let name = self
+            .known
+            .resolve(&self.profile.grammar.name(written.text()));
+        match self.known.place(Place::LabelSize(&name)) {
+            Some(size) => Ok(Ir::Num(size)),
+            None if self.known.last_pass() => {
+                Err(Problem::at(size, format!("Label not found: {name}")))
+            }
+            None => Ok(Ir::Num(0)),
         }
     }
 

@@ -772,6 +772,7 @@ mod ok;
 mod opt;
 mod output;
 mod save;
+mod sizeof;
 mod snapshot;
 mod structures;
 mod switch;

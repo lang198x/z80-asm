@@ -297,6 +297,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             instance: Some(instance),
             swaps: self.swaps,
         });
+        self.mark_size(super::SizeMark::Open);
     }
 
     /// Runs `DEFARRAY` or `DEFARRAY+`.

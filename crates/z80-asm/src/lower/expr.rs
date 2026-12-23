@@ -105,6 +105,10 @@ pub enum Place<'a> {
     LabelPage(&'a str),
     /// `$$$$label`: the page bytes were going to.
     LabelPhysicalPage(&'a str),
+    /// `SIZEOF(label)`: how many bytes there are from the label to where
+    /// its count stops, as the last count found. See
+    /// [`LabelSize`](super::LabelSize).
+    LabelSize(&'a str),
 }
 
 /// Why an expression could not be lowered, and where.
