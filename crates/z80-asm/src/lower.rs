@@ -22,7 +22,7 @@ pub use expr::{Known, Place};
 pub use instruction::Quirk;
 pub use line::{
     Definition, FileCommand, Item, LabelSize, Lowered, Mapping, Message, OpenMode, PastSlot, Piece,
-    Scope, Size, Warning, expression, expression_in, label_size, line,
+    Relocation, Scope, Size, Warning, expression, expression_in, label_size, line,
 };
 
 /// Which instructions lowering accepts.

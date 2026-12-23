@@ -126,14 +126,15 @@ pub(crate) fn instance(
         &elements,
         false,
         |expr, _| {
-            super::expr::lower(expr, profile, known).unwrap_or_else(|found| {
+            let value = super::expr::lower(expr, profile, known).unwrap_or_else(|found| {
                 problem.get_or_insert(found);
                 Ir::Num(0)
-            })
+            });
+            (value, None)
         },
         // A default too wide for its member is warned of again at each
         // instance that takes it.
-        |default, width| {
+        |default, width, moves| {
             let bits = match width {
                 Width::Byte => Some(8),
                 Width::Word => Some(16),
@@ -143,7 +144,7 @@ pub(crate) fn instance(
             defaults
                 .borrow_mut()
                 .extend(bits.and_then(|bits| truncated(default, bits)));
-            Ir::Num(cut(width, default))
+            (Ir::Num(cut(width, default)), moves)
         },
     );
     if let Some(problem) = problem {
@@ -159,30 +160,40 @@ pub(crate) fn instance(
     if let Some(message) = filled.problems.into_iter().next() {
         return Err(Problem::at(line, message));
     }
-    items.extend(filled.members.into_iter().filter_map(|member| {
+    let mut moving = Vec::new();
+    for member in filled.members {
         let op = match member {
             Filled::Block { len, fill } => {
-                let len = usize::try_from(len).ok().filter(|&len| len > 0)?;
+                let Some(len) = usize::try_from(len).ok().filter(|&len| len > 0) else {
+                    continue;
+                };
                 Operation::Bytes(vec![Ir::Num(i64::from(fill.unwrap_or(0))); len])
             }
-            Filled::Value { width, value } => match width {
-                Width::Byte => Operation::Bytes(vec![value]),
-                Width::Word => Operation::Words(vec![value]),
-                Width::D24 => sized(3, value),
-                Width::Dword => sized(4, value),
-            },
+            Filled::Value {
+                width,
+                value: (value, moves),
+            } => {
+                moving.extend(moves.map(|moves| (items.len(), moves)));
+                match width {
+                    Width::Byte => Operation::Bytes(vec![value]),
+                    Width::Word => Operation::Words(vec![value]),
+                    Width::D24 => sized(3, value),
+                    Width::Dword => sized(4, value),
+                }
+            }
             Filled::Text(bytes) => {
                 Operation::Bytes(bytes.into_iter().map(|b| Ir::Num(i64::from(b))).collect())
             }
-            Filled::Open | Filled::Close => return None,
+            Filled::Open | Filled::Close => continue,
         };
-        Some(Item {
+        items.push(Item {
             label: None,
             op: Some(op),
-        })
-    }));
+        });
+    }
     Ok(Lowered {
         warned,
+        moving,
         ..Lowered::of(items)
     })
 }

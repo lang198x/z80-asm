@@ -68,12 +68,16 @@ impl Lowering<'_> {
             }
             ast::Expr::Paren(paren) => self.expr(&paren.expr().ok_or_else(missing)?),
             ast::Expr::Unary(unary) => {
-                let operand = self.expr(&unary.operand().ok_or_else(missing)?)?;
+                let written = unary.operand().ok_or_else(missing)?;
                 let op = upper(unary.op()).ok_or_else(missing)?;
+                // A value `NOREL` marks does not move with a relocated
+                // block, so it is fixed as the line is read.
+                if op == "NOREL" && self.known.place(Place::Relocating).is_some() {
+                    return self.now(&written).map(Ir::Num);
+                }
+                let operand = self.expr(&written)?;
                 Ok(match op.as_str() {
                     "-" => wrap(Ir::Neg(Box::new(operand))),
-                    // `NOREL` matters only to relocation, which this path
-                    // does not lower.
                     "+" | "NOREL" => operand,
                     "~" => Ir::BitNot(Box::new(operand)),
                     "!" | "NOT" => truth(Ir::LogNot(Box::new(operand))),

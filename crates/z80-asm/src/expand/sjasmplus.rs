@@ -23,7 +23,7 @@ mod traced;
 mod words;
 
 pub use runner::{
-    Evaluated, GlobalDevice, Host, LuaBlock, LuaPass, Names, OpenDevice, Runner, SizeMark,
+    Evaluated, GlobalDevice, Host, LuaBlock, LuaPass, Moved, Names, OpenDevice, Runner, SizeMark,
 };
 pub use substitute::Defines;
 

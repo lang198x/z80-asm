@@ -91,6 +91,8 @@ pub trait Known {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Place<'a> {
+    /// Whether the line is in a `RELOCATE_START` block: any value if it is.
+    Relocating,
     /// `$$$`: where the line's bytes go. There is one only in a `DISP`
     /// block.
     Address,

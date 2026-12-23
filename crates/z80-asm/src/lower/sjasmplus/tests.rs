@@ -773,6 +773,7 @@ mod named;
 mod ok;
 mod opt;
 mod output;
+mod relocate;
 mod save;
 mod sizeof;
 mod snapshot;
