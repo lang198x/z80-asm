@@ -739,6 +739,36 @@ Next's instructions on. `nextreg` written above that `DEVICE` still differs:
 SjASMPlus accepts it from its second pass on, and this path refuses it in the
 first.
 
+### Step 6, the switch, 2026-12-23
+
+Asm198x reads SjASMPlus source through this path by default from 0.0.101.
+The recorded verdicts and the course programs all agreed, and a real game,
+SpecNext Invaders, still did not assemble: under `OPT --syntax=b` this path
+refused `ld b,(COUNT-1)*2`, and it wrote structure names in symbol maps as
+constants. Asm198x's ecosystem check caught it.
+
+The check to run before a change like this is SjASMPlus's own `tests` folder,
+574 programs. Asm198x's release before the switch gives SjASMPlus's result on
+334 of them, the switch on 387 and lost none, and `DISP` brings it to 393.
+`OUTPUT` is the largest part of the rest: 83 programs stop there first, then
+`RELOCATE_START` with 16 and `MMU` with 13.
+
+### `DISP` and the `$$` forms, as built, 2026-12-23
+
+`DISP address` makes `PseudoPc(Some(address))` and `ENT` makes `PseudoPc(None)`.
+A second `DISP` inside a block warns and does nothing. The page in
+`DISP address,page` is `Lowered::displaced_page`. An `ORG` in a block moves
+its address and not where the bytes go, so the host closes and reopens the
+block. The address goes back to 0 past `$FFFF`, with or without a device.
+
+`$$` forms are fixed as the line is read. The host answers `Known::place`, and
+keeps for each label the page of its value, where bytes were going when it was
+defined, and that place's page. With no device a label's page is `$7F00`, and
+a value outside the device's 64K is in page `$7F80`.
+
+Still to come: `{address}`, which needs the bytes written so far; `__FILE__`
+in the main file, which Asm198x gives as `<source>`.
+
 ## Measured start, 2026-12-02
 
 The gate (`crates/asm198x/tests/sjasmplus_lang198x.rs` in Asm198x) checks
