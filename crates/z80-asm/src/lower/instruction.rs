@@ -210,10 +210,13 @@ pub(crate) fn lower(
     {
         return lowering.push_value(&value, operands.len() > 1);
     }
-    let args = operands
+    let mut args = operands
         .iter()
         .map(|operand| lowering.arg(operand))
         .collect::<Result<Vec<_>, _>>()?;
+    if profile.is_sjasmplus() {
+        lowering.jump_target(&mnemonic, &operands, &mut args)?;
+    }
     lowering.instruction(&mnemonic, &operands, &args)
 }
 
@@ -286,10 +289,43 @@ impl Lowering<'_> {
         })
     }
 
+    /// Makes a jump's target a value. SjASMPlus reads it as an expression,
+    /// so a register's name there is a label's: `call b`, `jr nz,(hl)`.
+    /// Only `JP` alone takes registers, and a lone condition needs a target.
+    fn jump_target(
+        &self,
+        mnemonic: &str,
+        operands: &[ast::Operand],
+        args: &mut [Arg],
+    ) -> Result<(), Problem> {
+        let target = match (mnemonic, &*args) {
+            ("DJNZ" | "RST", [_]) => 0,
+            ("CALL" | "JR", [Arg::Reg(word)]) if self.is_condition(word) => return Ok(()),
+            ("CALL" | "JR", [_]) => 0,
+            ("CALL" | "JR" | "JP", [Arg::Reg(word), _]) if self.is_condition(word) => 1,
+            _ => return Ok(()),
+        };
+        if !matches!(args[target], Arg::Reg(_) | Arg::IndirectReg(_)) {
+            return Ok(());
+        }
+        let operand = &operands[target];
+        let expr = match operand.indirect() {
+            Some(indirect) if !bracketed(&indirect) => indirect.expr(),
+            Some(_) => None,
+            None => operand.expr(),
+        };
+        if let Some(expr) = expr {
+            args[target] = Arg::Value {
+                value: self.value(&expr)?,
+                first: Some(kinds::IDENT),
+                tokens: 1,
+            };
+        }
+        Ok(())
+    }
+
     fn indirect(&self, indirect: &ast::Indirect) -> Result<Arg, Problem> {
-        let bracket = meaningful_tokens(indirect.syntax())
-            .first()
-            .is_some_and(|t| t.kind() == kinds::L_BRACK);
+        let bracket = bracketed(indirect);
         if let Some(index) = indirect.index() {
             let reg = index_register(&index.register().and_then(|r| r.token()))
                 .ok_or_else(|| Problem::at(&index, "expected `ix` or `iy`"))?;
@@ -414,6 +450,12 @@ impl Lowering<'_> {
                 if starts_with_paren(operands, first, self.profile.grammar.paren_indirection) =>
             {
                 self.jp_indirect(args)
+            }
+            // SjASMPlus takes `jp hl` for `jp (hl)`.
+            ("JP", [Arg::Reg(reg)])
+                if self.profile.is_sjasmplus() && matches!(reg.as_str(), "HL" | "IX" | "IY") =>
+            {
+                Ok(self.form("JP", &format!("({reg})"), Vec::new()))
             }
             ("LD", [Arg::Reg(dest), Arg::Reg(sp)]) if next && sp == "SP" && is_pair(dest) => {
                 self.ld_pair_sp(dest)
@@ -1136,6 +1178,13 @@ pub(super) fn meaningful_tokens(node: &lang198x_syntax::SyntaxNode) -> Vec<Synta
             )
         })
         .collect()
+}
+
+/// Whether `indirect` is in `[` `]`, not `(` `)`.
+fn bracketed(indirect: &ast::Indirect) -> bool {
+    meaningful_tokens(indirect.syntax())
+        .first()
+        .is_some_and(|t| t.kind() == kinds::L_BRACK)
 }
 
 /// Whether `operand` is an expression that starts with a parenthesised
