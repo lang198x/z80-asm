@@ -366,6 +366,10 @@ pub(super) const COPIED_BUGS: &[(&str, &str, Quirk)] = &[
     ("push 1234h,b", "ed8a3412", Quirk::PushIgnoresRest),
     ("push 1234h", "ed8a3412", Quirk::PushLowByteFirst),
     ("sbc hl,a", "ed31", Quirk::AssembledAsAddHlA),
+    ("add hl,a,a", "ed31", Quirk::AddIgnoresRest),
+    ("add hl,a,nn,mm", "ed31", Quirk::AddIgnoresRest),
+    ("add ix,a,a", "ed31", Quirk::AddIgnoresRest),
+    ("adc hl,a,(ix+1)", "ed31", Quirk::AddIgnoresRest),
     ("adc hl,a", "ed31", Quirk::AssembledAsAddHlA),
     ("sbc hl,1234h", "ed343412", Quirk::AssembledAsAddHlNn),
     ("add ix,1234h", "ed343412", Quirk::AssembledAsAddHlNn),
@@ -548,4 +552,43 @@ fn a_parenthesised_byte_warns_where_pasmonext_warns() {
     let brackets = Profile::PASMONEXT_0_1_3.with_brackets_only();
     let lowered = lowered_in("ld b,(12h)", Cpu::Z80N, &AtZero, brackets).expect("lowers");
     assert_eq!(lowered.warnings().count(), 0);
+}
+
+#[test]
+fn only_the_nexts_add_hl_a_ignores_what_follows() {
+    // PasmoNext 0.1.3 rejects each of these at the second comma.
+    for source in [
+        "add bc,a,a",
+        "add de,a,a",
+        "add hl,bc,bc",
+        "add hl,5,6",
+        "add ix,5,6",
+    ] {
+        assert_eq!(assemble(source, Cpu::Z80N), None, "{source}");
+    }
+    assert_eq!(assemble("add hl,a,a", Cpu::Z80), None);
+}
+
+#[test]
+fn a_hash_and_dollar_number_goes_wherever_a_number_does() {
+    // Measured on PasmoNext 0.1.3. The Next's routines check for a number
+    // token, so it has to be one token and not an expression.
+    for (source, bytes) in [
+        ("jp c,#$1234", "da3412"),
+        ("ld ixl,#$12", "dd2e12"),
+        ("ld a,(#$1234)", "3a3412"),
+        ("ld (ix+#$1),#$2", "dd360102"),
+        ("add bc,#$1234", "ed363412"),
+        ("add hl,#$1234", "ed343412"),
+        ("nextreg #$12,#$12", "ed911212"),
+        ("nextreg #$12,a", "ed9212"),
+        ("push #$1234", "ed8a3412"),
+        ("test #$12", "ed2712"),
+    ] {
+        assert_eq!(
+            assemble(source, Cpu::Z80N).map(|b| hex(&b)).as_deref(),
+            Some(bytes),
+            "{source}"
+        );
+    }
 }

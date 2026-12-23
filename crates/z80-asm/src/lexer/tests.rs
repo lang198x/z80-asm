@@ -156,6 +156,28 @@ fn a_hash_without_digits_is_not_allowed() {
 }
 
 #[test]
+fn dollars_may_separate_a_hash_from_its_digits() {
+    // Measured on PasmoNext 0.1.3, where `#$12` is 12h.
+    for number in ["#$12", "#$FfFf", "#$$12", "#$1$2", "#$1$"] {
+        assert_eq!(tokens(number), [format!("NUMBER {number}")], "{number}");
+        assert!(problems(number).is_empty(), "{number}");
+    }
+    let rules = &Profile::PASMONEXT_0_1_3.lexical;
+    assert_eq!(number_value("#$12", rules), Some(0x12));
+    assert_eq!(number_value("#$$1$2", rules), Some(0x12));
+    // Without a digit after them, the `#` stands alone and is not allowed.
+    for bad in ["#$", "#$$", "#$g", "#$ 1", "#%101"] {
+        assert_eq!(problems(bad), ["0..1 '#' is not allowed here"], "{bad}");
+    }
+    // No other prefix takes a separator first.
+    assert_eq!(tokens("$$12"), ["DOLLAR $", "NUMBER $12"]);
+    assert_eq!(tokens("&$12"), ["AMP &", "NUMBER $12"]);
+    assert_eq!(tokens("%$1"), ["PERCENT %", "NUMBER $1"]);
+    // It is limited to 16 bits, like any prefixed number.
+    assert_eq!(problems("#$12345").len(), 1);
+}
+
+#[test]
 fn two_hashes_paste_tokens() {
     assert_eq!(tokens("lbl##v"), ["IDENT lbl", "SHARP_SHARP ##", "IDENT v"]);
     // Before any number prefix, as PasmoNext reads `##FF`.
