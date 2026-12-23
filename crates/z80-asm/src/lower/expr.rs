@@ -50,6 +50,15 @@ pub trait Known {
         None
     }
 
+    /// The address or page SjASMPlus gives `place`, a form of `$$`, or
+    /// `None` where it has none: `$$$` outside a `DISP` block, `$$` with no
+    /// `DEVICE`, or a label not defined. An assembler without them keeps the
+    /// default, `None`.
+    fn place(&self, place: Place<'_>) -> Option<i64> {
+        let _ = place;
+        None
+    }
+
     /// The name the tool's symbol table holds for `name` as written on the
     /// line being lowered. PasmoNext keeps names as written, the default;
     /// SjASMPlus qualifies them under the module, the last label or the
@@ -74,6 +83,28 @@ pub trait Known {
     fn most_bytes(&self) -> Option<usize> {
         None
     }
+}
+
+/// What a SjASMPlus `$$` form asks for: see [`Known::place`]. In a `DISP`
+/// block the address of a line is not where its bytes go, so SjASMPlus keeps
+/// both, for the line and for each label.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Place<'a> {
+    /// `$$$`: where the line's bytes go. There is one only in a `DISP`
+    /// block.
+    Address,
+    /// `$$`: the page the line is in, which `DISP` may give.
+    Page,
+    /// `$$$$`: the page the line's bytes go to. There is one only in a
+    /// `DISP` block.
+    PhysicalPage,
+    /// `$$$label`: where bytes were going when the label was defined.
+    LabelAddress(&'a str),
+    /// `$$label`: the page the label's value was in.
+    LabelPage(&'a str),
+    /// `$$$$label`: the page bytes were going to.
+    LabelPhysicalPage(&'a str),
 }
 
 /// Why an expression could not be lowered, and where.

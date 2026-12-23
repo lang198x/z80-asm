@@ -3,7 +3,7 @@
 use asm198x_ir::{Expr as Ir, Operation};
 use lang198x_syntax::{Diagnostic, TextRange};
 
-use super::expr::{self, Known, Problem};
+use super::expr::{self, Known, Place, Problem};
 use super::{Cpu, Quirk, directive, instruction};
 use crate::ast::{self, Statement, View};
 use crate::expand::ActiveLine;
@@ -48,6 +48,10 @@ pub struct Lowered {
     pub message: Option<Message>,
     /// The warnings the tool gives for the line that no quirk explains.
     pub warned: Vec<Warning>,
+    /// The page a SjASMPlus `DISP address,page` says its block is in. It
+    /// goes with the [`PseudoPc`](Operation::PseudoPc) the line makes, and
+    /// lasts until the block ends.
+    pub displaced_page: Option<i64>,
 }
 
 /// What a `.WARNING` or `MESSAGE` line asks the assembler to say.
@@ -94,6 +98,7 @@ impl Lowered {
             definition: None,
             message: None,
             warned: Vec::new(),
+            displaced_page: None,
         }
     }
 }
@@ -296,6 +301,7 @@ pub fn line(
         definition: None,
         message: None,
         warned: Vec::new(),
+        displaced_page: None,
     };
     // SjASMPlus warns of a label named as an operator word.
     let keyword = |name: Option<&String>| {
@@ -456,6 +462,10 @@ impl Known for Named<'_> {
 
     fn bank(&self, name: &str) -> Option<i64> {
         self.known.bank(name)
+    }
+
+    fn place(&self, place: Place<'_>) -> Option<i64> {
+        self.known.place(place)
     }
 
     fn resolve(&self, name: &str) -> String {

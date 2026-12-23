@@ -8,7 +8,8 @@ use crate::kinds;
 /// An expression.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum Expr {
-    /// A number, a string, or the current address: `$` or `PC`.
+    /// A number, a string, or the current address: `$` or `PC`. SjASMPlus's
+    /// `$$` forms, which ask for a page or a physical address, are one too.
     Literal(Literal),
     /// A name, such as a label, a symbol or a register, or SjASMPlus's
     /// temporary label reference, `1_b`.
@@ -32,7 +33,7 @@ pub enum Expr {
 impl View for Expr {
     fn cast(node: SyntaxNode) -> Option<Self> {
         Some(match node.kind() {
-            kinds::LITERAL => Self::Literal(Literal(node)),
+            kinds::LITERAL | kinds::PAGE_EXPR => Self::Literal(Literal(node)),
             // A temporary label reference, `1_b` or `2_f`, names a label.
             kinds::NAME_REF | kinds::TEMP_LABEL_REF => Self::Name(NameRef(node)),
             kinds::PAREN_EXPR => Self::Paren(ParenExpr(node)),

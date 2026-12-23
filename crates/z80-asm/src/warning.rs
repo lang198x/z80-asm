@@ -62,6 +62,12 @@ pub enum Warning {
     /// far it moves, which may be negative. An assembler gives it, where it
     /// writes bytes as SjASMPlus's `--raw` does.
     FileOrg(i64),
+    /// A SjASMPlus `ORG` in a `DISP` block, which moves the block's address
+    /// and not where its bytes go: `[displacedorg]`. An assembler gives it,
+    /// after any [`FileOrg`](Self::FileOrg).
+    DisplacedOrg,
+    /// A SjASMPlus `DISP` in a `DISP` block, which does nothing.
+    DisplacedTwice,
     /// A SjASMPlus label or `EQU` whose value in the last pass differs from
     /// the pass before. An assembler gives it.
     LabelChanged {
@@ -163,6 +169,7 @@ impl Warning {
             Self::DecimalPart(_) => Some("decimaln"),
             Self::ForwardReference(_) => Some("fwdref"),
             Self::FileOrg(_) => Some("fileorg"),
+            Self::DisplacedOrg => Some("displacedorg"),
             Self::SldSwap(_) => Some("sldswap"),
             Self::NoRamtop => Some("noramtop"),
             Self::DevRamtop => Some("devramtop"),
@@ -212,6 +219,12 @@ impl Warning {
                 .to_owned(),
             Self::FileOrg(by) => {
                 format!("ORG does not pad output file to reach target address, bytes skipped: {by}")
+            }
+            Self::DisplacedOrg => "ORG-address set inside displaced block, the physical address \
+                                   is not modified, only displacement address"
+                .to_owned(),
+            Self::DisplacedTwice => {
+                "[DISP] displacement inside another displacement block, ignoring it.".to_owned()
             }
             // SjASMPlus prints both as unsigned 32-bit numbers.
             #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]

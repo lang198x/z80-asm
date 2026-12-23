@@ -10,7 +10,7 @@
 use asm198x_ir::{DataRange, DeviceSpec, DiagSeverity, Expr as Ir, Operation};
 use lang198x_syntax::{SyntaxToken, TextRange, TextSize};
 
-use super::super::expr::{Known, Problem};
+use super::super::expr::{Known, Place, Problem};
 use super::super::instruction::{low_byte, meaningful_tokens};
 use super::super::{Item, Lowered, Warning};
 use super::text;
@@ -124,6 +124,9 @@ pub(crate) fn lower(
                 message: text,
             }
         }
+        // `dirDISP` and `dirENT`.
+        "DISP" | "PHASE" | "TEXTAREA" => return lowering.displace(label, device),
+        "ENT" | "DEPHASE" | "UNPHASE" | "ENDT" => return lowering.displaced(label),
         // `dirORG`: the line's label takes the address before it.
         "ORG" => return lowering.org(label),
         // `EQU` defines a name once; `DEFL` and `=` again and again.
@@ -423,6 +426,77 @@ impl Lowering<'_> {
             warned,
             ..Lowered::of(items)
         })
+    }
+
+    /// `DISP address[, page]`: the lines up to `ENT` are assembled for
+    /// `address`, and their bytes go on where they were going.
+    fn displace(
+        &self,
+        label: Option<String>,
+        device: Option<&'static Device>,
+    ) -> Result<Lowered, Problem> {
+        if self.known.place(Place::Address).is_some() {
+            return Ok(Lowered {
+                warned: vec![Warning::DisplacedTwice],
+                ..label_only(label)
+            });
+        }
+        let (address, page) = match self.operands.as_slice() {
+            [] => return Err(self.problem("[DISP] Syntax error in <address>:")),
+            [address] => (address, None),
+            [address, page] => (address, Some(page)),
+            _ => return Err(self.problem("Unexpected: ,")),
+        };
+        let address = self.required(&self.value(address)?)?;
+        let page = match (page, device) {
+            (None, _) => None,
+            (Some(_), None) => {
+                return Err(self.problem("[DISP] <page number> is accepted only in device mode"));
+            }
+            (Some(page), Some(device)) => {
+                let page = self.required(&self.value(page)?)?;
+                if !(0..i64::from(device.pages)).contains(&page) {
+                    return Err(
+                        self.problem(format!("[DISP] <page number> is out of range: {page}"))
+                    );
+                }
+                Some(page)
+            }
+        };
+        let warned = if (0..=0xFFFF).contains(&address) {
+            Vec::new()
+        } else {
+            vec![Warning::Truncated {
+                value: address,
+                bits: 16,
+            }]
+        };
+        let mut lowered = label_only(label);
+        lowered.items.push(Item {
+            label: None,
+            op: Some(Operation::PseudoPc(Some(Ir::Num(address & 0xFFFF)))),
+        });
+        Ok(Lowered {
+            warned,
+            displaced_page: page,
+            ..lowered
+        })
+    }
+
+    /// `ENT`: the end of a `DISP` block. Its label is still in the block.
+    fn displaced(&self, label: Option<String>) -> Result<Lowered, Problem> {
+        if self.known.place(Place::Address).is_none() {
+            return Err(self.problem("ENT should be after DISP"));
+        }
+        if let Some(extra) = self.operands.first() {
+            return Err(self.problem(format!("Unexpected: {}", extra.syntax().text())));
+        }
+        let mut lowered = label_only(label);
+        lowered.items.push(Item {
+            label: None,
+            op: Some(Operation::PseudoPc(None)),
+        });
+        Ok(lowered)
     }
 
     /// `name EQU value`, `name DEFL value` or `name = value`: the name the
