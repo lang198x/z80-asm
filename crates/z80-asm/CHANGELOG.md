@@ -11,7 +11,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- *(sjasmplus)* assemble the forms only Asm198x's old layer read
+- SjASMPlus: `.END` and `END`, a `DS` or `BLOCK` with a negative length,
+  `OPT --zxnext` and `--zxnext=cspect`, `CSPECTMAP` with no name, and the
+  Next's `MUL`, `BREAK` and `EXIT`, and `EXA`, `EXD` and `INF`. `Runner::included_at` and `file_count`
+  say where each included file was asked for
+  ([#185](https://github.com/lang198x/z80-asm/pull/185)).
+
+### Fixed
+
+- SjASMPlus: `DC`, `DZ`, `DM` and `BYTE` no longer warn that a long string is
+  truncated. A number label given to `DEFL`, `=` or `EQU`, and
+  `SLDOPT COMMENT` with no words, are refused as SjASMPlus refuses them
+  ([#185](https://github.com/lang198x/z80-asm/pull/185)).
 
 ## [0.3.43](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.42...lang198x-z80-asm-v0.3.43) - 2026-12-23
 
