@@ -21,6 +21,7 @@ use crate::expand::sjasmplus::{Naming, names};
 use crate::kinds;
 use crate::profile::Profile;
 
+mod mmu;
 mod output;
 mod save;
 
@@ -132,7 +133,7 @@ pub(crate) fn lower(
             return lowering.file_command(word, label);
         }
         // `dirORG`: the line's label takes the address before it.
-        "ORG" => return lowering.org(label),
+        "ORG" => return lowering.org(label, device),
         // `EQU` defines a name once; `DEFL` and `=` again and again.
         "EQU" | "DEFL" | "=" => return lowering.assignment(keyword.trim_start_matches('.'), label),
         // `dirALIGN`.
@@ -148,7 +149,7 @@ pub(crate) fn lower(
         // `dirDEVICE`, `dirSLOT` and `dirPAGE`. The runner keeps the device
         // from line to line.
         "DEVICE" => lowering.device()?,
-        "SLOT" | "PAGE" => {
+        "SLOT" | "PAGE" | "MMU" => {
             let word = keyword.trim_start_matches('.');
             let Some(device) = device else {
                 return Ok(Lowered {
@@ -156,10 +157,14 @@ pub(crate) fn lower(
                     ..label_only(label)
                 });
             };
+            if word == "MMU" {
+                return lowering.mmu(label, device);
+            }
             if word == "SLOT" {
                 lowering.slot(device)?
             } else {
-                lowering.page(device)?
+                let page = lowering.one("Syntax error in <page_number>")?;
+                lowering.page(word, page, device)?
             }
         }
         // `dirINCBIN`.
@@ -401,8 +406,16 @@ impl Lowering<'_> {
 
     /// `dirORG`: an address SjASMPlus needs as it reads the line. The
     /// line's label is defined first, at the address before.
-    fn org(&self, label: Option<String>) -> Result<Lowered, Problem> {
-        let address = self.one("[ORG] Syntax error in <address>:")?;
+    fn org(
+        &self,
+        label: Option<String>,
+        device: Option<&'static Device>,
+    ) -> Result<Lowered, Problem> {
+        // `ORG address,page` is an `ORG` and then a `PAGE`.
+        let (address, page) = match (self.operands.as_slice(), device) {
+            ([address, page], Some(device)) => (address, Some((page, device))),
+            _ => (self.one("[ORG] Syntax error in <address>:")?, None),
+        };
         let address = self.required(&self.value(address)?)?;
         // `check16u`: an address outside 0 to $FFFF is cut to 16 bits, with
         // a warning, as `dirORG` does with no `--longptr`.
@@ -426,6 +439,15 @@ impl Lowering<'_> {
             label: None,
             op: Some(Operation::Org(Ir::Num(address))),
         });
+        if let Some((page, device)) = page {
+            if meaningful_tokens(page.syntax()).is_empty() {
+                return Err(self.problem("Syntax error in <page_number>"));
+            }
+            items.push(Item {
+                label: None,
+                op: Some(self.page("ORG", page, device)?),
+            });
+        }
         Ok(Lowered {
             warned,
             ..Lowered::of(items)
@@ -859,12 +881,12 @@ impl Lowering<'_> {
         Ok(Operation::DeviceSlot(Ir::Num(slot)))
     }
 
-    /// `PAGE n`: the page the current slot shows.
-    fn page(&self, device: &Device) -> Result<Operation, Problem> {
-        let page = self.required(&self.value(self.one("Syntax error in <page_number>")?)?)?;
+    /// `PAGE n`, or the page `ORG` gives: what the current slot shows.
+    fn page(&self, word: &str, page: &Operand, device: &Device) -> Result<Operation, Problem> {
+        let page = self.required(&self.value(page)?)?;
         if !(0..i64::from(device.pages)).contains(&page) {
             return Err(self.problem(format!(
-                "[PAGE] Page number must be in range 0..{}: {page}",
+                "[{word}] Page number must be in range 0..{}: {page}",
                 device.pages - 1
             )));
         }

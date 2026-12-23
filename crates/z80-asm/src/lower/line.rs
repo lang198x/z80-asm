@@ -55,6 +55,43 @@ pub struct Lowered {
     /// What a SjASMPlus `OUTPUT` line, or one like it, does with the file
     /// assembled bytes go to. It takes effect after the line's label.
     pub file: Option<FileCommand>,
+    /// The pages a SjASMPlus `MMU` line maps, after the line's label.
+    pub mapping: Option<Mapping>,
+}
+
+/// Pages mapped into a device's slots by `MMU`: `page` into the first slot,
+/// and the pages after it into the slots after that.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct Mapping {
+    /// The first slot. Each is a number in the device's range.
+    pub first: i64,
+    /// The last slot, which may be the first.
+    pub last: i64,
+    /// The page in the first slot.
+    pub page: i64,
+    /// What happens to bytes that run past the end of one of these slots.
+    pub past: PastSlot,
+    /// The address the next line is at, or `None` to leave it where it is.
+    /// In a `DISP` block it is the block's address, as with `ORG`.
+    pub address: Option<i64>,
+}
+
+/// What happens to bytes that run past the end of a slot.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum PastSlot {
+    /// They go on into the next slot.
+    #[default]
+    NextSlot,
+    /// The program is refused: `e`.
+    Error,
+    /// They go on into the next slot, with a warning: `w`.
+    Warning,
+    /// The next page is mapped into the slot and the address goes back to
+    /// its start: `n`. This happens as the slot is filled, before any more
+    /// bytes.
+    NextPage,
 }
 
 /// What a line does with the files SjASMPlus writes bytes to as it
@@ -153,6 +190,7 @@ impl Lowered {
             warned: Vec::new(),
             displaced_page: None,
             file: None,
+            mapping: None,
         }
     }
 }
@@ -357,6 +395,7 @@ pub fn line(
         warned: Vec::new(),
         displaced_page: None,
         file: None,
+        mapping: None,
     };
     // SjASMPlus warns of a label named as an operator word.
     let keyword = |name: Option<&String>| {
