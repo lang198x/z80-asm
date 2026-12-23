@@ -51,6 +51,9 @@ impl Lowering<'_> {
             ast::Expr::Literal(literal) if literal.syntax().kind() == kinds::SIZE_EXPR => {
                 self.size(literal)
             }
+            ast::Expr::Literal(literal) if literal.syntax().kind() == kinds::MEM_READ => {
+                self.memory(literal)
+            }
             ast::Expr::Literal(literal) => self.literal(literal),
             ast::Expr::Name(name) => {
                 // `?name` is `name`.
@@ -126,6 +129,62 @@ impl Lowering<'_> {
                 "`??` is not lowered yet (Lang198x's SjASMPlus front end)",
             )),
         }
+    }
+
+    /// `{address}` or `{b address}`: a word or a byte of the device's
+    /// memory, read as the line is.
+    fn memory(&self, read: &ast::Literal) -> Result<Ir, Problem> {
+        let written = || read.syntax().text().to_string();
+        let place = |address, bytes| self.known.place(Place::Memory { address, bytes });
+        if place(0, 1).is_none() {
+            return Err(Problem::at(read, format!("Syntax error: {}", written())));
+        }
+        let address = read
+            .syntax()
+            .children()
+            .filter_map(|child| child.into_node())
+            .find_map(ast::Expr::cast)
+            .ok_or_else(|| Problem::at(read, "this expression is incomplete"))?;
+        let byte = read
+            .syntax()
+            .children()
+            .any(|child| child.kind() == kinds::IDENT);
+        let address = self.now(&address)?;
+        let bytes = if byte { 1 } else { 2 };
+        u16::try_from(address)
+            .ok()
+            .filter(|&address| byte || address < 0xFFFF)
+            .and_then(|address| place(address, bytes))
+            .map(Ir::Num)
+            .ok_or_else(|| {
+                let range = "Address in {..} must fetch bytes from 0x0000..0xFFFF range";
+                Problem::at(read, format!("{range}: {}", written()))
+            })
+    }
+
+    /// The value of `expr` as the line is read. A name not defined is 0
+    /// before the last pass.
+    fn now(&self, expr: &ast::Expr) -> Result<i64, Problem> {
+        let last = self.known.last_pass();
+        let missing = std::cell::RefCell::new(None);
+        let value = |name: &str| {
+            let value = self.known.value(name);
+            if value.is_none() {
+                missing.borrow_mut().get_or_insert_with(|| name.to_owned());
+            }
+            value.or((!last).then_some(0))
+        };
+        let ir = self.expr(expr)?;
+        let fold = |rhs: &Ir| rhs.eval_with(&value, self.known.pc(), 0).ok();
+        let (ir, divided) = zero_divisions(&ir, &fold);
+        if divided && last {
+            return Err(Problem::at(expr, "Division by zero"));
+        }
+        ir.eval_with(&value, self.known.pc(), 0)
+            .map_err(|error| match missing.take() {
+                Some(name) => Problem::at(expr, format!("Label not found: {name}")),
+                None => Problem::at(expr, error.message),
+            })
     }
 
     /// `SIZEOF name`: how many bytes the label has, fixed as the line is

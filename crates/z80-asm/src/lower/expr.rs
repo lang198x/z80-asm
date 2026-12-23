@@ -109,6 +109,15 @@ pub enum Place<'a> {
     /// its count stops, as the last count found. See
     /// [`LabelSize`](super::LabelSize).
     LabelSize(&'a str),
+    /// `{address}` or `{b address}`: this many bytes of the device's memory
+    /// from an address, the first lowest, as the lines before have left it;
+    /// 0 before the last pass. There is none without a device.
+    Memory {
+        /// Where the first byte is.
+        address: u16,
+        /// How many bytes, 1 or 2.
+        bytes: u8,
+    },
 }
 
 /// Why an expression could not be lowered, and where.
