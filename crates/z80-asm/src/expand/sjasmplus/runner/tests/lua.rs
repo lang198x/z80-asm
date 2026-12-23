@@ -4,7 +4,9 @@
 //! The host here stands in for a Lua interpreter with a script language of
 //! its own, one call per line: `pc TEXT` and `pl TEXT` give a line, as
 //! `_pc` and `_pl` do; `def NAME VALUE` sets a define; `get NAME` and
-//! `arg NAME` read a define or a macro argument into the lines it records.
+//! `arg NAME` read a define or a macro argument into the lines it records,
+//! as `calc TEXT`, `val NAME` and `lab NAME` do an expression's value, a
+//! label's value and the full name of a label to define.
 
 use super::*;
 
@@ -57,12 +59,25 @@ fn shown(line: &ActiveLine) -> String {
 }
 
 fn run_lua(text: &str) -> LuaRun {
+    run_lua_with(text, &[], &[])
+}
+
+/// As [`run_lua`], with `files` to include and `values` for labels.
+fn run_lua_with(text: &str, files: &[(&str, &str)], values: &[(&str, i64)]) -> LuaRun {
     let mut host = LuaHost::default();
+    for (name, value) in values {
+        host.0.values.insert((*name).to_owned(), *value);
+    }
     let mut runner = Runner::new(
         "main.asm",
         text,
         Vec::new(),
-        |_: &str| None,
+        |path: &str| {
+            files
+                .iter()
+                .find(|(name, _)| *name == path)
+                .map(|(_, text)| (*text).to_owned())
+        },
         Profile::SJASMPLUS_1_24_0,
         predefined(3, 0, 0),
     )
@@ -91,6 +106,19 @@ fn run_lua(text: &str) -> LuaRun {
                 }
                 "arg" => {
                     lines.push(format!("= {:?}", runner.argument_text(rest)));
+                    continue;
+                }
+                "calc" => {
+                    let value = runner.calculate(&block, rest, &mut host);
+                    lines.push(format!("= {value:?}"));
+                    continue;
+                }
+                "val" => {
+                    lines.push(format!("= {:?}", runner.label_value(rest, &mut host)));
+                    continue;
+                }
+                "lab" => {
+                    lines.push(format!("= {:?}", runner.name_label(rest)));
                     continue;
                 }
                 _ => continue,
@@ -304,4 +332,146 @@ fn the_module_is_read_as_the_runner_is_in_it() {
             assert_eq!(runner.module(), "a.b");
         }
     }
+}
+
+#[test]
+fn includelua_hands_a_file_over_to_run_in_the_first_pass() {
+    // Measured on SjASMPlus 1.24.0: the name is read as `INCLUDE` reads one,
+    // whatever follows it is ignored, and the script runs in pass 1 only,
+    // never with the luamc warning.
+    let files = [("sub/a.lua", "\u{feff}pc nop\n"), ("a.lua", "x")];
+    for name in [
+        "\"sub/a.lua\"",
+        "sub/a.lua",
+        "<sub/a.lua>",
+        "\"sub/a.lua\" junk",
+    ] {
+        let run = run_lua_with(&format!("here: includelua {name}\n halt\n"), &files, &[]);
+        assert!(run.problems.is_empty(), "{name}: {:?}", run.problems);
+        let [block] = run.blocks.as_slice() else {
+            panic!("{name}: one block");
+        };
+        assert_eq!(block.pass(), LuaPass::Pass1);
+        assert_eq!(block.path(), Some("sub/a.lua"));
+        assert_eq!((block.script(), block.first_line()), ("pc nop\n", 1));
+        assert!(block.machine_code_acknowledged());
+        assert_eq!(run.lines.last().map(String::as_str), Some("halt"));
+    }
+    assert_eq!(run_lua(" lua\n endlua\n").blocks[0].path(), None);
+}
+
+#[test]
+fn includelua_looks_beside_the_file_it_is_in() {
+    let files = [
+        ("sub/m.asm", " includelua \"a.lua\"\n"),
+        ("sub/a.lua", "sub"),
+        ("a.lua", "root"),
+    ];
+    let run = run_lua_with(" include \"sub/m.asm\"\n", &files, &[]);
+    assert_eq!(run.blocks[0].script(), "sub");
+}
+
+#[test]
+fn includelua_needs_its_file_unless_it_is_skipped() {
+    for (text, shown) in [
+        (" includelua \"no.lua\"\n", "no.lua"),
+        (" includelua\n", ""),
+    ] {
+        assert_eq!(
+            run_lua(text).problems,
+            [format!("[INCLUDELUA] File doesn't exist: {shown}")]
+        );
+    }
+    assert!(
+        run_lua(" if 0\n includelua \"no.lua\"\n endif\n")
+            .problems
+            .is_empty()
+    );
+    assert_eq!(run_lua(" includelua \"no.lua\n").problems.len(), 1);
+    let warned = run_lua_with(" includelua \"sub\\a.lua\"\n", &[("sub/a.lua", "")], &[]);
+    assert_eq!(warned.blocks[0].path(), Some("sub/a.lua"));
+}
+
+#[test]
+fn a_script_calculates_with_defines_and_macro_arguments() {
+    let run = run_lua_with(
+        " define V 7\n macro m x\n lua allpass\n calc V\n calc x\n calc 1 2\n calc\n endlua\n endm\n m 4\n",
+        &[],
+        &[],
+    );
+    assert_eq!(
+        run.lines,
+        [
+            "lua AllPasses",
+            "= Ok(7)",
+            "= Ok(4)",
+            "= Err(\"`1 2` is not one expression\")",
+            "= Err(\"`` is not one expression\")",
+        ]
+    );
+}
+
+#[test]
+fn a_script_reads_and_names_labels_as_lines_do() {
+    // No define is substituted in a label's name.
+    let run = run_lua_with(
+        " module a\n define foo 5\n lua allpass\n val foo\n val 1x\n lab foo\n lab .l\n lab @g\n lab 1x\n lab .m\n endlua\n",
+        &[],
+        &[("foo", 9)],
+    );
+    assert_eq!(
+        run.lines[2..],
+        [
+            "= Ok(9)",
+            "= Err(\"Invalid character at start of labelname: 1x\")",
+            "= Ok(\"a.foo\")",
+            "= Ok(\"a.foo.l\")",
+            "= Ok(\"g\")",
+            "= Err(\"Invalid character at start of labelname: 1x\")",
+            "= Ok(\"g.m\")",
+        ]
+    );
+}
+
+#[test]
+fn a_line_break_in_an_injected_line_is_a_blank() {
+    // `_pc('nop\n halt')` gave "Unexpected: halt".
+    let mut host = LuaHost::default();
+    let mut runner = Runner::new(
+        "main.asm",
+        " lua\n endlua\n",
+        Vec::new(),
+        |_: &str| None,
+        Profile::SJASMPLUS_1_24_0,
+        predefined(3, 0, 0),
+    )
+    .expect("a SjASMPlus profile");
+    let line = runner.next_line(&mut host).expect("the block");
+    let block = line.lua().expect("a block").clone();
+    runner.inject(&block, " db 1\n halt");
+    let given = runner.next_line(&mut host).expect("one line");
+    assert_eq!(given.line().syntax().text(), " db 1  halt");
+    assert!(runner.next_line(&mut host).is_none());
+}
+
+#[test]
+fn endlua_is_placed_where_it_is_written_in_a_macro() {
+    // The luamc warning was given at line 4, not at the call.
+    let text = " macro m\n lua\n x = 1\n endlua\n endm\n m\n lua\n endlua\n";
+    let mut host = LuaHost::default();
+    let mut runner = Runner::new(
+        "main.asm",
+        text,
+        Vec::new(),
+        |_: &str| None,
+        Profile::SJASMPLUS_1_24_0,
+        predefined(3, 0, 0),
+    )
+    .expect("a SjASMPlus profile");
+    let mut ends = Vec::new();
+    while let Some(line) = runner.next_line(&mut host) {
+        let end = line.lua().expect("only blocks").end();
+        ends.push(runner.locate(end).expect("a place").line);
+    }
+    assert_eq!(ends, [4, 8]);
 }

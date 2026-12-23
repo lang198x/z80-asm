@@ -66,6 +66,14 @@ pub trait Known {
     fn last_pass(&self) -> bool {
         true
     }
+
+    /// The most bytes one SjASMPlus `BLOCK` or `DS` may make on the line
+    /// being lowered, for a host that limits what it assembles, as one
+    /// running a script does. More is an error, found before the bytes are
+    /// made. The default, `None`, sets no limit.
+    fn most_bytes(&self) -> Option<usize> {
+        None
+    }
 }
 
 /// Why an expression could not be lowered, and where.

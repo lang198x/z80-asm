@@ -457,6 +457,10 @@ impl Known for Named<'_> {
     fn last_pass(&self) -> bool {
         self.known.last_pass()
     }
+
+    fn most_bytes(&self) -> Option<usize> {
+        self.known.most_bytes()
+    }
 }
 
 /// `problem`, found in `line`'s tree, as a diagnostic in the line's text.

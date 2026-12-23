@@ -922,6 +922,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
                 // After `END` it reads no lines.
                 self.lua = !self.ended;
             }
+            "includelua" if host.runs_lua() => self.include_lua(&parsed, raw.site),
             _ => self.unsupported(&parsed, "Lua is not supported yet"),
         }
     }

@@ -32,7 +32,7 @@ use super::super::traced::Traced;
 use super::super::words::{identifier, is_blank, skip_blanks, word_at};
 use super::{Frame, Host, Parsed, Pending, Runner, Source};
 use crate::Profile;
-use crate::ast::{SourceFile, Statement, View};
+use crate::ast::{Expr, SourceFile, Statement, View};
 use crate::expand::Running;
 use crate::parser::{Known, parse_known};
 use crate::warning::Warning;
@@ -461,7 +461,15 @@ pub(super) fn array_index(
     host: &mut dyn Host,
 ) -> Option<(i64, usize)> {
     let end = index_end(text.as_bytes())?;
-    let source = format!(" if {}", &text[..end]);
+    // Brackets are no expression to SjASMPlus: `arr[[1]]` is refused.
+    let expr = whole_expression(&text[..end], profile)?;
+    let value = host.evaluate_index(&expr)?;
+    Some((value, end))
+}
+
+/// The expression `text` is, or `None` if it is not exactly one.
+pub(super) fn whole_expression(text: &str, profile: Profile) -> Option<Expr> {
+    let source = format!(" if {text}");
     let split = parse_known(&source, profile, &mut Known::default()).ok()?;
     if !split.lexical.is_empty() || !split.syntax.is_empty() {
         return None;
@@ -475,10 +483,7 @@ pub(super) fn array_index(
     if operands.next().is_some() {
         return None;
     }
-    // Brackets are no expression to SjASMPlus: `arr[[1]]` is refused.
-    let expr = operand.expr()?;
-    let value = host.evaluate_index(&expr)?;
-    Some((value, end))
+    operand.expr()
 }
 
 /// Where the `]` that closes an index is in `bytes`: the first outside a

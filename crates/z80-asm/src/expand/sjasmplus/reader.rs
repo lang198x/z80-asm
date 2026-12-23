@@ -326,6 +326,36 @@ impl<L: FnMut(&str) -> Option<String>> Reader<L> {
             self.diagnostics.push((site.text(), diagnostic));
             return;
         }
+        let (path, text) = match self.find(includer, name) {
+            Ok(found) => found,
+            Err(shown) => {
+                self.report(site, format!("`{shown}` was not found"));
+                return;
+            }
+        };
+        if TextSize::of(&text).is_none() {
+            self.report(site, TOO_LONG);
+            return;
+        }
+        self.comment_depth = 0;
+        self.open(path, Rc::from(text), Some(site));
+    }
+
+    /// Reads the file `name` names for `INCLUDELUA`, giving its path and its
+    /// text without opening it, or the path that was not found.
+    pub(crate) fn whole_file(&mut self, name: &FileName) -> Result<(String, String), String> {
+        let Some(includer) = self.current() else {
+            return Err(name.name.clone());
+        };
+        if name.name.is_empty() || name.name.ends_with('/') {
+            return Err(name.name.clone());
+        }
+        self.find(includer, name)
+    }
+
+    /// Finds the file `name` names from the file `includer`, giving its path
+    /// and text, or the path to report when there is none.
+    fn find(&mut self, includer: FileId, name: &FileName) -> Result<(String, String), String> {
         let here = self.file(includer).map_or("", |file| directory(&file.path));
         let local = join(here, &name.name);
         let mut candidates = Vec::new();
@@ -342,24 +372,16 @@ impl<L: FnMut(&str) -> Option<String>> Reader<L> {
                 candidates.push(local.clone());
             }
         }
-        let found = candidates
+        candidates
             .into_iter()
-            .find_map(|path| (self.loader)(&path).map(|text| (path, text)));
-        let Some((path, text)) = found else {
-            let shown = if is_absolute(&name.name) {
-                &name.name
-            } else {
-                &local
-            };
-            self.report(site, format!("`{shown}` was not found"));
-            return;
-        };
-        if TextSize::of(&text).is_none() {
-            self.report(site, TOO_LONG);
-            return;
-        }
-        self.comment_depth = 0;
-        self.open(path, Rc::from(text), Some(site));
+            .find_map(|path| (self.loader)(&path).map(|text| (path, text)))
+            .ok_or_else(|| {
+                if is_absolute(&name.name) {
+                    name.name.clone()
+                } else {
+                    local
+                }
+            })
     }
 
     fn open(&mut self, path: String, text: Rc<str>, included_at: Option<Span>) {
