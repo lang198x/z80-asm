@@ -771,6 +771,7 @@ mod ok;
 mod opt;
 mod save;
 mod structures;
+mod switch;
 mod words;
 
 /// A host that lets a line make four bytes at most.

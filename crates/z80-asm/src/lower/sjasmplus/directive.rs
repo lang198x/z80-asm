@@ -6,15 +6,10 @@
 //! gives SjASMPlus's warning, as `check8`, `check16` and `check24` do. The
 //! exceptions are where SjASMPlus checks a value other than the one it
 //! writes, which lowering cuts down and warns of itself.
-//!
-//! Directives SjASMPlus shares with PasmoNext that a later step of the
-//! plan gives SjASMPlus's own rules still go to PasmoNext's table, as they
-//! did before this one existed.
 
 use asm198x_ir::{DataRange, DeviceSpec, DiagSeverity, Expr as Ir, Operation};
-use lang198x_syntax::SyntaxToken;
+use lang198x_syntax::{SyntaxToken, TextRange, TextSize};
 
-use super::super::directive as pasmonext;
 use super::super::expr::{Known, Problem};
 use super::super::instruction::{low_byte, meaningful_tokens};
 use super::super::{Item, Lowered, Warning};
@@ -76,7 +71,19 @@ pub(crate) fn lower(
         "DD" | "DEFD" | "DWORD" => sized(4, lowering.values("DWORD")?),
         "D24" => sized(3, lowering.values("D24")?),
         // `dirBLOCK`.
-        "DS" | "DEFS" | "BLOCK" => lowering.block(&mut warned)?,
+        "DS" | "DEFS" | "BLOCK" => match lowering.block(&mut warned)? {
+            // A negative one moves the address back, and its label takes
+            // the address before it.
+            back @ Operation::Org(_) => {
+                let mut lowered = label_only(label);
+                lowered.items.push(Item {
+                    label: None,
+                    op: Some(back),
+                });
+                return Ok(Lowered { warned, ..lowered });
+            }
+            bytes => bytes,
+        },
         // `dirDH` and `dirDG`.
         "DH" | "DEFH" | "HEX" => lowering.hex()?,
         "DG" | "DEFG" => lowering.bits(&mut warned)?,
@@ -177,11 +184,10 @@ pub(crate) fn lower(
             lowering.sld_opt()?;
             return Ok(label_only(label));
         }
-        // Step 4 gives `END` SjASMPlus's rules; until then it is read as
-        // before.
-        "END" if !keyword.starts_with('.') => {
-            return pasmonext::lower(directive, label, profile, known, binaries);
-        }
+        // `dirEND`: the value after it, if any, is where the program
+        // starts. The runner stops reading there.
+        "END" if lowering.operands.is_empty() => return Ok(label_only(label)),
+        "END" => Operation::Entry(lowering.value(lowering.one("[END] Syntax error")?)?),
         _ => {
             return Err(Problem::not_yet(
                 directive,
@@ -426,6 +432,12 @@ impl Lowering<'_> {
         let Some(name) = label else {
             return Err(self.problem(format!("Unrecognized instruction: {keyword}")));
         };
+        // A temporary label is named `number:n`.
+        if let Some((number, _)) = name.split_once(':') {
+            return Err(self.problem(format!(
+                "Number labels are allowed as address labels only, not for DEFL/=/EQU: {number}"
+            )));
+        }
         let value = self.value(self.one("Expression error:")?)?;
         let op = if keyword == "EQU" {
             Operation::Equ(value)
@@ -591,10 +603,14 @@ impl Lowering<'_> {
             .ok_or_else(|| self.problem("[BLOCK] Syntax Error in <length>"))?;
         let count = self.required(&self.value(count)?)?;
         if count < 0 {
-            return Err(Problem::not_yet(
-                self.directive,
-                "a negative `BLOCK`, which moves the address back, is not lowered yet",
-            ));
+            // `dirBLOCK` moves the address back and writes nothing.
+            warned.push(Warning::NegativeBlock);
+            if !init.is_empty() {
+                self.byte_list(init, 0, Ending::None, &mut Vec::new())?;
+                warned.push(Warning::NegativeBlockFill(count));
+            }
+            let pc = self.known.pc().unwrap_or(0);
+            return Ok(Operation::Org(Ir::Num((pc + count) & 0xFFFF)));
         }
         let count = usize::try_from(count).unwrap_or(usize::MAX);
         if self.known.most_bytes().is_some_and(|most| count > most) {
@@ -744,13 +760,10 @@ impl Lowering<'_> {
                 slots: device.slots as usize,
                 slot_size: device.slot_size as usize,
             }))),
-            devices::Named::Unknown => Err(Problem::not_yet(
-                self.directive,
-                format!(
-                    "`DEVICE {name}`: SjASMPlus refuses an unknown device, and `DEFDEVICE`, which \
-                     defines one, is not lowered yet"
-                ),
-            )),
+            // `DEFDEVICE` could have defined it, but is refused before this.
+            devices::Named::Unknown => {
+                Err(self.problem(format!("[DEVICE] Invalid parameter: {name}")))
+            }
         }
     }
 
@@ -806,7 +819,13 @@ impl Lowering<'_> {
         };
         let offset = given(0, "offset")?.unwrap_or(0);
         let length = given(1, "length")?;
-        let data = binaries(&name).ok_or_else(|| self.problem(format!("opening file: {name}")))?;
+        let data = binaries(&name).ok_or_else(|| {
+            let message = format!("opening file: {name}");
+            Problem {
+                range: self.name_range(),
+                ..self.problem(message)
+            }
+        })?;
         let total = i64::try_from(data.len()).unwrap_or(i64::MAX);
         let offset = if offset < 0 { offset + total } else { offset };
         let length = match length {
@@ -860,6 +879,18 @@ impl Lowering<'_> {
                 - self.directive.syntax().text_range().start().to_usize()
         });
         whole.get(after..).unwrap_or_default().trim_end().to_owned()
+    }
+
+    /// Where the text after the keyword is.
+    fn name_range(&self) -> TextRange {
+        let whole = self.directive.syntax().text_range();
+        let text = self.text_after_keyword();
+        let blanks = text.len() - text.trim_start().len();
+        self.directive
+            .keyword()
+            .and_then(|keyword| keyword.text_range().end().get().checked_add(blanks as u32))
+            .and_then(|start| TextRange::new(TextSize::new(start), whole.end()))
+            .unwrap_or(whole)
     }
 
     /// The text after the keyword, as written, comments aside.

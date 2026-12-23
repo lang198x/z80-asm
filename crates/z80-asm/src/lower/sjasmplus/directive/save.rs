@@ -290,13 +290,8 @@ impl Lowering<'_> {
         if !cspect && name.is_empty() {
             return Err(self.problem("[LABELSLIST] No filename"));
         }
-        if cspect && name.is_empty() {
-            return Err(Problem::not_yet(
-                self.directive,
-                "`CSPECTMAP` without a file name, which names the map after the source, is \
-                 not lowered yet",
-            ));
-        }
+        // `CSPECTMAP` with no name is named after the source file, which only
+        // the assembler knows, so the operation's name is left empty.
         let pieces = self.after_name(&rest)?;
         let virtual_labels = match pieces.as_slice() {
             [] => false,
@@ -332,11 +327,31 @@ impl Lowering<'_> {
             .iter()
             .any(|known| word == *known || word == known.to_ascii_uppercase())
         {
+            if word.eq_ignore_ascii_case("comment") {
+                self.sld_words(&text[word.len()..])?;
+            }
             Ok(())
         } else {
             Err(self.problem(format!(
                 "[SLDOPT] Syntax error in <type> (valid: COMMENT, SWAPON, SWAPOFF): {text}"
             )))
         }
+    }
+    /// The words `SLDOPT COMMENT` keeps comments by: one or more names, with
+    /// commas between them.
+    fn sld_words(&self, text: &str) -> Result<(), Problem> {
+        for word in text.split(',').map(str::trim) {
+            let end = word
+                .find(|c: char| !c.is_ascii_alphanumeric() && c != '_')
+                .unwrap_or(word.len());
+            if end == 0 || word.starts_with(|c: char| c.is_ascii_digit()) {
+                return Err(self.problem(format!("[SLDOPT COMMENT] invalid keyword: {word}")));
+            }
+            let rest = word[end..].trim_start();
+            if !rest.is_empty() {
+                return Err(self.problem(format!("Unexpected: {rest}")));
+            }
+        }
+        Ok(())
     }
 }

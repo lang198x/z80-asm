@@ -124,7 +124,13 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
                 Ok(())
             }
             "cleanonerror" => Ok(()),
-            "dirbol" | "zxnext" => not_yet(option),
+            // Any value but `cspect` is as none.
+            "zxnext" => {
+                self.syntax.cspect = value == "cspect";
+                self.turn_on_next();
+                Ok(())
+            }
+            "dirbol" => not_yet(option),
             _ => failed(),
         }
     }

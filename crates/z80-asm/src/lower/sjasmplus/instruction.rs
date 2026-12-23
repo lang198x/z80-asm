@@ -59,6 +59,9 @@ pub(crate) fn lower(
             "SjASMPlus takes no square brackets around a port",
         ));
     }
+    if let Some(lowered) = lowering.own(&mnemonic, &operands, cpu)? {
+        return Ok((vec![lowered], Vec::new()));
+    }
     let mut real = Vec::new();
     let mut warned = Vec::new();
     let mut split = if syntax.double_comma {
@@ -353,6 +356,52 @@ impl Lowering<'_> {
         warned.push(Warning::Out0);
         Ok(Some(Lowered {
             op: Operation::ComputedInstruction(vec![Piece::Lit(0xED), Piece::Lit(0x71)]),
+            quirks: Vec::new(),
+        }))
+    }
+
+    /// The mnemonics that are SjASMPlus's own: `exa`, `exd` and `inf`, short
+    /// for `ex af,af'`, `ex de,hl` and `in f,(c)`; the Next's `mul`, whose
+    /// operands SjASMPlus reads and drops; and the CSpect emulator's `break`
+    /// and `exit`, which only `--zxnext=cspect` turns on. `None` for any
+    /// other instruction.
+    fn own(
+        &self,
+        mnemonic: &str,
+        operands: &[String],
+        cpu: Cpu,
+    ) -> Result<Option<Lowered>, Problem> {
+        let refused = |message: String| Err(Problem::at(self.instruction, message));
+        let bytes: &[u8] = match mnemonic {
+            "exa" => &[0x08],
+            "exd" => &[0xEB],
+            "inf" => &[0xED, 0x70],
+            "mul" | "break" | "exit" if cpu != Cpu::Z80N => return Ok(None),
+            "mul" => {
+                let operands: Vec<String> =
+                    operands.iter().map(|o| o.to_ascii_lowercase()).collect();
+                let operands: Vec<&str> = operands.iter().map(String::as_str).collect();
+                return match operands.as_slice() {
+                    [] | ["de"] | ["d", "e"] => self.real("mul", &[]).map(Some),
+                    _ => refused("Z80N MUL exist only with \"D,E\" arguments".to_owned()),
+                };
+            }
+            "break" => &[0xFD, 0x00],
+            "exit" => &[0xDD, 0x00],
+            _ => return Ok(None),
+        };
+        if matches!(mnemonic, "break" | "exit") && !self.syntax.cspect {
+            return refused(format!(
+                "[{}] fake instruction \"{mnemonic}\" must be specifically enabled by \
+                 --zxnext=cspect option",
+                mnemonic.to_ascii_uppercase()
+            ));
+        }
+        if !operands.is_empty() {
+            return refused(format!("Unexpected: {}", operands.join(",")));
+        }
+        Ok(Some(Lowered {
+            op: Operation::ComputedInstruction(bytes.iter().copied().map(Piece::Lit).collect()),
             quirks: Vec::new(),
         }))
     }

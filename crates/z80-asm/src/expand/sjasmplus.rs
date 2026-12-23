@@ -62,8 +62,11 @@ pub(crate) struct Syntax {
     /// Whether `pop` takes its registers last first, `--reversepop`.
     pub(crate) reverse_pop: bool,
     /// Whether the Next's instructions are on, as `DEVICE ZXSPECTRUMNEXT`
-    /// turns them on.
+    /// and `--zxnext` turn them on.
     pub(crate) next: bool,
+    /// Whether the CSpect emulator's `break` and `exit` are on too,
+    /// `--zxnext=cspect`.
+    pub(crate) cspect: bool,
     /// Whether every warning is an error, `w`.
     pub(crate) warnings_as_errors: bool,
 }

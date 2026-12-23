@@ -90,7 +90,11 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
                     self.warn(Some(site), Warning::Backslash(name.written.clone()));
                 }
                 let depth = self.reader.depth();
-                self.reader.include(&name, site);
+                // Its problems, and where the file was asked for, are at the
+                // name.
+                let start = skip_blanks(parsed.text.bytes(), at);
+                let named = self.span(parsed, start, at + used);
+                self.reader.include(&name, named);
                 self.blocks_for_new_file(depth);
                 self.refuse_rest(parsed, at + used, "the file name");
             }
