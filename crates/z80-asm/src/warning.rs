@@ -66,6 +66,30 @@ pub enum Warning {
     /// and not where its bytes go: `[displacedorg]`. An assembler gives it,
     /// after any [`FileOrg`](Self::FileOrg).
     DisplacedOrg,
+    /// A SjASMPlus `ORG address,page` whose page goes in a slot that does
+    /// not hold the address: `[orgpage]`. An assembler gives it.
+    OrgPage {
+        /// The address.
+        address: i64,
+        /// The slot `PAGE` changes.
+        slot: usize,
+        /// The slot's first address.
+        start: i64,
+        /// Its last.
+        end: i64,
+    },
+    /// A SjASMPlus `MMU` option that is none of `e`, `w` and `n`, and is
+    /// ignored. The text is the line's from there on.
+    SlotOption(String),
+    /// A SjASMPlus `MMU` address outside the slots it maps.
+    SlotAddress {
+        /// The address.
+        address: i64,
+        /// The slots' first address.
+        start: i64,
+        /// Their last.
+        end: i64,
+    },
     /// A SjASMPlus `DISP` in a `DISP` block, which does nothing.
     DisplacedTwice,
     /// A SjASMPlus label or `EQU` whose value in the last pass differs from
@@ -170,6 +194,7 @@ impl Warning {
             Self::ForwardReference(_) => Some("fwdref"),
             Self::FileOrg(_) => Some("fileorg"),
             Self::DisplacedOrg => Some("displacedorg"),
+            Self::OrgPage { .. } => Some("orgpage"),
             Self::SldSwap(_) => Some("sldswap"),
             Self::NoRamtop => Some("noramtop"),
             Self::DevRamtop => Some("devramtop"),
@@ -207,6 +232,9 @@ impl Warning {
                 format!("value 0x{whole:X} is truncated to {bits}bit value: 0x{kept:0digits$X}")
             }
             Self::Fake(instruction) => format!("Fake instruction: {instruction}"),
+            Self::DeviceOnly(word) if word == "MMU" => {
+                "MMU is allowed only in real device emulation mode (See DEVICE)".to_owned()
+            }
             Self::DeviceOnly(word) => {
                 format!("{word} only allowed in real device emulation mode (See DEVICE)")
             }
@@ -223,6 +251,26 @@ impl Warning {
             Self::DisplacedOrg => "ORG-address set inside displaced block, the physical address \
                                    is not modified, only displacement address"
                 .to_owned(),
+            Self::OrgPage {
+                address,
+                slot,
+                start,
+                end,
+            } => format!(
+                "[ORG] page argument affects current slot while address is outside: address \
+                 0x{address:04X} vs slot {slot} range 0x{start:04X}..0x{end:04X}"
+            ),
+            Self::SlotOption(rest) => {
+                format!("[MMU] Unknown slot option (legal: e, w, n): {rest}")
+            }
+            Self::SlotAddress {
+                address,
+                start,
+                end,
+            } => format!(
+                "[MMU] Requested ORG address 0x{address:04X} is out of range \
+                 0x{start:04X}..0x{end:04X}"
+            ),
             Self::DisplacedTwice => {
                 "[DISP] displacement inside another displacement block, ignoring it.".to_owned()
             }
