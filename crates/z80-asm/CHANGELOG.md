@@ -11,7 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- *(sjasmplus)* read SIZEOF and say how each label counts
+- **SjASMPlus's `SIZEOF` is read.** It asks for the new `Place::LabelSize`.
+  `lower::label_size` says what a line's label counts as, and
+  `Runner::take_size_marks` gives the `::` and `:.:` marks and where macros,
+  files and modules start and end ([#197](https://github.com/lang198x/z80-asm/pull/197)).
 
 ## [0.3.49](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.48...lang198x-z80-asm-v0.3.49) - 2026-12-23
 
