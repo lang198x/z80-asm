@@ -709,6 +709,19 @@ their bytes, printed lines and warnings. All match but six:
 What is left before the switch is the list under *The gate is empty*, with
 Lua taken off it and that last form added.
 
+### What the switch would lose, 2026-12-23
+
+Each form on that list, and the other words this path refuses, was run on
+SjASMPlus 1.24.0, the old layer and this path: 43 programs. One worked on the
+old layer and not here, `::` between statements. SjASMPlus reads `::` and
+`:.:` as a line that does nothing, so the runner now skips them, and 50
+programs that use them agree with 1.24.0.
+
+Neither path assembles `SIZEOF` of a plain label, `{address}`, the `$$` page
+forms, `DISP`, `MMU` or the `SAVENEX` commands past `CLOSE`, and neither turns
+the Next's instructions on for `DEVICE ZXSPECTRUMNEXT`. Making this path the
+default loses none of them. They are new features, which can come after it.
+
 ## Measured start, 2026-12-02
 
 The gate (`crates/asm198x/tests/sjasmplus_lang198x.rs` in Asm198x) checks

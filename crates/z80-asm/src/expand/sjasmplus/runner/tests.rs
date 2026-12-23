@@ -645,9 +645,33 @@ fn unfinished_steps_are_reported() {
         assemble(" includelua \"x.lua\"\n").unsupported,
         ["Lua is not supported yet"]
     );
+}
+
+#[test]
+fn a_size_tag_only_separates_statements() {
+    // Each measured on SjASMPlus 1.24.0.
+    for source in [
+        " db 1 :: db 2\n",
+        " db 1::db 2\n",
+        " db 1 ::: db 2\n",
+        " db 1 :.: db 2\n",
+        " :: db 1 ::\n db 2\n",
+        " IF 1 :: db 1 :: ENDIF :: db 2\n",
+        " IF 0 :: db 9 :: ELSE :: db 1 :: ENDIF\n db 2\n",
+        " MACRO m :: db 1 :: ENDM\n m :: db 2\n",
+        " MACRO m\n db 1 :: db 2\n ENDM\n m\n",
+    ] {
+        let run = assemble(source);
+        assert!(
+            run.unsupported.is_empty(),
+            "{source:?}: {:?}",
+            run.unsupported
+        );
+        assert_eq!(run.lines, ["db 1", "db 2"], "{source:?}");
+    }
     assert_eq!(
-        assemble(" db 1 :: db 2\n").unsupported,
-        ["size tags, `::` and `:.:`, are not supported yet"]
+        assemble(" REPT 2 :: db 1 :: ENDR\n").lines,
+        ["db 1", "db 1"]
     );
 }
 
