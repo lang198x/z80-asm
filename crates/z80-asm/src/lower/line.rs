@@ -130,6 +130,16 @@ pub enum FileCommand {
     },
     /// `TAPEND`: ends the open tape block, if there is one.
     CloseTape,
+    /// `SAVESNA`: writes the device's memory as a ZX Spectrum snapshot, as
+    /// it stands at this line.
+    Snapshot {
+        /// The file.
+        name: String,
+        /// Where the snapshot starts running, or `None` for the address
+        /// `END` gives, which may be on a later line. Its low 16 bits
+        /// count, and a negative one is an error.
+        start: Option<Ir>,
+    },
 }
 
 /// What [`FileCommand::Open`] does with a file that exists.

@@ -331,3 +331,45 @@ fn opt_w_makes_the_lines_after_it_treat_warnings_as_errors() {
         (vec![true, false], false)
     );
 }
+
+/// The number and RAMTOP of the device open after each line of `text`.
+fn opened(text: &str) -> Vec<Option<(usize, i64)>> {
+    let mut runner = Runner::new(
+        "main.asm",
+        text,
+        Vec::new(),
+        |_: &str| None,
+        Profile::SJASMPLUS_1_24_0,
+        predefined(3, 0, 0),
+    )
+    .expect("a SjASMPlus profile");
+    let mut host = TestHost::default();
+    let mut opened = Vec::new();
+    while runner.next_line(&mut host).is_some() {
+        let open = runner.open_device();
+        opened.push(open.map(|open| (open.number, open.ramtop)));
+    }
+    opened
+}
+
+#[test]
+fn a_device_named_in_capitals_is_opened_again_and_in_small_letters_is_new() {
+    let (first, second) = (Some((0, 0x5D5B)), Some((1, 0x5D5B)));
+    assert_eq!(
+        opened(" nop\n DEVICE ZXSPECTRUM48\n DEVICE NONE\n DEVICE ZXSPECTRUM48\n"),
+        [None, first, None, first]
+    );
+    assert_eq!(
+        opened(" device zxspectrum48\n device zxspectrum48\n DEVICE ZXSPECTRUM48\n"),
+        [first, second, second]
+    );
+    // One in capitals is the first made of its name, if none is open.
+    assert_eq!(
+        opened(" device zxspectrum48 : device zxspectrum48 : device none : DEVICE ZXSPECTRUM48\n"),
+        [first, second, None, first]
+    );
+    assert_eq!(
+        opened(" device zxspectrum48,-1\n device zxspectrumnext\n"),
+        [Some((0, -1)), Some((1, 0))]
+    );
+}

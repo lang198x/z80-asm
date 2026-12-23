@@ -66,6 +66,16 @@ pub enum Warning {
     /// and not where its bytes go: `[displacedorg]`. An assembler gives it,
     /// after any [`FileOrg`](Self::FileOrg).
     DisplacedOrg,
+    /// A 48K `SAVESNA` that has to put its start address over the first two
+    /// bytes of the screen, as the program used the stack SjASMPlus sets
+    /// up: `[sna48]`. An assembler gives it, since it has the memory.
+    SnapshotOverwrites,
+    /// A `SAVESNA` for a device with more than 128K, of which the snapshot
+    /// holds 128K: `[sna128]`. The text is the file. An assembler gives it.
+    SnapshotPartial(String),
+    /// A `SAVESNA` with a start address when `END` gives one too. An
+    /// assembler gives it.
+    SnapshotStart,
     /// A SjASMPlus `ORG address,page` whose page goes in a slot that does
     /// not hold the address: `[orgpage]`. An assembler gives it.
     OrgPage {
@@ -194,6 +204,8 @@ impl Warning {
             Self::ForwardReference(_) => Some("fwdref"),
             Self::FileOrg(_) => Some("fileorg"),
             Self::DisplacedOrg => Some("displacedorg"),
+            Self::SnapshotOverwrites => Some("sna48"),
+            Self::SnapshotPartial(_) => Some("sna128"),
             Self::OrgPage { .. } => Some("orgpage"),
             Self::SldSwap(_) => Some("sldswap"),
             Self::NoRamtop => Some("noramtop"),
@@ -250,6 +262,15 @@ impl Warning {
             }
             Self::DisplacedOrg => "ORG-address set inside displaced block, the physical address \
                                    is not modified, only displacement address"
+                .to_owned(),
+            Self::SnapshotOverwrites => "[SAVESNA] RAM <0x4000-0x4001> will be overwritten due to \
+                                         48k snapshot imperfect format."
+                .to_owned(),
+            Self::SnapshotPartial(file) => {
+                format!("only 128kb will be written to snapshot: {file}")
+            }
+            Self::SnapshotStart => "[SAVESNA] Start address was also defined by END, SAVESNA \
+                                    argument used instead"
                 .to_owned(),
             Self::OrgPage {
                 address,
