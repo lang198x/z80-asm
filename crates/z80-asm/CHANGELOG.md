@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.48](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.47...lang198x-z80-asm-v0.3.48) - 2026-12-23
+
+### Added
+
+- *(sjasmplus)* read MMU, and a page after ORG
+
 ## [0.3.47](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.46...lang198x-z80-asm-v0.3.47) - 2026-12-23
 
 ### Added
