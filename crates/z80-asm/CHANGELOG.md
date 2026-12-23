@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.46](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.45...lang198x-z80-asm-v0.3.46) - 2026-12-23
+
+### Added
+
+- *(sjasmplus)* lower DISP blocks and the $$ forms
+
 ## [0.3.45](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.44...lang198x-z80-asm-v0.3.45) - 2026-12-23
 
 ### Added
