@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.52](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.51...lang198x-z80-asm-v0.3.52) - 2026-12-23
+
+### Fixed
+
+- *(sjasmplus)* let jumps go to labels named like registers
+
 ## [0.3.51](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.50...lang198x-z80-asm-v0.3.51) - 2026-12-23
 
 ### Added
