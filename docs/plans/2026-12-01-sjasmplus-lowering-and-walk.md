@@ -677,9 +677,37 @@ and labels read after a `_pc` would be stale.
   and `sj.insert_define`.
 - `Warning::LuaMachineCode` is the `luamc` warning, which the host gives,
   as only it knows whether the block wrote machine code.
-- `INCLUDELUA` is still refused as not yet.
+- `INCLUDELUA`, added on 2026-12-23, is a block too, that runs in pass 1
+  only: `LuaBlock::path` names its file. Measured, the file is found as
+  `INCLUDE` finds one, anything after its name is ignored, and it never
+  gives the `luamc` warning.
+- `Runner::calculate`, `label_value` and `name_label` serve `sj.calc`,
+  `sj.get_label` and `sj.insert_label`, reading names as a line there does.
+- `Known::most_bytes` lets the host refuse an over-long `BLOCK` before its
+  bytes are made. Without it, `_pc("ds 1000000000")` filled gigabytes
+  before the sandbox could count them.
 - The 15 Lua verdicts were re-recorded on 1.24.0 (asm198x/asm198x#1226),
   with the same bytes, so the walk's half is held to the pinned version.
+
+### Step 5, the walk's half, as built, 2026-12-23
+
+Asm198x's walk runs the blocks (`sjasmplus_walk/lua.rs`), and step 5 is
+done. The gate had never replayed the 15 Lua verdicts, which are in a file of
+their own; a build with the `lua` feature now does, and none of its 4,002
+cases differ. A further 105 small programs were recorded from 1.24.0 with
+their bytes, printed lines and warnings. All match but six:
+
+- `sj.exit` is refused, as it would stop with part of the program written.
+- `sj.calc` refuses text that is not one expression, where SjASMPlus reads
+  what it can or gives 0, three cases.
+- An error in a line a `PASS1` or `PASS2` block gives refuses the program,
+  where SjASMPlus ignores errors before its last pass.
+- `DEVICE ZXSPECTRUMNEXT` does not turn the Next's instructions on. This is
+  not Lua's: the walk picks its CPU before it reads the source. It joins the
+  forms to finish before step 6.
+
+What is left before the switch is the list under *The gate is empty*, with
+Lua taken off it and that last form added.
 
 ## Measured start, 2026-12-02
 

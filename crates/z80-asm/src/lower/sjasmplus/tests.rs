@@ -772,3 +772,45 @@ mod opt;
 mod save;
 mod structures;
 mod words;
+
+/// A host that lets a line make four bytes at most.
+struct Tight;
+
+impl Known for Tight {
+    fn defined(&self, name: &str) -> bool {
+        Nothing.defined(name)
+    }
+
+    fn value(&self, name: &str) -> Option<i64> {
+        Nothing.value(name)
+    }
+
+    fn pc(&self) -> Option<i64> {
+        Nothing.pc()
+    }
+
+    fn most_bytes(&self) -> Option<usize> {
+        Some(4)
+    }
+}
+
+#[test]
+fn a_block_over_the_hosts_limit_is_refused_before_it_is_made() {
+    // The last would need more memory than there is.
+    for (count, fits) in [("4", true), ("5", false), ("$7FFFFFFF", false)] {
+        let profile = Profile::SJASMPLUS_1_24_0;
+        let text = format!(" ds {count}\n");
+        let mut runner = Runner::new(
+            "main.asm",
+            &text,
+            Vec::new(),
+            |_: &str| None,
+            profile,
+            Defines::predefined(3, 0, 0),
+        )
+        .expect("a SjASMPlus profile");
+        let given = runner.next_line(&mut Plain).expect("a line");
+        let lowered = line(&given, &profile, Cpu::Z80, &Tight, &mut |_| None);
+        assert_eq!(lowered.is_ok(), fits, "{count}");
+    }
+}

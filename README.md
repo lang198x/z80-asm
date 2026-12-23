@@ -27,7 +27,9 @@ The first profile, **PasmoNext 0.1.3**, is complete. It is the assembler the
 198x curriculum builds with, and Asm198x reads all its PasmoNext source through
 this crate. The **SjASMPlus 1.24.0** profile lexes, parses and preprocesses,
 with a runner of its own for SjASMPlus's way of preprocessing as it reads. It
-is not yet supported: Asm198x's walk and byte gate for it come next. Further
+is not yet supported. Asm198x can assemble through it and matches every
+recorded verdict, but some forms SjASMPlus accepts are still refused, so
+Asm198x does not use it by default. Further
 dialects, such as sjasm, RASM, z88dk's z80asm
 and MACRO-80, follow once each has recorded verdicts. The plans are in
 [`docs/plans/`](docs/plans/).

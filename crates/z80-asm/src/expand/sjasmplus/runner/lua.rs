@@ -13,12 +13,20 @@
 //!   1.24.0 refuses it.
 //! - [`Runner::define_text`] and [`Runner::argument_text`] read a define
 //!   or a macro argument, and [`Runner::set_define`] sets a define.
+//! - [`Runner::calculate`] and [`Runner::label_value`] have the host evaluate
+//!   an expression or a label under the names in force, and
+//!   [`Runner::name_label`] names a label the script defines.
 //!
 //! Measured on SjASMPlus 1.24.0: the word after `LUA` is `PASS1`, `PASS2`,
 //! `PASS3` or `ALLPASS`, in capitals or in lower case, and `PASS3` if it is
 //! missing; any other word is an error, and the block still runs in the
 //! last pass. A source that ends inside a block is an error, and so is
 //! anything but a comment after `ENDLUA`.
+//!
+//! `INCLUDELUA` hands over a whole file as a block that runs in the first
+//! pass only. SjASMPlus looks for the file as `INCLUDE` does, ignores
+//! anything after its name, and never gives
+//! [`Warning::LuaMachineCode`] for it.
 //!
 //! [`Host::runs_lua`]: super::Host::runs_lua
 //! [`ActiveLine::lua`]: crate::expand::ActiveLine::lua
@@ -27,7 +35,9 @@ use std::rc::Rc;
 
 use lang198x_syntax::{FileId, Origin, Span, TextId};
 
-use super::{Frame, Parsed, RawLine, Runner, Source, made, nowhere};
+use super::{Frame, Host, Parsed, RawLine, Runner, Source, macros, made, nowhere};
+use crate::expand::sjasmplus::names;
+use crate::expand::sjasmplus::reader::{FileName, file_name};
 use crate::expand::sjasmplus::substitute::Value;
 use crate::expand::sjasmplus::traced::Traced;
 use crate::warning::Warning;
@@ -68,6 +78,7 @@ pub struct LuaBlock {
     first_line: u32,
     end: Span,
     acknowledged: bool,
+    path: Option<String>,
 }
 
 impl LuaBlock {
@@ -88,6 +99,14 @@ impl LuaBlock {
     #[must_use]
     pub const fn site(&self) -> Span {
         self.site
+    }
+
+    /// The path of the file `INCLUDELUA` read the script from, as the loader
+    /// was given it, or `None` for a `LUA` block, whose script is in the
+    /// file its [`site`](Self::site) is in.
+    #[must_use]
+    pub fn path(&self) -> Option<&str> {
+        self.path.as_deref()
     }
 
     /// The number of the script's first line in its file, counting from 1.
@@ -160,10 +179,45 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
                 first_line: raw.line + 1,
                 end: site,
                 acknowledged,
+                path: None,
             },
             parsed,
             physical: None,
         });
+    }
+
+    /// Runs `INCLUDELUA`, written at `site`: hands the file's text over as a
+    /// block that runs in the first pass only.
+    pub(super) fn include_lua(&mut self, parsed: &Parsed, site: Span) {
+        let at = parsed.keyword_end.unwrap_or(parsed.text.len());
+        let name: FileName = match file_name(parsed.text.rest(at)) {
+            Ok((name, _)) => name,
+            Err(message) => {
+                self.report(site, message);
+                return;
+            }
+        };
+        if name.written.contains('\\') {
+            self.warn(Some(site), Warning::Backslash(name.written.clone()));
+        }
+        let (path, text) = match self.reader.whole_file(&name) {
+            Ok(found) => found,
+            Err(shown) => {
+                self.report(site, format!("[INCLUDELUA] File doesn't exist: {shown}"));
+                return;
+            }
+        };
+        let block = LuaBlock {
+            pass: LuaPass::Pass1,
+            script: text.strip_prefix('\u{feff}').unwrap_or(&text).to_owned(),
+            site,
+            first_line: 1,
+            end: site,
+            acknowledged: true,
+            path: Some(path),
+        };
+        let line = self.active(parsed, false).with_lua(Rc::new(block));
+        self.queue.push_back(line);
     }
 
     /// Reads `raw` into the script being read, or ends it at `ENDLUA`,
@@ -189,7 +243,12 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
         };
         let after = start + "endlua".len();
         let rest = text[after..].trim_start();
-        block.end = raw.site;
+        // A body's line is placed by its call; `ENDLUA` itself is wanted.
+        let own = raw
+            .raw
+            .registered(&mut self.provenance)
+            .and_then(|line| line.anchor(0, line.len()));
+        block.end = own.unwrap_or(raw.site);
         block.acknowledged |=
             rest.starts_with(';') && crate::warning::silenced(&Warning::LuaMachineCode, rest);
         if !rest.is_empty() && !rest.starts_with(';') && !rest.starts_with("//") {
@@ -271,12 +330,14 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
     /// SjASMPlus's `_pc` and `_pl` do: `_pl` gives its line as it is, and
     /// `_pc` gives a line with no label, which is a line starting with a
     /// blank. Defines are substituted and a macro call runs, as for any
-    /// line. Take the line's expansion from [`next_line`](Self::next_line)
+    /// line. A line break in `text` is a blank, so what follows it is still
+    /// part of the line. Take the line's expansion from [`next_line`](Self::next_line)
     /// until it returns `None`, applying each line, before the script goes
     /// on.
     pub fn inject(&mut self, block: &LuaBlock, text: &str) {
+        let text = text.replace(['\n', '\r'], " ");
         let raw = RawLine {
-            raw: made(text, block.site),
+            raw: made(&text, block.site),
             line: block.first_line,
             size_tag: false,
             site: block.site,
@@ -303,6 +364,68 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             self.unfinished_structure();
         }
         self.lua_unfinished();
+    }
+
+    /// The value of the expression `text`, as `sj.calc` gives it: defines
+    /// and macro arguments are substituted, its names are read as those of a
+    /// line here are, and `host` evaluates it.
+    ///
+    /// # Errors
+    ///
+    /// The host's message, or one saying `text` is not a single expression.
+    /// SjASMPlus evaluates as much of such a text as it can read, or gives 0,
+    /// without an error; that is not supported.
+    pub fn calculate(
+        &mut self,
+        block: &LuaBlock,
+        text: &str,
+        host: &mut dyn Host,
+    ) -> Result<i64, String> {
+        let comments = self.comments;
+        let raw = made(text, block.site);
+        let substituted = self.substitute(&raw, block.first_line, host);
+        self.comments = comments;
+        self.evaluate_text(substituted.text.text(), host)
+    }
+
+    /// The value of the label `name`, as `sj.get_label` gives it: found as a
+    /// name on a line here is, with no define substituted. `host` evaluates
+    /// it.
+    ///
+    /// # Errors
+    ///
+    /// The host's message, or one saying `name` is not a label's name.
+    pub fn label_value(&mut self, name: &str, host: &mut dyn Host) -> Result<i64, String> {
+        if !is_label(name) {
+            return Err(invalid_label(name));
+        }
+        self.evaluate_text(name, host)
+    }
+
+    /// The full name of the label `name`, as `sj.insert_label` defines it. A
+    /// plain label becomes the one the local labels after it belong to, as
+    /// one on a line does. Nothing is defined: that is the host's part.
+    ///
+    /// # Errors
+    ///
+    /// A message saying `name` is not a label's name.
+    pub fn name_label(&mut self, name: &str) -> Result<String, String> {
+        if !is_label(name) {
+            return Err(invalid_label(name));
+        }
+        let defined = names::definition(name, &self.naming());
+        if defined.moves_last {
+            self.last_label.clone_from(&defined.name);
+        }
+        Ok(defined.name)
+    }
+
+    /// Has `host` evaluate `text`, one expression, under the names in force.
+    fn evaluate_text(&mut self, text: &str, host: &mut dyn Host) -> Result<i64, String> {
+        self.tell_names(host);
+        let expr = macros::whole_expression(text, self.profile)
+            .ok_or_else(|| format!("`{text}` is not one expression"))?;
+        host.evaluate(&expr)
     }
 
     /// The text of the define `name`, as `sj.get_define` reads it, or
@@ -339,4 +462,20 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
     pub fn set_define(&mut self, name: &str, value: &str) {
         self.defines.set(name, Value::Text(made(value, nowhere())));
     }
+}
+
+/// Whether `name` is a label's name: an identifier, perhaps with dots in it,
+/// after any `!`, `@` and `.` SjASMPlus reads before one.
+fn is_label(name: &str) -> bool {
+    let name = name.strip_prefix('!').unwrap_or(name);
+    let name = name.strip_prefix('@').unwrap_or(name);
+    let name = name.strip_prefix('.').unwrap_or(name);
+    name.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_')
+        && name.bytes().all(|b| {
+            b.is_ascii_alphanumeric() || matches!(b, b'_' | b'.' | b'?' | b'!' | b'#' | b'@')
+        })
+}
+
+fn invalid_label(name: &str) -> String {
+    format!("Invalid character at start of labelname: {name}")
 }

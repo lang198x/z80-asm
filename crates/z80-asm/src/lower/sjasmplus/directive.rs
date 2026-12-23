@@ -597,6 +597,9 @@ impl Lowering<'_> {
             ));
         }
         let count = usize::try_from(count).unwrap_or(usize::MAX);
+        if self.known.most_bytes().is_some_and(|most| count > most) {
+            return Err(self.problem("the block is over the byte budget"));
+        }
         let mut bytes = if init.is_empty() {
             Vec::new()
         } else {
