@@ -710,11 +710,11 @@ impl Parser<'_> {
     fn memory_read(&mut self) {
         self.builder.start_node(kinds::MEM_READ);
         self.bump();
-        if self
-            .next_ident()
-            .is_some_and(|word| self.profile.grammar.spells("b", word))
+        // The `b` counts only straight after the brace and before a blank:
+        // `{ba}`, `{b(1)}` and `{ b }` name labels.
+        if self.next_index() == Some(self.pos) && self.at_word(Some("b")) && self.word_breaks(false)
         {
-            self.bump_next();
+            self.bump();
         }
         self.expression();
         self.expect(kinds::R_BRACE, "expected `}`");
