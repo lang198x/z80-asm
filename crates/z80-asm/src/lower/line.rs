@@ -265,6 +265,16 @@ pub fn line(
         Some(named) => named,
         None => known,
     };
+    // `.2` in the first column is a label SjASMPlus refuses, where after a
+    // blank it repeats the line.
+    if profile.is_sjasmplus()
+        && let Some(name) = syntax.label().and_then(|label| label.name())
+        && let Some(rest) = name.text().strip_prefix('.')
+        && rest.starts_with(|c: char| c.is_ascii_digit())
+    {
+        let message = format!("Invalid character at start of labelname: {rest}");
+        return Err(at_line(line, Problem::at(syntax, message)));
+    }
     let label = syntax
         .label()
         .and_then(|label| label.name())

@@ -157,3 +157,98 @@ fn what_opt_cannot_read_is_refused() {
         assert!(run(program).is_err(), "{program}");
     }
 }
+
+#[test]
+fn b_reads_only_a_whole_operand_in_parentheses_as_memory() {
+    // `ParseExpressionMemAccess`: parentheses that close before the end of
+    // the operand only group.
+    for (line, bytes) in [
+        ("ld b,(5)+1", "0606"),
+        ("ld b,(5)*2", "060a"),
+        ("ld b,(1)+(2)", "0603"),
+        ("ld bc,(5)+1", "010600"),
+        ("add a,(5)+1", "c606"),
+        ("ld hl,(5)+1", "210600"),
+        ("ld (hl),(5)+1", "3606"),
+        ("ld (ix+1),(5)+1", "dd360106"),
+        ("cp (5)+1", "fe06"),
+        ("jp (5)", "c30500"),
+        ("call (5)", "cd0500"),
+        ("jr (0)", "18fe"),
+    ] {
+        assert_eq!(hex(&format!(" opt --syntax=b\n {line}\n")), bytes, "{line}");
+    }
+    for line in [
+        "ld b,((5)+1)",
+        "ld (hl),(5)",
+        "ld (ix+1),(5)",
+        "rst (8)",
+        "im (1)",
+        "bit (1),a",
+        "set (1),(ix+1),b",
+        "cp (5)",
+        "ld b,(5)-1,c,(6)",
+    ] {
+        refuses(
+            &format!(" opt --syntax=b\n {line}\n"),
+            "Illegal instruction (can't access memory)",
+        );
+    }
+}
+
+#[test]
+fn a_value_may_start_with_a_group_in_every_instruction() {
+    for (line, bytes) in [
+        ("jp (5)+1", "c30600"),
+        ("jp (5)+(6)", "c30b00"),
+        ("jp nz,(5)+1", "c20600"),
+        ("add a,((5))", "c605"),
+        ("in a,(5)+1", "db06"),
+        ("in a,5,a,6", "db05db06"),
+        ("in f,(c)", "ed70"),
+        ("in (c)", "ed70"),
+        ("in b,(c)", "ed40"),
+        ("out (c),0", "ed71"),
+        ("out 5,a", "d305"),
+        ("out (5)*2,a", "d30a"),
+    ] {
+        assert_eq!(hex(&format!(" {line}\n")), bytes, "{line}");
+    }
+    assert!(run(" jp (hl)+1\n").is_err());
+}
+
+#[test]
+fn next_instructions_take_a_value_in_parentheses() {
+    let next = |line: &str| hex(&format!(" opt --zxnext\n {line}\n"));
+    assert_eq!(next("add hl,(5)"), "ed340500");
+    assert_eq!(next("add hl,(5)+1"), "ed340600");
+    assert_eq!(next("add de,(5)"), "ed350500");
+    assert_eq!(next("nextreg (5),a"), "ed9205");
+}
+
+#[test]
+fn pairs_of_operands_are_an_instruction_each() {
+    for (line, bytes) in [
+        ("ld b,4,c,6", "06040e06"),
+        ("ld a,(hl),b,(hl)", "7e46"),
+        ("ld hl,5,de,6", "210500110600"),
+        ("ld bc,de,hl,bc", "424b6069"),
+        ("in b,(c),c,(c)", "ed40ed48"),
+        ("out (5),a,(6),a", "d305d306"),
+        ("nextreg 5,6,7,8", "ed910506ed910708"),
+        ("jp nz,1,z,2", "c20100ca0200"),
+        ("call nz,1,z,2", "c40100cc0200"),
+        ("jr nz,0,z,0", "20fe28fc"),
+        ("jp nz,1,2", "c20100c30200"),
+    ] {
+        assert_eq!(hex(&format!(" opt --zxnext\n {line}\n")), bytes, "{line}");
+    }
+    assert!(run(" ld a,b,c\n").is_err());
+}
+
+#[test]
+fn a_local_label_does_not_start_with_a_digit() {
+    refuses(".2 nop\n", "Invalid character at start of labelname: 2");
+    refuses(".2\n", "Invalid character at start of labelname: 2");
+    assert_eq!(hex(" .2 nop\n.x2 nop\n"), "000000");
+}

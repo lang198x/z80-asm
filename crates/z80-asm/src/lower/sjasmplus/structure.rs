@@ -15,17 +15,48 @@ use crate::expand::sjasmplus::structure::{self, Element, Filled, Structure, Widt
 use crate::profile::Profile;
 
 /// `deflab`: the structure's name is its size, and each member label,
-/// under the name, its offset.
+/// under the name, its offset. Each is marked as a structure's, which a
+/// symbol map shows apart from an `EQU`.
 pub(crate) fn defined(structure: &Structure) -> Lowered {
-    let size = Item {
-        label: Some(structure.name.clone()),
-        op: Some(Operation::Equ(Ir::Num(structure.size()))),
-    };
-    let members = structure.labels.iter().map(|(name, offset)| Item {
-        label: Some(format!("{}.{name}", structure.name)),
-        op: Some(Operation::Equ(Ir::Num(*offset))),
-    });
-    Lowered::of(std::iter::once(size).chain(members).collect())
+    let size = (structure.name.clone(), structure.size());
+    let members = structure
+        .labels
+        .iter()
+        .map(|(name, offset)| (format!("{}.{name}", structure.name), *offset));
+    let items = std::iter::once(size)
+        .chain(members)
+        .flat_map(|(name, value)| {
+            [
+                Item {
+                    label: Some(name.clone()),
+                    op: Some(Operation::Equ(Ir::Num(value))),
+                },
+                Item {
+                    label: None,
+                    op: Some(Operation::StructSymbol(name)),
+                },
+            ]
+        });
+    Lowered::of(items.collect())
+}
+
+/// `label` as the address `at`, wherever the line is: a label, not an
+/// `EQU`, so it has a page and a symbol map lists it with the labels.
+fn placed(label: String, at: Ir) -> [Item; 3] {
+    [
+        Item {
+            label: None,
+            op: Some(Operation::PseudoPc(Some(at))),
+        },
+        Item {
+            label: Some(label),
+            op: None,
+        },
+        Item {
+            label: None,
+            op: Some(Operation::PseudoPc(None)),
+        },
+    ]
 }
 
 /// An instance of `structure` on `line`, labelled `label`: the label and
@@ -64,15 +95,19 @@ pub(crate) fn instance(
                 });
             }
         }
-        items.push(Item {
-            label: Some(label.clone()),
-            op: designed.as_ref().map(|_| Operation::Equ(base.clone())),
-        });
-        for (name, offset) in &structure.labels {
+        if designed.is_some() {
+            items.extend(placed(label.clone(), base.clone()));
+        } else {
             items.push(Item {
-                label: Some(format!("{label}.{name}")),
-                op: Some(Operation::Equ(plus(base.clone(), *offset))),
+                label: Some(label.clone()),
+                op: None,
             });
+        }
+        for (name, offset) in &structure.labels {
+            items.extend(placed(
+                format!("{label}.{name}"),
+                plus(base.clone(), *offset),
+            ));
         }
     }
     if designed.is_some() {
