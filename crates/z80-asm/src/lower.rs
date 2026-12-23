@@ -21,7 +21,8 @@ mod sjasmplus;
 pub use expr::{Known, Place};
 pub use instruction::Quirk;
 pub use line::{
-    Definition, Item, Lowered, Message, Piece, Scope, Warning, expression, expression_in, line,
+    Definition, FileCommand, Item, Lowered, Message, OpenMode, Piece, Scope, Warning, expression,
+    expression_in, line,
 };
 
 /// Which instructions lowering accepts.
