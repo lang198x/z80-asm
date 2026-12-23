@@ -52,6 +52,59 @@ pub struct Lowered {
     /// goes with the [`PseudoPc`](Operation::PseudoPc) the line makes, and
     /// lasts until the block ends.
     pub displaced_page: Option<i64>,
+    /// What a SjASMPlus `OUTPUT` line, or one like it, does with the file
+    /// assembled bytes go to. It takes effect after the line's label.
+    pub file: Option<FileCommand>,
+}
+
+/// What a line does with the files SjASMPlus writes bytes to as it
+/// assembles them. Each byte goes to the open output file and the open tape
+/// block, whatever its address; an `ORG` writes nothing.
+#[derive(Clone)]
+#[non_exhaustive]
+pub enum FileCommand {
+    /// `OUTPUT`: closes the open file and opens this one.
+    Open {
+        /// The file, or `None` for the one named last. If none was, that is
+        /// the root source's name with `.out`.
+        name: Option<String>,
+        /// What happens to a file that exists.
+        mode: OpenMode,
+    },
+    /// `OUTEND`: closes the open file, if there is one.
+    Close,
+    /// `SIZE`: how long the open file, or the next, is to be. It is filled
+    /// with zeros when it closes, and longer than this is an error. -1 is
+    /// no size.
+    Size(Ir),
+    /// `FPOS`: where in the open file the next byte goes.
+    Seek {
+        /// The place, or how far to move.
+        to: Ir,
+        /// Whether `to` counts from the place now, not the file's start.
+        relative: bool,
+    },
+    /// `TAPOUT`: starts a tape block at the end of a file that exists.
+    OpenTape {
+        /// The file.
+        name: String,
+        /// The block's flag byte.
+        flag: Ir,
+    },
+    /// `TAPEND`: ends the open tape block, if there is one.
+    CloseTape,
+}
+
+/// What [`FileCommand::Open`] does with a file that exists.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum OpenMode {
+    /// Empties it: `t`, and when no mode is given.
+    Truncate,
+    /// Writes over it from its start: `r`.
+    Rewind,
+    /// Writes after its end: `a`.
+    Append,
 }
 
 /// What a `.WARNING` or `MESSAGE` line asks the assembler to say.
@@ -99,6 +152,7 @@ impl Lowered {
             message: None,
             warned: Vec::new(),
             displaced_page: None,
+            file: None,
         }
     }
 }
@@ -302,6 +356,7 @@ pub fn line(
         message: None,
         warned: Vec::new(),
         displaced_page: None,
+        file: None,
     };
     // SjASMPlus warns of a label named as an operator word.
     let keyword = |name: Option<&String>| {

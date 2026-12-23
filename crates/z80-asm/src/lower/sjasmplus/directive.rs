@@ -21,6 +21,7 @@ use crate::expand::sjasmplus::{Naming, names};
 use crate::kinds;
 use crate::profile::Profile;
 
+mod output;
 mod save;
 
 /// The most bytes, or values, one data line holds.
@@ -127,6 +128,9 @@ pub(crate) fn lower(
         // `dirDISP` and `dirENT`.
         "DISP" | "PHASE" | "TEXTAREA" => return lowering.displace(label, device),
         "ENT" | "DEPHASE" | "UNPHASE" | "ENDT" => return lowering.displaced(label),
+        word @ ("OUTPUT" | "OUTEND" | "SIZE" | "FPOS" | "TAPOUT" | "TAPEND") => {
+            return lowering.file_command(word, label);
+        }
         // `dirORG`: the line's label takes the address before it.
         "ORG" => return lowering.org(label),
         // `EQU` defines a name once; `DEFL` and `=` again and again.
