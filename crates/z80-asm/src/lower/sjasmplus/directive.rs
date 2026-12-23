@@ -23,6 +23,7 @@ use crate::profile::Profile;
 
 mod mmu;
 mod output;
+mod relocate;
 mod save;
 
 /// The most bytes, or values, one data line holds.
@@ -48,6 +49,7 @@ pub(crate) fn lower(
         operands: directive.operands().collect(),
     };
     let mut warned = Vec::new();
+    let mut fixed = Vec::new();
     let op = match keyword.trim_start_matches('.') {
         // `dirBYTE`, `dirDC` and `dirDZ`, through `getBytesWithCheck`.
         "DB" | "DEFB" | "DM" | "DEFM" | "BYTE" => lowering.bytes(0, Ending::None)?,
@@ -60,7 +62,7 @@ pub(crate) fn lower(
                 "ABYTEZ" => Ending::Zero,
                 _ => Ending::None,
             };
-            lowering.offset_bytes(ending, &mut warned)?
+            lowering.offset_bytes(ending, &mut warned, &mut fixed)?
         }
         // `dirWORD`, `dirDWORD` and `dirD24`.
         "DW" | "DEFW" | "WORD" => Operation::Words(lowering.values("DW/DEFW/WORD")?),
@@ -133,7 +135,16 @@ pub(crate) fn lower(
         // `EQU` defines a name once; `DEFL` and `=` again and again.
         "EQU" | "DEFL" | "=" => return lowering.assignment(keyword.trim_start_matches('.'), label),
         // `dirALIGN`.
-        "ALIGN" => lowering.align()?,
+        "ALIGN" => {
+            if !lowering.operands.is_empty() && known.place(Place::Relocating).is_some() {
+                warned.push(Warning::RelocatedAlign);
+            }
+            lowering.align()?
+        }
+        // `relocate.cpp`.
+        "RELOCATE_START" => return lowering.relocate_start(label),
+        "RELOCATE_END" => return lowering.relocate_end(label),
+        "RELOCATE_TABLE" => return lowering.relocate_table(label),
         // `dirENDS`: the runner reads a structure's `ENDS` itself, so one
         // reaching here has no `STRUCT` open. `STRUCT` never does.
         "ENDS" => {
@@ -205,6 +216,7 @@ pub(crate) fn lower(
     };
     Ok(Lowered {
         warned,
+        fixed,
         ..Lowered::of(vec![Item {
             label,
             op: Some(op),
@@ -486,7 +498,8 @@ impl Lowering<'_> {
             [address, page] => (address, Some(page)),
             _ => return Err(self.problem("Unexpected: ,")),
         };
-        let address = self.required(&self.value(address)?)?;
+        let given = self.value(address)?;
+        let address = self.required(&given)?;
         let page = match (page, device) {
             (None, _) => None,
             (Some(_), None) => {
@@ -518,6 +531,7 @@ impl Lowering<'_> {
         Ok(Lowered {
             warned,
             displaced_page: page,
+            displaces: Some(given),
             ..lowered
         })
     }
@@ -688,6 +702,7 @@ impl Lowering<'_> {
         &self,
         ending: Ending,
         warned: &mut Vec<Warning>,
+        fixed: &mut Vec<Ir>,
     ) -> Result<Operation, Problem> {
         let text = self.raw_text();
         let (offset, rest) = split_offset(&text, self.profile)
@@ -695,6 +710,7 @@ impl Lowering<'_> {
         let offset_ir = super::expr::lower(&offset, self.profile, self.known)?;
         let add = self.required(&offset_ir)?;
         warned.extend(truncated(add, 8));
+        fixed.push(offset_ir);
         let operands =
             reparse(&rest, self.profile).ok_or_else(|| self.problem("Expression expected"))?;
         Ok(Operation::Bytes(self.byte_list(

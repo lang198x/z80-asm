@@ -8,7 +8,7 @@ use super::{Cpu, Quirk, directive, instruction};
 use crate::ast::{self, Statement, View};
 use crate::expand::ActiveLine;
 use crate::expand::sjasmplus::structure::Use;
-use crate::expand::sjasmplus::{Naming, names};
+use crate::expand::sjasmplus::{Moved, Naming, names};
 use crate::kinds;
 use crate::profile::Profile;
 pub use crate::warning::Warning;
@@ -57,6 +57,38 @@ pub struct Lowered {
     pub file: Option<FileCommand>,
     /// The pages a SjASMPlus `MMU` line maps, after the line's label.
     pub mapping: Option<Mapping>,
+    /// What a SjASMPlus `RELOCATE_START`, `RELOCATE_END` or
+    /// `RELOCATE_TABLE` line does, after the line's label.
+    pub relocation: Option<Relocation>,
+    /// Values SjASMPlus uses as it reads the line, such as `ABYTE`'s offset.
+    /// One that moves with a relocated block gets
+    /// [`Warning::RelocationUnstable`].
+    pub fixed: Vec<Ir>,
+    /// The address a SjASMPlus `DISP` gives, as written. It must not move
+    /// with a relocated block.
+    pub displaces: Option<Ir>,
+    /// The statements, by number, that hold a structure member's default
+    /// and how it moved with the block the structure was defined in.
+    pub moving: Vec<(usize, Moved)>,
+}
+
+/// What a SjASMPlus relocation directive does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Relocation {
+    /// `RELOCATE_START`: from here on, labels move with the block.
+    Start {
+        /// Whether only the high byte of an address moves: `HIGH`.
+        high: bool,
+    },
+    /// `RELOCATE_END`.
+    End,
+    /// `RELOCATE_TABLE`: the addresses to change, in the empty
+    /// [`Words`](Operation::Words) the line lowers to.
+    Table {
+        /// What to take from each.
+        subtract: i64,
+    },
 }
 
 /// A label as SjASMPlus's `SIZEOF` sees it.
@@ -231,6 +263,10 @@ impl Lowered {
             displaced_page: None,
             file: None,
             mapping: None,
+            relocation: None,
+            fixed: Vec::new(),
+            displaces: None,
+            moving: Vec::new(),
         }
     }
 }
@@ -436,6 +472,10 @@ pub fn line(
         displaced_page: None,
         file: None,
         mapping: None,
+        relocation: None,
+        fixed: Vec::new(),
+        displaces: None,
+        moving: Vec::new(),
     };
     // SjASMPlus warns of a label named as an operator word.
     let keyword = |name: Option<&String>| {
@@ -488,6 +528,7 @@ pub fn line(
                         .collect();
                     Lowered {
                         warned,
+                        fixed: opcode_value(&instruction, profile, known),
                         ..Lowered::of(items)
                     }
                 })
@@ -673,3 +714,23 @@ fn at_line(line: &ActiveLine, problem: Problem) -> Diagnostic {
 
 #[cfg(test)]
 mod tests;
+
+/// The value an instruction's opcode holds: a bit's number, a restart's
+/// address or an interrupt mode, in a relocated block.
+fn opcode_value(instruction: &ast::Instruction, profile: &Profile, known: &dyn Known) -> Vec<Ir> {
+    let holds = instruction.mnemonic().is_some_and(|word| {
+        let word = word.text();
+        ["bit", "res", "set", "rst", "im"]
+            .iter()
+            .any(|held| word.eq_ignore_ascii_case(held))
+    });
+    if !holds || known.place(Place::Relocating).is_none() {
+        return Vec::new();
+    }
+    let first = instruction.operands().next();
+    first
+        .and_then(|operand| operand.expr())
+        .and_then(|expr| super::sjasmplus::expr::lower(&expr, profile, known).ok())
+        .into_iter()
+        .collect()
+}

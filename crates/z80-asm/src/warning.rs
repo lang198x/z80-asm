@@ -66,6 +66,15 @@ pub enum Warning {
     /// and not where its bytes go: `[displacedorg]`. An assembler gives it,
     /// after any [`FileOrg`](Self::FileOrg).
     DisplacedOrg,
+    /// A value in a relocated block that moves, but not as an address does:
+    /// `[reldiverts]`. An assembler gives it.
+    RelocationDiverts,
+    /// A value in a relocated block that moves where the machine code cannot
+    /// be corrected, such as in one byte: `[relunstable]`. An assembler gives
+    /// it.
+    RelocationUnstable,
+    /// An `ALIGN` with a value in a relocated block: `[relalign]`.
+    RelocatedAlign,
     /// A 48K `SAVESNA` that has to put its start address over the first two
     /// bytes of the screen, as the program used the stack SjASMPlus sets
     /// up: `[sna48]`. An assembler gives it, since it has the memory.
@@ -204,6 +213,9 @@ impl Warning {
             Self::ForwardReference(_) => Some("fwdref"),
             Self::FileOrg(_) => Some("fileorg"),
             Self::DisplacedOrg => Some("displacedorg"),
+            Self::RelocationDiverts => Some("reldiverts"),
+            Self::RelocationUnstable => Some("relunstable"),
+            Self::RelocatedAlign => Some("relalign"),
             Self::SnapshotOverwrites => Some("sna48"),
             Self::SnapshotPartial(_) => Some("sna128"),
             Self::OrgPage { .. } => Some("orgpage"),
@@ -262,6 +274,15 @@ impl Warning {
             }
             Self::DisplacedOrg => "ORG-address set inside displaced block, the physical address \
                                    is not modified, only displacement address"
+                .to_owned(),
+            Self::RelocationDiverts => "Expression can't be relocated by simple \"+offset\" \
+                                        mechanics, value diverts differently."
+                .to_owned(),
+            Self::RelocationUnstable => "Relocation makes one of the expressions unstable, \
+                                         resulting machine code is not relocatable"
+                .to_owned(),
+            Self::RelocatedAlign => "[ALIGN] inside relocation block: may become misaligned when \
+                                     relocated"
                 .to_owned(),
             Self::SnapshotOverwrites => "[SAVESNA] RAM <0x4000-0x4001> will be overwritten due to \
                                          48k snapshot imperfect format."

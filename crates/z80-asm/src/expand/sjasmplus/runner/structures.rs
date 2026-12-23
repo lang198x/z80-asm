@@ -28,9 +28,10 @@ use super::super::traced::Traced;
 use super::super::words::{
     identifier, is_blank, is_label_char, is_label_start, skip_blanks, word_at,
 };
-use super::{Host, Parsed, RawLine, Runner};
+use super::{Host, Moved, Parsed, RawLine, Runner};
 use crate::ast::{Line, Statement, View};
 use crate::expand::ActiveLine;
+use crate::warning::Warning;
 
 /// A structure whose members are being read.
 pub(super) struct Building {
@@ -74,6 +75,8 @@ const MEMBERS: &[(&str, Kind)] = &[
 struct Values {
     /// Each one's value, or `None` where nothing could be read.
     values: Vec<Option<i64>>,
+    /// How the first moves with a relocated block, if it does.
+    moves: Option<Moved>,
     /// Whether they parsed with nothing left over.
     clean: bool,
 }
@@ -157,7 +160,9 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             self.end_structure(raw, host);
             return;
         }
-        let text = self.substitute(&raw.raw, raw.line, host).text;
+        let substituted = self.substitute(&raw.raw, raw.line, host);
+        self.line_comment = substituted.line_comment;
+        let text = substituted.text;
         if text.is_empty() || self.building.as_ref().is_none_or(|b| b.structure.is_none()) {
             return;
         }
@@ -254,7 +259,24 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
         if let Some(bits) = bits {
             self.warn_truncated(site, default, bits);
         }
-        self.add(Member::Value { width, default });
+        // Only a word, or the high byte of one, can be corrected.
+        let moves = match (width, read.moves) {
+            (Width::Word, Some(Moved::Otherwise)) => {
+                self.warn(Some(site), Warning::RelocationDiverts);
+                None
+            }
+            (Width::Word, moves) | (Width::Byte, moves @ (None | Some(Moved::Page))) => moves,
+            (_, None) => None,
+            (_, Some(moves)) => {
+                self.warn(Some(site), Warning::RelocationUnstable);
+                (width == Width::Byte && moves == Moved::Address).then_some(moves)
+            }
+        };
+        self.add(Member::Value {
+            width,
+            default,
+            moves,
+        });
     }
 
     /// `BLOCK`, `DS`, `DEFS` or `#`: a length, then any fill byte.
@@ -376,14 +398,14 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             &embedded.members,
             &elements,
             true,
-            |expr, _| match host.evaluate(expr) {
-                Ok(value) => value,
+            |expr, _| match host.evaluate_member(expr) {
+                Ok(value) => (value.value(), value.moves),
                 Err(message) => {
                     problems.push(message);
-                    0
+                    (0, None)
                 }
             },
-            |default, _| default,
+            |default, _, moves| (default, moves),
         );
         for message in problems.into_iter().chain(filled.problems) {
             self.report(site, message);
@@ -413,7 +435,8 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
                 Filled::Block { len, fill } => Member::Block { len, fill },
                 Filled::Value { width, value } => Member::Value {
                     width,
-                    default: value,
+                    default: value.0,
+                    moves: value.1,
                 },
                 Filled::Text(bytes) => Member::Text(bytes),
                 Filled::Open => Member::Open,
@@ -546,6 +569,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
         if rest >= text.len() || at_comment(text.bytes(), rest) {
             return Values {
                 values: Vec::new(),
+                moves: None,
                 clean: true,
             };
         }
@@ -555,6 +579,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
         let Some(parsed) = self.parse(line) else {
             return Values {
                 values: Vec::new(),
+                moves: None,
                 clean: false,
             };
         };
@@ -563,10 +588,16 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             _ => Vec::new(),
         };
         let mut values = Vec::new();
+        let mut moves = None;
         self.tell_names(host);
         for operand in operands {
-            let value = match operand.expr().map(|expr| host.evaluate(&expr)) {
-                Some(Ok(value)) => Some(value),
+            let value = match operand.expr().map(|expr| host.evaluate_member(&expr)) {
+                Some(Ok(value)) => {
+                    if values.is_empty() {
+                        moves = value.moves;
+                    }
+                    Some(value.value())
+                }
                 Some(Err(message)) => {
                     self.report(site, message);
                     Some(0)
@@ -577,6 +608,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
         }
         Values {
             values,
+            moves,
             clean: parsed.problems.is_empty(),
         }
     }

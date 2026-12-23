@@ -11,6 +11,7 @@ fn hitbox() -> Vec<Member> {
         .map(|default| Member::Value {
             width: Width::Byte,
             default,
+            moves: None,
         })
         .collect()
 }
@@ -21,6 +22,7 @@ fn out() -> Vec<Member> {
     let byte = |default| Member::Value {
         width: Width::Byte,
         default,
+        moves: None,
     };
     vec![
         byte(1),
@@ -49,7 +51,7 @@ fn filled(members: &[Member], initialiser: &str) -> (Vec<String>, Vec<String>) {
         &elements(initialiser),
         false,
         |expr, _| expr.syntax().text().trim().to_owned(),
-        |default, _| default.to_string(),
+        |default, _, _| default.to_string(),
     );
     let values = fill
         .members
@@ -142,6 +144,7 @@ fn text_takes_its_default_and_notes_bytes_given() {
         Member::Value {
             width: Width::Byte,
             default: 7,
+            moves: None,
         },
     ];
     let fill = fill(
@@ -149,7 +152,7 @@ fn text_takes_its_default_and_notes_bytes_given() {
         &elements("{ {9}, 3 }"),
         false,
         |expr, _| expr.syntax().text().trim().to_owned(),
-        |default, _| default.to_string(),
+        |default, _, _| default.to_string(),
     );
     assert!(fill.text_given);
     assert_eq!(
@@ -174,12 +177,14 @@ fn sizes_follow_the_widths() {
             Member::Value {
                 width: Width::D24,
                 default: 0,
+                moves: None,
             },
             Member::Text(vec![0; 3]),
             Member::Open,
             Member::Value {
                 width: Width::Dword,
                 default: 0,
+                moves: None,
             },
             Member::Close,
         ],

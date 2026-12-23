@@ -10,6 +10,7 @@ use std::rc::Rc;
 
 use lang198x_syntax::{SyntaxElement, SyntaxKind, SyntaxNode};
 
+use super::Moved;
 use crate::ast::{Expr, Operand, View};
 use crate::kinds;
 
@@ -79,6 +80,8 @@ pub(crate) enum Member {
         width: Width,
         /// What it holds when an instance gives no value.
         default: i64,
+        /// How that moves with a relocated block, if it does.
+        moves: Option<Moved>,
     },
     /// `TEXT`: bytes an instance takes as they are.
     Text(Vec<u8>),
@@ -144,6 +147,11 @@ pub(crate) enum Element {
     Equals,
     /// Anything else, which no value starts with.
     Other,
+}
+
+/// Whether an instance with `elements` has an address after `=`.
+pub(crate) fn is_placed(elements: &[Element]) -> bool {
+    matches!(elements.first(), Some(Element::Equals))
 }
 
 /// The name a structure instance uses, as written, with any `@`, and its
@@ -233,7 +241,7 @@ pub(crate) fn fill<V>(
     elements: &[Element],
     copying: bool,
     mut value: impl FnMut(&Expr, Width) -> V,
-    default: impl Fn(i64, Width) -> V,
+    default: impl Fn(i64, Width, Option<Moved>) -> V,
 ) -> Fill<V> {
     let mut filled = Vec::new();
     let mut problems = Vec::new();
@@ -273,13 +281,17 @@ pub(crate) fn fill<V>(
                 len: *len,
                 fill: *fill,
             }),
-            Member::Value { width, default: d } => {
+            Member::Value {
+                width,
+                default: d,
+                moves,
+            } => {
                 let given = match elements.get(at) {
                     Some(Element::Value(expr)) => {
                         at += 1;
                         value(expr, *width)
                     }
-                    _ => default(*d, *width),
+                    _ => default(*d, *width, *moves),
                 };
                 filled.push(Filled::Value {
                     width: *width,

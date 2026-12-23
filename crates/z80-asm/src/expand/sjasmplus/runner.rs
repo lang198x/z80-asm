@@ -87,6 +87,18 @@ pub trait Host {
             .map(|value| Evaluated::new(value, false))
     }
 
+    /// Evaluates `expr`, a structure member's default, and says how it moves
+    /// with a relocated block. A host that does not relocate keeps the
+    /// default, [`evaluate`](Self::evaluate).
+    ///
+    /// # Errors
+    ///
+    /// As [`evaluate`](Self::evaluate).
+    fn evaluate_member(&mut self, expr: &Expr) -> Result<Evaluated, String> {
+        self.evaluate(expr)
+            .map(|value| Evaluated::new(value, false))
+    }
+
     /// Evaluates `expr`, a `DEFARRAY` index, or returns `None` if it has no
     /// value yet, as when a label it uses is defined further on. SjASMPlus
     /// then leaves the array's name as written.
@@ -144,6 +156,19 @@ pub struct Evaluated {
     /// SjASMPlus refuses such a count, though it still uses the value, and
     /// stops a `WHILE` whose condition has one.
     pub(crate) forward: bool,
+    /// How the value moves with a relocated block, if it does.
+    pub(crate) moves: Option<Moved>,
+}
+
+/// How a value changes when a SjASMPlus `RELOCATE_START` block moves.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Moved {
+    /// As an address in the block does.
+    Address,
+    /// As the high byte of one does, in a `HIGH` block.
+    Page,
+    /// In some other way, which no table can correct.
+    Otherwise,
 }
 
 impl Evaluated {
@@ -151,7 +176,18 @@ impl Evaluated {
     /// this pass.
     #[must_use]
     pub const fn new(value: i64, forward: bool) -> Self {
-        Self { value, forward }
+        Self {
+            value,
+            forward,
+            moves: None,
+        }
+    }
+
+    /// The same value, which moves with a relocated block as `moves` says.
+    #[must_use]
+    pub const fn with_moves(mut self, moves: Option<Moved>) -> Self {
+        self.moves = moves;
+        self
     }
 
     /// Returns the value.
@@ -1141,6 +1177,14 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
         } else {
             self.instance_of(&parsed.line)
         };
+        // An assignment, and the address after a structure's `=`, are read
+        // under the label before the line. Any other value is read under the
+        // line's own.
+        let assigns = assigns(&parsed.line);
+        let placed = instance.is_some()
+            && super::structure::instance(parsed.line.syntax())
+                .is_some_and(|(_, elements)| super::structure::is_placed(&elements));
+        let before = (placed || assigns).then(|| self.last_label.clone());
         if let Some(written) = parsed.line.label().and_then(|label| label.name()) {
             if names::is_temporary(written.text()) {
                 *self.temporary.entry(written.text().to_owned()).or_default() += 1;
@@ -1152,6 +1196,13 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             }
         }
         let line = self.active(parsed, label_only);
+        let line = match before {
+            Some(last_label) => line.with_naming(Rc::new(Naming {
+                last_label,
+                ..self.naming()
+            })),
+            None => line,
+        };
         let line = match instance {
             Some(structure) => line.with_structure(super::structure::Use::Instance(structure)),
             None => line,
@@ -1382,6 +1433,12 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             .map(|&(device, ramtop)| GlobalDevice { device, ramtop })
     }
 
+    /// Sets what `__WARNINGS__` stands for from the next line on. The
+    /// assembler keeps the count, as it gives warnings of its own.
+    pub fn set_warning_count(&mut self, count: u32) {
+        self.defines.define("__WARNINGS__", &count.to_string());
+    }
+
     /// Sets `device` before the pass begins, as the pass before's
     /// [`global_device`](Self::global_device) asks.
     pub fn set_global_device(&mut self, device: GlobalDevice) {
@@ -1537,6 +1594,24 @@ impl Defines {
     /// any value it had. Use `1` for `-Dname` alone.
     pub fn define(&mut self, name: &str, value: &str) {
         self.set(name, Value::Text(made(value, nowhere())));
+    }
+}
+
+/// Whether `line` gives its label a value: `EQU`, `DEFL` or `=`.
+fn assigns(line: &Line) -> bool {
+    let Some(Statement::Directive(directive)) = line.statement() else {
+        return false;
+    };
+    match directive.keyword() {
+        Some(word) => ["equ", "defl"].contains(
+            &word
+                .text()
+                .trim_start_matches('.')
+                .to_ascii_lowercase()
+                .as_str(),
+        ),
+        // `=` is no word, and no other directive has none.
+        None => true,
     }
 }
 

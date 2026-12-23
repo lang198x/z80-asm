@@ -42,11 +42,13 @@ impl Host for TestHost {
             return Ok(Evaluated {
                 value,
                 forward: true,
+                moves: None,
             });
         }
         self.evaluate(expr).map(|value| Evaluated {
             value,
             forward: false,
+            moves: None,
         })
     }
 
@@ -70,17 +72,20 @@ impl Host for TestHost {
             return Ok(Evaluated {
                 value,
                 forward: false,
+                moves: None,
             });
         }
         if let Some(&value) = self.forward.get(&text) {
             return Ok(Evaluated {
                 value,
                 forward: true,
+                moves: None,
             });
         }
         self.evaluate(expr).map(|value| Evaluated {
             value,
             forward: false,
+            moves: None,
         })
     }
 
