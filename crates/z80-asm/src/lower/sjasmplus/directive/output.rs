@@ -10,6 +10,7 @@ use super::super::super::{FileCommand, Lowered, OpenMode};
 use super::super::warnings::fix_slashes;
 use super::{Lowering, label_only};
 use crate::ast::View;
+use crate::expand::sjasmplus::devices::Device;
 
 impl Lowering<'_> {
     /// The line `word` starts, with its `label`.
@@ -69,6 +70,48 @@ impl Lowering<'_> {
         Ok(Lowered {
             warned,
             file: Some(command),
+            ..label_only(label)
+        })
+    }
+
+    /// `SAVESNA "file"[,start]`, for the Spectrums with 16K slots.
+    ///
+    /// A comma with nothing after it makes SjASMPlus write no file and say
+    /// nothing, so it is refused here rather than lose the snapshot.
+    pub(super) fn save_sna(
+        &self,
+        label: Option<String>,
+        device: Option<&Device>,
+    ) -> Result<Lowered, Problem> {
+        let Some(device) = device else {
+            return Err(
+                self.problem("SAVESNA only allowed in real device emulation mode (See DEVICE)")
+            );
+        };
+        if !device.name.starts_with("ZXSPECTRUM") || device.name == "ZXSPECTRUMNEXT" {
+            return Err(self.problem("[SAVESNA] Device must be ZXSPECTRUM48 or ZXSPECTRUM128."));
+        }
+        let (name, rest) = self.file_name()?;
+        let start = match rest.strip_prefix(',').map(str::trim) {
+            None => None,
+            Some("") => return Err(self.problem("[SAVESNA] Missing start address")),
+            Some(start) => match start.split_once(',') {
+                Some((_, extra)) => return Err(self.problem(format!("Unexpected: ,{extra}"))),
+                None => Some(self.expression_text(start)?),
+            },
+        };
+        if start
+            .as_ref()
+            .and_then(|start| self.fold(start))
+            .is_some_and(|start| start < 0)
+        {
+            return Err(self.problem("[SAVESNA] Negative values are not allowed"));
+        }
+        let mut warned = Vec::new();
+        let name = fix_slashes(name, true, &mut warned);
+        Ok(Lowered {
+            warned,
+            file: Some(FileCommand::Snapshot { name, start }),
             ..label_only(label)
         })
     }

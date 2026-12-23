@@ -129,6 +129,8 @@ pub(crate) fn lower(
         // `dirDISP` and `dirENT`.
         "DISP" | "PHASE" | "TEXTAREA" => return lowering.displace(label, device),
         "ENT" | "DEPHASE" | "UNPHASE" | "ENDT" => return lowering.displaced(label),
+        // `dirSAVESNA`.
+        "SAVESNA" => return lowering.save_sna(label, device),
         word @ ("OUTPUT" | "OUTEND" | "SIZE" | "FPOS" | "TAPOUT" | "TAPEND") => {
             return lowering.file_command(word, label);
         }

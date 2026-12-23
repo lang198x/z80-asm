@@ -30,6 +30,7 @@ fn commands(program: &str) -> (Vec<String>, Vec<Warning>) {
             FileCommand::Seek { to, relative } => format!("seek {} {relative}", value(&to)),
             FileCommand::OpenTape { name, flag } => format!("tape {name} {}", value(&flag)),
             FileCommand::CloseTape => "end tape".to_owned(),
+            FileCommand::Snapshot { name, .. } => format!("snapshot {name}"),
         }));
     }
     (made, warned)

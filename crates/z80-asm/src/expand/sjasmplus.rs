@@ -22,7 +22,7 @@ mod substitute;
 mod traced;
 mod words;
 
-pub use runner::{Evaluated, GlobalDevice, Host, LuaBlock, LuaPass, Names, Runner};
+pub use runner::{Evaluated, GlobalDevice, Host, LuaBlock, LuaPass, Names, OpenDevice, Runner};
 pub use substitute::Defines;
 
 /// What SjASMPlus names a line's labels and references by, as the runner

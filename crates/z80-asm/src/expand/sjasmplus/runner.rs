@@ -229,6 +229,17 @@ struct Frame {
 #[derive(Debug, Clone)]
 pub struct Names(#[cfg_attr(not(feature = "ir"), allow(dead_code))] pub(crate) Rc<Naming>);
 
+/// A device a SjASMPlus program has open: see [`Runner::open_device`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct OpenDevice {
+    /// Its number among those made this pass, from 0.
+    pub number: usize,
+    /// Its RAMTOP: -1 for memory left blank, or 0 for a device that keeps
+    /// none, which is any but a Spectrum before the Next.
+    pub ramtop: i64,
+}
+
 /// A device set before a pass begins, because the pass before ran one
 /// `DEVICE` line only: see [`Runner::global_device`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -365,6 +376,8 @@ pub struct Runner<L> {
     /// SjASMPlus's `Devices` list keeps them: a name finds one only as its
     /// ID is written, in capitals.
     opened: Vec<(&'static super::devices::Device, i64)>,
+    /// Which of those is open.
+    open: Option<usize>,
     /// How many `DEVICE` lines have run this pass, SjASMPlus's
     /// `deviceDirectivesCount`.
     device_lines: usize,
@@ -440,6 +453,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             syntax: super::Syntax::default(),
             device: None,
             opened: Vec::new(),
+            open: None,
             device_lines: 0,
             global_device: None,
             syntax_stack: Vec::new(),
@@ -1238,6 +1252,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             Named::Device(device) => device,
             Named::None => {
                 self.device = None;
+                self.open = None;
                 return;
             }
             Named::Unknown => return,
@@ -1257,8 +1272,15 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
         let site = self.whole(parsed);
         let current = self.device.map(|device| device.name);
         if current != Some(written.as_str()) {
-            if let Some(&(found, _)) = self.opened.iter().find(|(made, _)| made.name == written) {
-                self.device = Some(found);
+            // The name is compared as written, and kept in capitals, so one
+            // in small letters always makes a device afresh.
+            let made = self
+                .opened
+                .iter()
+                .position(|(made, _)| made.name == written);
+            if let Some(found) = made {
+                self.device = Some(self.opened[found].0);
+                self.open = Some(found);
             } else {
                 // Only the Spectrums keep a RAMTOP.
                 let spectrum = device.name.starts_with("ZXSPECTRUM") && !device.is_next();
@@ -1276,23 +1298,26 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
                 };
                 self.opened.push((device, kept));
                 self.device = Some(device);
+                self.open = Some(self.opened.len() - 1);
             }
         }
-        let kept = self
-            .device
-            .and_then(|device| {
-                self.opened
-                    .iter()
-                    .rev()
-                    .find(|(made, _)| made.name == device.name)
-            })
-            .map_or(0, |&(_, kept)| kept);
+        let kept = self.open_device().map_or(0, |open| open.ramtop);
         if ramtop != 0 && kept != 0 && ramtop != kept {
             self.warn(Some(site), Warning::DevRamtop);
         }
         if self.device.is_some_and(|device| device.is_next()) {
             self.turn_on_next();
         }
+    }
+
+    /// Which device is open, after the line [`next_line`](Self::next_line)
+    /// gave last. A `DEVICE` line may open one made before, whose memory and
+    /// pages are as they were left, or make one of the same name afresh.
+    #[must_use]
+    pub fn open_device(&self) -> Option<OpenDevice> {
+        let number = self.open?;
+        let &(_, ramtop) = self.opened.get(number)?;
+        Some(OpenDevice { number, ramtop })
     }
 
     /// The device to set before the next pass begins, if this pass ran one
@@ -1312,6 +1337,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
         self.global_device = Some(device);
         self.device = Some(device.device);
         self.opened = vec![(device.device, device.ramtop)];
+        self.open = Some(0);
         if device.device.is_next() {
             self.turn_on_next();
         }
