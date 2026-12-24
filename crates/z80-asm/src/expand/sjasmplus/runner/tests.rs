@@ -381,18 +381,55 @@ fn ifused_asks_the_host() {
         used: vec!["lbl".to_owned()],
         ..TestHost::default()
     };
-    let text = " IFUSED lbl\n db 1\n ENDIF\n IFNUSED lbl\n db 2\n ENDIF\n IFUSED\n db 3\n ENDIF\n";
+    let text = " IFUSED lbl\n db 1\n ENDIF\n IFNUSED lbl\n db 2\n ENDIF\n";
     let run = run_files(&[("main.asm", text)], &mut host);
     assert_eq!(run.lines, ["db 1"]);
-    assert_eq!(
-        host.asked,
-        [Some("lbl".to_owned()), Some("lbl".to_owned()), None]
-    );
+    assert_eq!(host.asked, vec![Some("lbl".to_owned()); 2]);
+    for (text, problem) in [
+        (
+            " IFUSED\n ENDIF\n",
+            "[IFUSED/IFNUSED] no label defined ahead",
+        ),
+        (
+            " IFUSED 5\n ENDIF\n",
+            "Invalid character at start of labelname: 5",
+        ),
+        (
+            " IFUSED !\n ENDIF\n",
+            "Invalid character at start of labelname: ",
+        ),
+    ] {
+        let run = run_files(&[("main.asm", text)], &mut TestHost::default());
+        assert_eq!(run.problems[0], problem, "{text}");
+    }
     let run = run_files(
         &[("main.asm", " IFUSED a b\n ENDIF\n")],
         &mut TestHost::default(),
     );
     assert_eq!(run.problems[0], "IFUSED takes one label");
+}
+
+#[test]
+fn ifused_asks_by_the_full_name() {
+    // The last label is any but a `DEFL`, a local one or a macro's too.
+    let text = " MODULE M\nmain:\n.loc:\n IFUSED\n ENDIF\n IFUSED .loc\n ENDIF\n IFUSED main\n \
+                ENDIF\n IFUSED @main\n ENDIF\n ENDMODULE\nv = 1\n IFUSED\n ENDIF\nmac MACRO\n \
+                ENDM\n IFUSED\n ENDIF\nx: IFUSED\n ENDIF\n";
+    let mut host = TestHost::default();
+    run_files(&[("main.asm", text)], &mut host);
+    let asked: Vec<_> = host.asked.iter().flatten().map(String::as_str).collect();
+    assert_eq!(
+        asked,
+        [
+            "M.main.loc",
+            "M.main.loc",
+            "M.main",
+            "main",
+            "M.main.loc",
+            "mac",
+            "x"
+        ]
+    );
 }
 
 #[test]

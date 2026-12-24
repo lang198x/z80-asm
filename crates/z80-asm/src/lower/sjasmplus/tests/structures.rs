@@ -95,6 +95,8 @@ fn built_warned(program: &str) -> Result<Built, String> {
                         bytes.extend(&value(v)?.to_le_bytes()[..usize::from(*width)]);
                     }
                 }
+                // Raw output holds zeros for reserved space.
+                Some(Operation::Reserve(count)) => bytes.resize(bytes.len() + count, 0),
                 Some(Operation::PseudoPc(at)) => placed = at.as_ref().map(value).transpose()?,
                 Some(Operation::Equ(_) | Operation::StructSymbol(_) | Operation::Assert { .. })
                 | None => {}
