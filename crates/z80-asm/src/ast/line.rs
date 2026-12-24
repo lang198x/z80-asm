@@ -71,6 +71,13 @@ impl Label {
         token(&self.0, kinds::IDENT).or_else(|| token(&self.0, kinds::NUMBER))
     }
 
+    /// Whether SjASMPlus's `!` comes before the name, so that the label does
+    /// not become the one later `.local` names go under.
+    #[must_use]
+    pub fn is_quiet(&self) -> bool {
+        token(&self.0, kinds::BANG).is_some()
+    }
+
     /// Returns the colon after the name, if it was written.
     #[must_use]
     pub fn colon(&self) -> Option<SyntaxToken> {
