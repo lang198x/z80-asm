@@ -207,3 +207,38 @@ fn disp_opens_a_block_and_ent_closes_it() {
         ));
     }
 }
+
+#[test]
+fn ns_and_s_are_conditions_for_all_but_jr() {
+    assert_eq!(
+        hex(" ret ns\n ret s\n jp ns,1\n JP S,1\n call ns,1\n call s,1\n"),
+        "f0f8f20100fa0100f40100fc0100"
+    );
+    assert!(run(" jr s,$\n").is_err());
+}
+
+/// `Hl` is a label, as SjASMPlus reads a register only in one case.
+#[test]
+fn a_register_in_mixed_case_is_a_label() {
+    for line in ["ld Hl,1", "push Af", "inc Bc", "ret Nz", "ex Af,af'"] {
+        let source = format!(" {line}\n");
+        assert!(run(&source).is_err(), "{line}");
+    }
+    assert_eq!(hex(" LD HL,1\n ld hl,1\n"), "210100210100");
+}
+
+#[test]
+fn cspects_watched_ranges_need_its_option() {
+    assert_eq!(
+        hex(" opt --zxnext=cspect\n setbrk $11,$4567,$ABCD\n clrbrk $22,$5678,$BCDE\n"),
+        "ed01116745cdabed02227856debc"
+    );
+    refuses(
+        " opt --zxnext\n setbrk 1,2,3\n",
+        "[SETBRK] fake instruction \"setbrk\" must be specifically enabled by --zxnext=cspect option",
+    );
+    refuses(
+        " opt --zxnext=cspect\n clrbrk 1,2\n",
+        "[CLRBRK] syntax: CLRBRK <type>, <start_address>, <end_address>",
+    );
+}

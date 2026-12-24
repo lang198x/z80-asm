@@ -1,0 +1,2 @@
+- **SjASMPlus labels that look like registers.** `Hl`, `Bc` or `Nz` is a label: SjASMPlus reads a register or condition only in capitals or in small letters. `ld hl,Hl` was assembled as if it named the register. (PRLINK)
+- **SjASMPlus `RET S` and `RET NS`.** They lost their condition, and are now `RET M` and `RET P`. (PRLINK)

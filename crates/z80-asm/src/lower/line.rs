@@ -52,6 +52,8 @@ pub struct Lowered {
     /// goes with the [`PseudoPc`](Operation::PseudoPc) the line makes, and
     /// lasts until the block ends.
     pub displaced_page: Option<i64>,
+    /// The page a SjASMPlus `EQU value,page` gives its label.
+    pub label_page: Option<i64>,
     /// What a SjASMPlus `OUTPUT` line, or one like it, does with the file
     /// assembled bytes go to. It takes effect after the line's label.
     pub file: Option<FileCommand>,
@@ -571,6 +573,7 @@ impl Lowered {
             message: None,
             warned: Vec::new(),
             displaced_page: None,
+            label_page: None,
             file: None,
             mapping: None,
             relocation: None,
@@ -779,6 +782,7 @@ pub fn line(
         message: None,
         warned: Vec::new(),
         displaced_page: None,
+        label_page: None,
         file: None,
         mapping: None,
         relocation: None,
