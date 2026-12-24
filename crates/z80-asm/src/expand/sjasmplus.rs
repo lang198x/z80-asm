@@ -78,6 +78,9 @@ pub(crate) struct Syntax {
     /// Whether the CSpect emulator's `break` and `exit` are on too,
     /// `--zxnext=cspect`.
     pub(crate) cspect: bool,
+    /// Whether instructions, directives and registers count in any case,
+    /// `i`.
+    pub(crate) any_case: bool,
     /// Whether every warning is an error, `w`.
     pub(crate) warnings_as_errors: bool,
     /// Whether a define or argument replaces only a whole name, not the

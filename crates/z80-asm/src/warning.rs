@@ -190,6 +190,20 @@ pub enum Warning {
     /// throws away: `1.5` is 1. The text is the line's code from the
     /// number on.
     DecimalPart(String),
+    /// A number whose decimal part is zero: `1.0`. SjASMPlus gives it only
+    /// where [`WarningSwitches`] turn it on. The text is the line's code
+    /// from the number on.
+    ZeroDecimalPart(String),
+    /// An `LD` that reads memory at an address below 256, as `ld a,(5)`
+    /// does. SjASMPlus gives it only where [`WarningSwitches`] turn it on.
+    /// The number is the address.
+    LowMemory(u8),
+    /// A `SAVENEX` stack over bytes that are not zero: `[nexstack]`. An
+    /// assembler gives it, since it has the memory.
+    NexStack,
+    /// SjASMPlus's `OPT -Wname` for a name that is no warning's. The text is
+    /// the name.
+    UnknownSwitch(String),
     /// A SjASMPlus label named as one of its operator words, such as
     /// `low` or `XOR`. The text is the label's full name.
     OpKeyword(String),
@@ -243,6 +257,9 @@ impl Warning {
             Self::Fake(_) => Some("fake"),
             Self::Out0 => Some("out0"),
             Self::DecimalPart(_) => Some("decimaln"),
+            Self::ZeroDecimalPart(_) => Some("decimalz"),
+            Self::LowMemory(_) => Some("rdlow"),
+            Self::NexStack => Some("nexstack"),
             Self::ForwardReference(_) => Some("fwdref"),
             Self::FileOrg(_) => Some("fileorg"),
             Self::DisplacedOrg => Some("displacedorg"),
@@ -417,7 +434,18 @@ impl Warning {
             Self::QuestionName(rest) => {
                 format!("?<symbol> operator is deprecated and will be removed in v2.x: {rest}")
             }
-            Self::DecimalPart(rest) => format!("decimal part is ignored: {rest}"),
+            Self::DecimalPart(rest) | Self::ZeroDecimalPart(rest) => {
+                format!("decimal part is ignored: {rest}")
+            }
+            Self::LowMemory(address) => {
+                format!("Reading memory at low address: {address}")
+            }
+            Self::NexStack => "[SAVENEX] non-zero data are in stackAddress area, may get \
+                               overwritten by NEXLOAD"
+                .to_owned(),
+            Self::UnknownSwitch(name) => format!("unknown warning id in -W option: {name}")
+                .trim_end()
+                .to_owned(),
             Self::Misaligned { name, align, by } => format!(
                 "Struct {name} did use ALIGN {align} in definition, but here it is misaligned by \
                  {by} bytes"
@@ -440,15 +468,90 @@ impl Warning {
     }
 }
 
-/// Whether `comment` silences `warning`, as SjASMPlus's `suppressedById`
-/// reads it: the warning's name then `-ok` anywhere in it, in that case,
-/// as in `; out0-ok`. For `fake`, the name alone is enough.
-pub(crate) fn silenced(warning: &Warning, comment: &str) -> bool {
-    let Some(id) = warning.id() else {
-        return false;
-    };
-    if id == "fake" {
-        return comment.contains(id);
+/// The names SjASMPlus's `-W` switches, in its order, but for `fake`, which
+/// is a syntax option, and `all`.
+const SWITCHED: [&str; 29] = [
+    "noramtop",
+    "devramtop",
+    "fileorg",
+    "displacedorg",
+    "orgpage",
+    "fwdref",
+    "luamc",
+    "nexstack",
+    "sna48",
+    "sna128",
+    "trdext",
+    "trdext3",
+    "trdextb",
+    "trddup",
+    "relalign",
+    "rdlow",
+    "reldiverts",
+    "relunstable",
+    "dispmempage",
+    "bpfile",
+    "sldswap",
+    "out0",
+    "backslash",
+    "opkeyword",
+    "behost",
+    "decimalz",
+    "decimaln",
+    "shortblock",
+    "emptystr",
+];
+
+/// Which of SjASMPlus's named warnings are given, as `OPT -W` leaves them:
+/// all but `rdlow` and `decimalz` at first. They hold for the whole
+/// program, whatever `OPT push`, `pop` and `reset` do, and each pass starts
+/// with what the last one left.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WarningSwitches(u32);
+
+impl Default for WarningSwitches {
+    fn default() -> Self {
+        let mut switches = Self::every(true);
+        switches.set("rdlow", false);
+        switches.set("decimalz", false);
+        switches
     }
-    comment.contains(&format!("{id}-ok"))
+}
+
+impl WarningSwitches {
+    /// Every switch `on`, as `-Wall` and `-Wno-all` leave them.
+    pub(crate) const fn every(on: bool) -> Self {
+        Self(if on { u32::MAX } else { 0 })
+    }
+
+    /// Turns the warning called `name` on or off; false if there is none.
+    pub(crate) fn set(&mut self, name: &str, on: bool) -> bool {
+        let Some(bit) = SWITCHED.iter().position(|known| *known == name) else {
+            return false;
+        };
+        if on {
+            self.0 |= 1 << bit;
+        } else {
+            self.0 &= !(1 << bit);
+        }
+        true
+    }
+
+    /// Whether these switches or `comment` silence `warning`. As SjASMPlus's
+    /// `suppressedById` reads it, a comment does with the warning's name
+    /// then `-ok` anywhere in it, in that case: `; out0-ok`. For `fake`, the
+    /// name alone is enough.
+    pub(crate) fn silence(self, warning: &Warning, comment: &str) -> bool {
+        let Some(id) = warning.id() else {
+            return false;
+        };
+        if id == "fake" {
+            return comment.contains(id);
+        }
+        let off = SWITCHED
+            .iter()
+            .position(|known| *known == id)
+            .is_some_and(|bit| self.0 & (1 << bit) == 0);
+        off || comment.contains(&format!("{id}-ok"))
+    }
 }

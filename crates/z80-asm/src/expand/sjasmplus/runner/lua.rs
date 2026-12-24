@@ -169,7 +169,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             self.unsupported(&parsed, "Lua on the `LUA` line itself is not supported yet");
         }
         let comment = self.line_comment.as_deref().unwrap_or_default();
-        let acknowledged = crate::warning::silenced(&Warning::LuaMachineCode, comment);
+        let acknowledged = self.switches.silence(&Warning::LuaMachineCode, comment);
         let site = self.whole(&parsed);
         self.script = Some(Script {
             block: LuaBlock {
@@ -249,8 +249,8 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             .registered(&mut self.provenance)
             .and_then(|line| line.anchor(0, line.len()));
         block.end = own.unwrap_or(raw.site);
-        block.acknowledged |=
-            rest.starts_with(';') && crate::warning::silenced(&Warning::LuaMachineCode, rest);
+        let comment = if rest.starts_with(';') { rest } else { "" };
+        block.acknowledged |= self.switches.silence(&Warning::LuaMachineCode, comment);
         if !rest.is_empty() && !rest.starts_with(';') && !rest.starts_with("//") {
             self.report(raw.site, format!("Unexpected: {}", rest.trim_end()));
         }

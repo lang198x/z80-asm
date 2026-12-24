@@ -466,7 +466,9 @@ Agreed 2026-12-03 with Steve: a bounded cut. Measured on SjASMPlus
   brackets: with `B`, `(1)` is a value and only `[1]` is memory), `f`
   (fakes warn), `F` and `--nofakes` (fakes refused: "Fake instructions
   are not enabled"), `M` (`m` is `(hl)`), and `--reversepop`.
-- **Refused as not supported yet:** `i` (case-insensitive mnemonics,
+- **Since added:** every option below. `-W` and `i` came last, on
+  24 December 2026.
+- **Refused as not supported yet, when this was written:** `i` (case-insensitive mnemonics,
   which the parser would need), `s` (whole-word define substitution, in
   the runner's substitution), `w`, `--dirbol`, `--zxnext` (a CPU change
   mid-file) and `-W` warning switches.

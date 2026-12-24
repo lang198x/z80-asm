@@ -44,7 +44,7 @@ use super::traced::Traced;
 use crate::ast::{Expr, Line, SourceFile, Statement, View};
 use crate::expand::{ActiveLine, Location, Running, calls_from};
 use crate::parser::{Known, parse_known};
-use crate::warning::Warning;
+use crate::warning::{Warning, WarningSwitches};
 use crate::{ParseError, Profile};
 
 use conditional::{Block, Kind};
@@ -504,6 +504,8 @@ pub struct Runner<L> {
     /// `DEVICE` line only.
     global_device: Option<GlobalDevice>,
     syntax_stack: Vec<super::Syntax>,
+    /// Which named warnings `OPT -W` has left on.
+    switches: WarningSwitches,
 }
 
 impl<L: FnMut(&str) -> Option<String>> Runner<L> {
@@ -582,6 +584,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             defined: Rc::default(),
             defined_before: false,
             syntax_stack: Vec::new(),
+            switches: WarningSwitches::default(),
         };
         runner.set_file_defines(true);
         Ok(runner)
@@ -1407,6 +1410,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
         .with_syntax(self.syntax)
         .with_device(self.device.clone(), Rc::clone(&self.defined))
         .with_comment(self.line_comment.clone())
+        .with_switches(self.switches)
     }
 
     /// The whole of `parsed`'s text.
@@ -1435,11 +1439,11 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
         self.report_as(DiagnosticKind::Unsupported, site, message.to_owned());
     }
 
-    /// Gives `warning` at `at`, unless `-ok` in the line's comment
-    /// silences it.
+    /// Gives `warning` at `at`, unless `OPT -Wno-` or `-ok` in the line's
+    /// comment silences it.
     fn warn(&mut self, at: Option<Span>, warning: Warning) {
         let comment = self.line_comment.as_deref().unwrap_or_default();
-        if !crate::warning::silenced(&warning, comment) {
+        if !self.switches.silence(&warning, comment) {
             self.warnings.push((at, warning));
         }
     }
@@ -1599,6 +1603,18 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
     pub fn set_defined_devices(&mut self, devices: DefinedDevices) {
         self.defined = devices.0;
         self.defined_before = true;
+    }
+
+    /// Which named warnings are on after the lines so far. SjASMPlus keeps
+    /// them from pass to pass, so an assembler hands them to the next.
+    #[must_use]
+    pub fn warning_switches(&self) -> WarningSwitches {
+        self.switches
+    }
+
+    /// Starts the pass with the warning switches the last one left.
+    pub fn set_warning_switches(&mut self, switches: WarningSwitches) {
+        self.switches = switches;
     }
 
     /// Runs a `DEFDEVICE` line: a name, the size of a slot, how many pages,

@@ -11,6 +11,7 @@
 //! whatever assembles them; it also evaluates the expressions that decide
 //! which lines run, since only it knows the addresses so far.
 
+use crate::warning::WarningSwitches;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::rc::Rc;
 
@@ -143,6 +144,8 @@ pub struct ActiveLine {
     /// The comment SjASMPlus's line ends with, from its `;` or `//`, as its
     /// runner kept it.
     comment: Option<String>,
+    /// Which of SjASMPlus's named warnings are on for the line.
+    switches: WarningSwitches,
     /// The SjASMPlus `LUA` block the line opens, read up to its `ENDLUA`,
     /// for a host that runs Lua.
     lua: Option<Rc<crate::expand::sjasmplus::LuaBlock>>,
@@ -242,6 +245,12 @@ impl ActiveLine {
         self
     }
 
+    /// The same line, under SjASMPlus's warning switches `switches`.
+    pub(crate) fn with_switches(mut self, switches: WarningSwitches) -> Self {
+        self.switches = switches;
+        self
+    }
+
     /// Whether SjASMPlus's `OPT --syntax=w` is on for the line, making every
     /// warning about it an error with the warning's text.
     #[must_use]
@@ -249,20 +258,14 @@ impl ActiveLine {
         self.syntax.is_some_and(|syntax| syntax.warnings_as_errors)
     }
 
-    /// Whether the line's comment silences `warning`, as SjASMPlus's
-    /// `suppressedById` reads it: the warning's name then `-ok` anywhere in
+    /// Whether SjASMPlus's `OPT -Wno-` or the line's comment silences
+    /// `warning`. A comment does, as its `suppressedById` reads it, with the warning's name then `-ok` anywhere in
     /// the comment that ends the line, or for `fake` the name alone. For an
     /// assembler giving a warning of its own about the line.
     #[must_use]
     pub fn silences(&self, warning: &crate::warning::Warning) -> bool {
-        crate::warning::silenced(warning, self.comment.as_deref().unwrap_or_default())
-    }
-
-    /// The comment the line ends with, from its `;` or `//`, if its runner
-    /// kept one.
-    #[cfg(feature = "ir")]
-    pub(crate) fn comment(&self) -> Option<&str> {
-        self.comment.as_deref()
+        self.switches
+            .silence(warning, self.comment.as_deref().unwrap_or_default())
     }
 
     /// The SjASMPlus device the line is assembled for, if any.
@@ -312,6 +315,7 @@ impl ActiveLine {
             device: None,
             defined: Rc::default(),
             comment: None,
+            switches: WarningSwitches::default(),
             lua: None,
         }
     }
@@ -1399,6 +1403,7 @@ impl Expander {
             device: None,
             defined: Rc::default(),
             comment: None,
+            switches: WarningSwitches::default(),
             lua: None,
         });
     }
@@ -1427,6 +1432,7 @@ impl Expander {
             device: None,
             defined: Rc::default(),
             comment: None,
+            switches: WarningSwitches::default(),
             lua: None,
         });
     }
