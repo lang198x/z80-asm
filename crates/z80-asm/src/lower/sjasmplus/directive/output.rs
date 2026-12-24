@@ -1,7 +1,7 @@
 //! The words that choose where assembled bytes go, as SjASMPlus 1.24.0
 //! reads them: `OUTPUT`, `OUTEND`, `SIZE`, `FPOS`, `TAPOUT` and `TAPEND`; and
 //! those that save the device's memory as it stands at their line:
-//! `SAVESNA`, `SAVEDEV` and `SAVE3DOS`. They make no statement of their own. The assembler is told in
+//! `SAVESNA`, `SAVEDEV`, `SAVE3DOS` and `SAVEAMSDOS`. They make no statement of their own. The assembler is told in
 //! [`Lowered::file`], since only it has the bytes.
 
 use asm198x_ir::Expr as Ir;
@@ -12,6 +12,15 @@ use super::super::warnings::fix_slashes;
 use super::{Lowering, label_only};
 use crate::ast::View;
 use crate::expand::sjasmplus::devices::Device;
+use crate::lower::Warning;
+
+/// `"file",address,size` and the values given after them.
+struct MemorySpan<const N: usize> {
+    name: String,
+    start: Ir,
+    length: Ir,
+    given: [Option<Ir>; N],
+}
 
 impl Lowering<'_> {
     /// The line `word` starts, with its `label`.
@@ -162,12 +171,71 @@ impl Lowering<'_> {
         if device.is_none() {
             return Err(self.problem("SAVE3DOS works in real device emulation mode (See DEVICE)"));
         }
-        let (name, rest) = self.file_name()?;
         let expected = "[SAVE3DOS] expected syntax is \
                         <filename>,<address>,<size>[,<type>[,<w2_line>[,<w3>]]]";
+        let mut warned = Vec::new();
+        let MemorySpan {
+            name,
+            start,
+            length,
+            given: [file_type, param1, param2],
+        } = self.span_of_memory(expected, &mut warned)?;
+        Ok(Lowered {
+            warned,
+            file: Some(FileCommand::Plus3Dos {
+                name,
+                start,
+                length,
+                file_type,
+                param1,
+                param2,
+            }),
+            ..label_only(label)
+        })
+    }
+
+    /// `SAVEAMSDOS "file",address,size[,start[,type]]`.
+    pub(super) fn save_amsdos(
+        &self,
+        label: Option<String>,
+        device: Option<&Device>,
+    ) -> Result<Lowered, Problem> {
+        if device.is_none() {
+            return Err(self.problem("SAVEAMSDOS works in real device emulation mode (See DEVICE)"));
+        }
+        let expected = "[SAVEAMSDOS] expected syntax is \
+                        <filename>,<address>,<size>[,<start = 0>[,<type = 2>]";
+        let mut warned = Vec::new();
+        let MemorySpan {
+            name,
+            start,
+            length,
+            given: [entry, file_type],
+        } = self.span_of_memory(expected, &mut warned)?;
+        Ok(Lowered {
+            warned,
+            file: Some(FileCommand::Amsdos {
+                name,
+                start,
+                length,
+                entry,
+                file_type,
+            }),
+            ..label_only(label)
+        })
+    }
+
+    /// `"file",address,size` and up to `N` more values, each of which needs
+    /// those before it.
+    fn span_of_memory<const N: usize>(
+        &self,
+        expected: &str,
+        warned: &mut Vec<Warning>,
+    ) -> Result<MemorySpan<N>, Problem> {
+        let (name, rest) = self.file_name()?;
         let pieces = self.after_name(&rest)?;
         let (start, length, optional) = match pieces.as_slice() {
-            [start, length, optional @ ..] if optional.len() <= 3 => (
+            [start, length, optional @ ..] if optional.len() <= N => (
                 self.needed(start, expected)?,
                 self.needed(length, expected)?,
                 optional,
@@ -181,25 +249,15 @@ impl Lowering<'_> {
             let left = optional[empty..].join(",");
             return Err(self.problem(format!("Unexpected: ,{left}")));
         }
-        let optional = |index: usize| {
-            optional
-                .get(index)
-                .map(|piece| self.needed(piece, expected))
-                .transpose()
-        };
-        let mut warned = Vec::new();
-        let name = fix_slashes(name, true, &mut warned);
-        Ok(Lowered {
-            warned,
-            file: Some(FileCommand::Plus3Dos {
-                name,
-                start,
-                length,
-                file_type: optional(0)?,
-                param1: optional(1)?,
-                param2: optional(2)?,
-            }),
-            ..label_only(label)
+        let mut given = [const { None }; N];
+        for (given, piece) in given.iter_mut().zip(optional) {
+            *given = Some(self.needed(piece, expected)?);
+        }
+        Ok(MemorySpan {
+            name: fix_slashes(name, true, warned),
+            start,
+            length,
+            given,
         })
     }
 

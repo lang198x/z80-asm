@@ -237,6 +237,25 @@ pub enum FileCommand {
         /// The header's second parameter. `None` or -1 is `length`.
         param2: Option<Ir>,
     },
+    /// `SAVEAMSDOS`: writes a span of the 64K the CPU sees, as it stands at
+    /// this line, as an Amstrad CPC disk file.
+    Amsdos {
+        /// The file. The header leaves its own name for it empty.
+        name: String,
+        /// Where the span starts, which is also where the file loads.
+        start: Ir,
+        /// How many bytes to write: 1 or more, and none past $FFFF.
+        length: Ir,
+        /// Where the program starts running, or `None` for 0. Its low 16
+        /// bits count, and more than those give [`Warning::Truncated`].
+        ///
+        /// [`Warning::Truncated`]: super::Warning::Truncated
+        entry: Option<Ir>,
+        /// The header's file type, or `None` for 2, a binary file. Its low 8
+        /// bits count, with the same warning; SjASMPlus reads a negative one
+        /// as -$1000, and so as 0.
+        file_type: Option<Ir>,
+    },
 }
 
 /// What [`FileCommand::Open`] does with a file that exists.
