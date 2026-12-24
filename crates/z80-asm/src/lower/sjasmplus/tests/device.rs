@@ -89,6 +89,8 @@ fn incbin_takes_an_offset_and_a_length_from_either_end() {
         (r#" incbin "p.bin",1,-1"#, "020304"),
         (r#" incbin "p.bin",,2"#, "0102"),
         (" incbin <p.bin>", "0102030405"),
+        (r#" binary "p.bin",1,2"#, "0203"),
+        (r#" .insert "p.bin",2"#, "030405"),
         (" incbin 'p.bin'", "0102030405"),
     ];
     for (program, bytes) in cases {

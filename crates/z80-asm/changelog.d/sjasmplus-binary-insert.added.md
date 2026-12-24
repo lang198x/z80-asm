@@ -1,0 +1,1 @@
+- **SjASMPlus `BINARY` and `INSERT`.** Both are other names for `INCBIN`. ([#236](https://github.com/lang198x/z80-asm/pull/236))
