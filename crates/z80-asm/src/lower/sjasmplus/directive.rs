@@ -40,7 +40,8 @@ pub(crate) fn lower(
     profile: &Profile,
     known: &dyn Known,
     naming: Option<&Naming>,
-    device: Option<&'static Device>,
+    device: Option<&Device>,
+    defined: &devices::Defined,
     binaries: &mut dyn FnMut(&str) -> Option<Vec<u8>>,
 ) -> Result<Lowered, Problem> {
     // `label = value` has no word, only its `=`.
@@ -175,7 +176,7 @@ pub(crate) fn lower(
         }
         // `dirDEVICE`, `dirSLOT` and `dirPAGE`. The runner keeps the device
         // from line to line.
-        "DEVICE" => lowering.device()?,
+        "DEVICE" => lowering.device(defined)?,
         "SLOT" | "PAGE" | "MMU" => {
             let word = keyword.trim_start_matches('.');
             let Some(device) = device else {
@@ -451,11 +452,7 @@ impl Lowering<'_> {
 
     /// `dirORG`: an address SjASMPlus needs as it reads the line. The
     /// line's label is defined first, at the address before.
-    fn org(
-        &self,
-        label: Option<String>,
-        device: Option<&'static Device>,
-    ) -> Result<Lowered, Problem> {
+    fn org(&self, label: Option<String>, device: Option<&Device>) -> Result<Lowered, Problem> {
         // `ORG address,page` is an `ORG` and then a `PAGE`.
         let (address, page) = match (self.operands.as_slice(), device) {
             ([address, page], Some(device)) => (address, Some((page, device))),
@@ -501,11 +498,7 @@ impl Lowering<'_> {
 
     /// `DISP address[, page]`: the lines up to `ENT` are assembled for
     /// `address`, and their bytes go on where they were going.
-    fn displace(
-        &self,
-        label: Option<String>,
-        device: Option<&'static Device>,
-    ) -> Result<Lowered, Problem> {
+    fn displace(&self, label: Option<String>, device: Option<&Device>) -> Result<Lowered, Problem> {
         if self.known.place(Place::Address).is_some() {
             return Ok(Lowered {
                 warned: vec![Warning::DisplacedTwice],
@@ -880,10 +873,11 @@ impl Lowering<'_> {
 
     /// The text after the keyword exactly as written, its leading space
     /// included, as SjASMPlus quotes it in a message.
-    /// `DEVICE name[, ramtop]`: `NONE`, or a device built in. RAMTOP, which
+    /// `DEVICE name[, ramtop]`: `NONE`, a device built in, or one of those
+    /// `defined`, which may be further on until the last pass. RAMTOP, which
     /// only sets up a Spectrum's memory for a snapshot, must be $5D00 to
     /// $FFFF, or -1.
-    fn device(&self) -> Result<Operation, Problem> {
+    fn device(&self, defined: &devices::Defined) -> Result<Operation, Problem> {
         let name = self
             .operands
             .first()
@@ -901,15 +895,15 @@ impl Lowering<'_> {
         if self.operands.len() > 2 {
             return Err(self.problem("Unexpected: after RAMTOP"));
         }
-        match devices::named(&name) {
+        match devices::named(&name, defined) {
             devices::Named::None => Ok(Operation::Device(None)),
-            devices::Named::Device(device) => Ok(Operation::Device(Some(DeviceSpec {
-                name: device.name.to_owned(),
+            devices::Named::Device(device, _) => Ok(Operation::Device(Some(DeviceSpec {
+                name: device.name.to_string(),
                 pages: device.pages as usize,
                 slots: device.slots as usize,
                 slot_size: device.slot_size as usize,
             }))),
-            // `DEFDEVICE` could have defined it, but is refused before this.
+            devices::Named::Unknown if !self.known.last_pass() => Ok(Operation::Device(None)),
             devices::Named::Unknown => {
                 Err(self.problem(format!("[DEVICE] Invalid parameter: {name}")))
             }

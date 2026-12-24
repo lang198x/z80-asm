@@ -563,7 +563,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             .with_running(self.running())
             .with_naming(Rc::new(self.naming()))
             .with_syntax(self.syntax)
-            .with_device(self.device)
+            .with_device(self.device.clone(), Rc::clone(&self.defined))
             .with_structure(Use::Defined(structure));
         self.queue.push_back(line);
     }

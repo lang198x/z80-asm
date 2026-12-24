@@ -16,7 +16,7 @@ impl Lowering<'_> {
         label: Option<String>,
         device: Option<&Device>,
     ) -> Result<Lowered, Problem> {
-        if !device.is_some_and(|d| matches!(d.name, "AMSTRADCPC464" | "AMSTRADCPC6128")) {
+        if !device.is_some_and(|d| matches!(&*d.name, "AMSTRADCPC464" | "AMSTRADCPC6128")) {
             return Err(self.problem(
                 "[SAVECDT] is allowed only in AMSTRADCPC464 or AMSTRADCPC6128 device mode",
             ));

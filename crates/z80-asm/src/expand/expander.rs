@@ -136,7 +136,10 @@ pub struct ActiveLine {
     syntax: Option<crate::expand::sjasmplus::Syntax>,
     /// The SjASMPlus device the line is assembled for, as its runner keeps
     /// it.
-    device: Option<&'static crate::expand::sjasmplus::devices::Device>,
+    device: Option<Rc<crate::expand::sjasmplus::devices::Device>>,
+    /// The devices the SjASMPlus program has defined so far, for a `DEVICE`
+    /// line to name.
+    defined: crate::expand::sjasmplus::devices::Defined,
     /// The comment SjASMPlus's line ends with, from its `;` or `//`, as its
     /// runner kept it.
     comment: Option<String>,
@@ -220,12 +223,15 @@ impl ActiveLine {
         self
     }
 
-    /// The same line, assembled for the SjASMPlus device `device`.
+    /// The same line, assembled for the SjASMPlus device `device`, after
+    /// `DEFDEVICE` made those `defined`.
     pub(crate) fn with_device(
         mut self,
-        device: Option<&'static crate::expand::sjasmplus::devices::Device>,
+        device: Option<Rc<crate::expand::sjasmplus::devices::Device>>,
+        defined: crate::expand::sjasmplus::devices::Defined,
     ) -> Self {
         self.device = device;
+        self.defined = defined;
         self
     }
 
@@ -261,8 +267,14 @@ impl ActiveLine {
 
     /// The SjASMPlus device the line is assembled for, if any.
     #[cfg(feature = "ir")]
-    pub(crate) fn device(&self) -> Option<&'static crate::expand::sjasmplus::devices::Device> {
-        self.device
+    pub(crate) fn device(&self) -> Option<&crate::expand::sjasmplus::devices::Device> {
+        self.device.as_deref()
+    }
+
+    /// The devices the SjASMPlus program has defined.
+    #[cfg(feature = "ir")]
+    pub(crate) fn defined_devices(&self) -> &crate::expand::sjasmplus::devices::Defined {
+        &self.defined
     }
 
     /// SjASMPlus's syntax options for the line, if its runner gave them.
@@ -298,6 +310,7 @@ impl ActiveLine {
             structure: None,
             syntax: None,
             device: None,
+            defined: Rc::default(),
             comment: None,
             lua: None,
         }
@@ -1384,6 +1397,7 @@ impl Expander {
             structure: None,
             syntax: None,
             device: None,
+            defined: Rc::default(),
             comment: None,
             lua: None,
         });
@@ -1411,6 +1425,7 @@ impl Expander {
             structure: None,
             syntax: None,
             device: None,
+            defined: Rc::default(),
             comment: None,
             lua: None,
         });

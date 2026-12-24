@@ -330,8 +330,23 @@ pub struct OpenDevice {
 /// `DEVICE` line only: see [`Runner::global_device`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct GlobalDevice {
-    device: &'static super::devices::Device,
+    device: super::devices::Key,
     ramtop: i64,
+}
+
+/// The devices `DEFDEVICE` made in a pass, for the passes after it: see
+/// [`Runner::defined_devices`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DefinedDevices(super::devices::Defined);
+
+/// How much of `text` is one value, up to a blank: all of it, if no shorter
+/// part ending at one is.
+fn value_length(text: &str, profile: Profile) -> usize {
+    let blanks = text.rmatch_indices(char::is_whitespace).map(|(at, _)| at);
+    std::iter::once(text.len())
+        .chain(blanks)
+        .find(|&end| macros::whole_expression(&text[..end], profile).is_some())
+        .unwrap_or(text.len())
 }
 
 /// What runs once the host has seen a line's label.
@@ -460,11 +475,16 @@ pub struct Runner<L> {
     /// The syntax options `OPT` set, and those `OPT push` kept.
     syntax: super::Syntax,
     /// The device `DEVICE` chose, if any.
-    device: Option<&'static super::devices::Device>,
+    device: Option<Rc<super::devices::Device>>,
+    /// The devices `DEFDEVICE` has made.
+    defined: super::devices::Defined,
+    /// Whether those came from the pass before, so that this one's
+    /// `DEFDEVICE` lines do nothing.
+    defined_before: bool,
     /// The devices `DEVICE` has made this pass, each with its RAMTOP, as
     /// SjASMPlus's `Devices` list keeps them: a name finds one only as its
     /// ID is written, in capitals.
-    opened: Vec<(&'static super::devices::Device, i64)>,
+    opened: Vec<(Rc<super::devices::Device>, super::devices::Key, i64)>,
     /// What `SIZEOF` counts by, each with how many lines were handed over
     /// before it.
     sizes: Vec<(usize, SizeMark)>,
@@ -553,6 +573,8 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             open: None,
             device_lines: 0,
             global_device: None,
+            defined: Rc::default(),
+            defined_before: false,
             syntax_stack: Vec::new(),
         };
         runner.set_file_defines(true);
@@ -993,6 +1015,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
                 | "endw"
                 | "struct"
                 | "opt"
+                | "defdevice"
         );
         self.report_parse_problems(&parsed, handled);
         if directive == "sldopt" {
@@ -1060,6 +1083,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             "macro" => self.define_macro(&parsed, host),
             "struct" => self.start_structure(&parsed, host),
             "opt" => self.opt(&parsed),
+            "defdevice" => self.define_device(&parsed, host),
             "lua" if host.runs_lua() && !self.ended => self.start_lua(parsed, raw),
             "lua" => {
                 self.unsupported(&parsed, "Lua is not supported yet");
@@ -1369,7 +1393,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
         .with_running(self.running())
         .with_naming(Rc::new(self.naming()))
         .with_syntax(self.syntax)
-        .with_device(self.device)
+        .with_device(self.device.clone(), Rc::clone(&self.defined))
         .with_comment(self.line_comment.clone())
     }
 
@@ -1438,8 +1462,8 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             return;
         };
         let written = parsed.text.slice(start, end).to_owned();
-        let device = match named(&written) {
-            Named::Device(device) => device,
+        let (device, key) = match named(&written, &self.defined) {
+            Named::Device(device, key) => (device, key),
             Named::None => {
                 self.device = None;
                 self.open = None;
@@ -1460,20 +1484,20 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             _ => 0,
         };
         let site = self.whole(parsed);
-        let current = self.device.map(|device| device.name);
+        let current = self.device.as_ref().map(|device| &*device.name);
         if current != Some(written.as_str()) {
             // The name is compared as written, and kept in capitals, so one
             // in small letters always makes a device afresh.
             let made = self
                 .opened
                 .iter()
-                .position(|(made, _)| made.name == written);
+                .position(|(made, ..)| made.name == written);
             if let Some(found) = made {
-                self.device = Some(self.opened[found].0);
+                self.device = Some(Rc::clone(&self.opened[found].0));
                 self.open = Some(found);
             } else {
                 // Only the Spectrums keep a RAMTOP.
-                let spectrum = device.name.starts_with("ZXSPECTRUM") && !device.is_next();
+                let spectrum = device.is_spectrum();
                 if ramtop != 0 && !spectrum {
                     self.warn(Some(site), Warning::NoRamtop);
                 }
@@ -1486,7 +1510,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
                 } else {
                     0
                 };
-                self.opened.push((device, kept));
+                self.opened.push((Rc::clone(&device), key, kept));
                 self.device = Some(device);
                 self.open = Some(self.opened.len() - 1);
             }
@@ -1495,7 +1519,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
         if ramtop != 0 && kept != 0 && ramtop != kept {
             self.warn(Some(site), Warning::DevRamtop);
         }
-        if self.device.is_some_and(|device| device.is_next()) {
+        if self.device.as_ref().is_some_and(|device| device.is_next()) {
             self.turn_on_next();
         }
     }
@@ -1520,7 +1544,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
     #[must_use]
     pub fn open_device(&self) -> Option<OpenDevice> {
         let number = self.open?;
-        let &(_, ramtop) = self.opened.get(number)?;
+        let &(_, _, ramtop) = self.opened.get(number)?;
         Some(OpenDevice { number, ramtop })
     }
 
@@ -1532,7 +1556,95 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
         (self.device_lines == 1)
             .then(|| self.opened.first())
             .flatten()
-            .map(|&(device, ramtop)| GlobalDevice { device, ramtop })
+            .map(|&(_, device, ramtop)| GlobalDevice { device, ramtop })
+    }
+
+    /// The page each slot of the open device starts with, if `DEFDEVICE`
+    /// made it. `None` is for no device, or one built in.
+    #[must_use]
+    pub fn first_pages(&self) -> Option<&[usize]> {
+        self.device.as_ref()?.first.as_deref()
+    }
+
+    /// Whether `name` is a device `DEVICE` takes now, `NONE` included: for
+    /// a host answering a script's `sj.set_device`.
+    #[must_use]
+    pub fn knows_device(&self, name: &str) -> bool {
+        let named = super::devices::named(name, &self.defined);
+        !matches!(named, super::devices::Named::Unknown)
+    }
+
+    /// The devices `DEFDEVICE` has made. SjASMPlus runs it only in the first
+    /// pass, so an assembler hands these to each pass after that.
+    #[must_use]
+    pub fn defined_devices(&self) -> DefinedDevices {
+        DefinedDevices(Rc::clone(&self.defined))
+    }
+
+    /// Gives the pass the devices the first one made, before it begins and
+    /// before [`set_global_device`](Self::set_global_device). Its own
+    /// `DEFDEVICE` lines then do nothing.
+    pub fn set_defined_devices(&mut self, devices: DefinedDevices) {
+        self.defined = devices.0;
+        self.defined_before = true;
+    }
+
+    /// Runs a `DEFDEVICE` line: a name, the size of a slot, how many pages,
+    /// and perhaps the page each slot starts with.
+    fn define_device(&mut self, parsed: &Parsed, host: &mut dyn Host) {
+        if self.defined_before {
+            return;
+        }
+        if let Err(message) = self.defined_device(parsed, host) {
+            let site = self.whole(parsed);
+            self.report(site, message);
+        }
+    }
+
+    fn defined_device(&mut self, parsed: &Parsed, host: &mut dyn Host) -> Result<(), String> {
+        let syntax = || {
+            "[DEFDEVICE] expected syntax is <deviceid>, <slot_size>, <page_count>\
+             [, <slot_0_initial_page>[, ...]]"
+                .to_owned()
+        };
+        let bytes = parsed.text.bytes();
+        let after = parsed.keyword_end.unwrap_or(bytes.len());
+        let (start, end) = super::words::identifier(bytes, after).ok_or_else(syntax)?;
+        let name = parsed.text.slice(start, end).to_owned();
+        if self
+            .defined
+            .iter()
+            .any(|device| device.name.eq_ignore_ascii_case(&name))
+        {
+            return Err(format!(
+                "[DEFDEVICE] device with such ID is already defined: {name}"
+            ));
+        }
+        let rest = parsed.text.slice(end, bytes.len()).trim().to_owned();
+        let rest = rest.strip_prefix(',').ok_or_else(syntax)?;
+        // SjASMPlus stops reading at an argument left out, or at anything
+        // after a value but a comma.
+        let mut values = Vec::new();
+        let mut arguments = rest.split(',').map(str::trim).peekable();
+        while let Some(text) = arguments.next() {
+            if text.is_empty() {
+                if arguments.peek().is_none() {
+                    return Err(syntax());
+                }
+                break;
+            }
+            let read = value_length(text, self.profile);
+            values.push(self.evaluate_text(&text[..read], host).unwrap_or(0));
+            if read < text.len() {
+                break;
+            }
+        }
+        let [slot_size, pages, first @ ..] = values.as_slice() else {
+            return Err(syntax());
+        };
+        let device = super::devices::Device::defined(&name, *slot_size, *pages, first)?;
+        Rc::make_mut(&mut self.defined).push(Rc::new(device));
+        Ok(())
     }
 
     /// Sets what `__WARNINGS__` stands for from the next line on. The
@@ -1545,10 +1657,13 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
     /// [`global_device`](Self::global_device) asks.
     pub fn set_global_device(&mut self, device: GlobalDevice) {
         self.global_device = Some(device);
-        self.device = Some(device.device);
-        self.opened = vec![(device.device, device.ramtop)];
+        let Some(opened) = super::devices::keyed(device.device, &self.defined) else {
+            return;
+        };
+        self.device = Some(Rc::clone(&opened));
+        self.opened = vec![(opened, device.device, device.ramtop)];
         self.open = Some(0);
-        if device.device.is_next() {
+        if self.device.as_ref().is_some_and(|device| device.is_next()) {
             self.turn_on_next();
         }
     }

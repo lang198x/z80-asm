@@ -98,7 +98,7 @@ impl Lowering<'_> {
                 self.problem("SAVESNA only allowed in real device emulation mode (See DEVICE)")
             );
         };
-        if !device.name.starts_with("ZXSPECTRUM") || device.name == "ZXSPECTRUMNEXT" {
+        if !device.is_spectrum() {
             return Err(self.problem("[SAVESNA] Device must be ZXSPECTRUM48 or ZXSPECTRUM128."));
         }
         let (name, start) = self.snapshot_start("SAVESNA")?;
@@ -123,7 +123,7 @@ impl Lowering<'_> {
                 self.problem("SAVECPCSNA only allowed in real device emulation mode (See DEVICE)")
             );
         };
-        if !matches!(device.name, "AMSTRADCPC464" | "AMSTRADCPC6128") {
+        if !matches!(&*device.name, "AMSTRADCPC464" | "AMSTRADCPC6128") {
             return Err(
                 self.problem("[SAVECPCSNA] Device must be AMSTRADCPC464 or AMSTRADCPC6128.")
             );

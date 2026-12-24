@@ -861,6 +861,7 @@ pub fn line(
                     known,
                     line.naming(),
                     line.device(),
+                    line.defined_devices(),
                     binaries,
                 )
             }
