@@ -21,6 +21,7 @@ use crate::expand::sjasmplus::{Naming, names};
 use crate::kinds;
 use crate::profile::Profile;
 
+mod cdt;
 mod mmu;
 mod output;
 mod relocate;
@@ -132,6 +133,8 @@ pub(crate) fn lower(
         "SAVEDEV" => return lowering.save_dev(label, device),
         "SAVE3DOS" => return lowering.save_3dos(label, device),
         "SAVEAMSDOS" => return lowering.save_amsdos(label, device),
+        // `dirSAVECDT`.
+        "SAVECDT" => return lowering.save_cdt(label, device),
         word @ ("OUTPUT" | "OUTEND" | "SIZE" | "FPOS" | "TAPOUT" | "TAPEND") => {
             return lowering.file_command(word, label);
         }

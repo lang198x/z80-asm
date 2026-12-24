@@ -66,7 +66,12 @@ impl Lowering<'_> {
     /// reads it: quoted, in angle brackets, or running to the next blank;
     /// and the text after it.
     pub(super) fn file_name(&self) -> Result<(String, String), Problem> {
-        let text = self.raw_text();
+        self.delimited_name(&self.raw_text())
+    }
+
+    /// The string `text` starts with, as for [`file_name`](Self::file_name),
+    /// and the text after it.
+    pub(super) fn delimited_name(&self, text: &str) -> Result<(String, String), Problem> {
         let close = match text.chars().next() {
             Some('"') => Some('"'),
             Some('\'') => Some('\''),

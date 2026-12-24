@@ -265,6 +265,73 @@ pub enum FileCommand {
         /// as -$1000, and so as 0.
         file_type: Option<Ir>,
     },
+    /// `SAVECDT`: writes a CPC tape file, or adds to one, from the device's
+    /// memory as it stands at this line.
+    CpcTape {
+        /// The tape file.
+        name: String,
+        /// What goes on it.
+        tape: CpcTape,
+    },
+}
+
+/// What [`FileCommand::CpcTape`] puts on a tape.
+///
+/// A span's start and length are of the 64K the CPU sees: 1 byte or more, at
+/// most $FFFF, and none past $FFFF. Breaking that is the error
+/// "[SAVECDT] Invalid args." and the form's syntax.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum CpcTape {
+    /// `EMPTY`: starts the file afresh, with nothing on it.
+    Empty,
+    /// `FULL`: starts the file afresh, with the whole program on it behind a
+    /// loader that sets the screen up.
+    Full {
+        /// Where the program starts running, or `None` for the address `END`
+        /// gives. Without either, or when negative, that is the first byte
+        /// of memory that isn't zero.
+        start: Option<Ir>,
+        /// The screen mode. `None` or 255 is mode 1 in the ROM's colours,
+        /// whatever `colours` holds.
+        mode: Option<Ir>,
+        /// The border and then up to 16 inks, in the firmware's numbers.
+        /// Those left out are 0.
+        colours: Vec<Ir>,
+    },
+    /// `BASIC`: adds a BASIC program.
+    Basic {
+        /// The name on the tape, of which 16 bytes count.
+        name: String,
+        /// Where the span starts.
+        start: Ir,
+        /// How many bytes to write.
+        length: Ir,
+    },
+    /// `CODE`: adds a binary file.
+    Code {
+        /// The name on the tape, of which 16 bytes count.
+        name: String,
+        /// Where the span starts, which is also where the file loads.
+        start: Ir,
+        /// How many bytes to write.
+        length: Ir,
+        /// Where the program starts running. `None` or a negative one is
+        /// `start`.
+        entry: Option<Ir>,
+    },
+    /// `HEADLESS`: adds a block with no header before it.
+    Headless {
+        /// Where the span starts.
+        start: Ir,
+        /// How many bytes to write.
+        length: Ir,
+        /// The byte before the data, or `None` for $16. Its low 8 bits count.
+        sync: Option<Ir>,
+        /// 0, the default, for the CPC's own kind of block, or 1 for a ZX
+        /// Spectrum's.
+        format: Option<Ir>,
+    },
 }
 
 /// What [`FileCommand::Open`] does with a file that exists.
