@@ -265,6 +265,37 @@ pub enum FileCommand {
         /// as -$1000, and so as 0.
         file_type: Option<Ir>,
     },
+    /// `EMPTYTRD`: writes an empty TR-DOS disk of 80 tracks and two sides.
+    EmptyTrDos {
+        /// The disk file.
+        name: String,
+        /// The disk's label, padded with spaces.
+        label: [u8; 8],
+    },
+    /// `SAVETRD`: puts a span of the 64K the CPU sees, as it stands at this
+    /// line, in a file on a TR-DOS disk that exists.
+    TrDos {
+        /// The disk file.
+        disk: String,
+        /// The file on it.
+        name: TrDosName,
+        /// What happens to a file of that name already there.
+        mode: TrDosMode,
+        /// Where the span starts, or `None` where the line leaves it out,
+        /// which is an error once the rest is read.
+        start: Option<Ir>,
+        /// How many bytes to write: 1 to $FF00, and none past $FFFF. `None`
+        /// is an error too.
+        length: Option<Ir>,
+        /// The line a BASIC program starts itself at. Any other file, or one
+        /// past 9999, gives [`Warning::TrDosAutostart`]. Negative is none.
+        ///
+        /// [`Warning::TrDosAutostart`]: super::Warning::TrDosAutostart
+        autostart: Option<Ir>,
+        /// How much of a BASIC program is the program, without its
+        /// variables. `None` or -1 is all of it.
+        program_length: Option<Ir>,
+    },
     /// `SAVECDT`: writes a CPC tape file, or adds to one, from the device's
     /// memory as it stands at this line.
     CpcTape {
@@ -273,6 +304,30 @@ pub enum FileCommand {
         /// What goes on it.
         tape: CpcTape,
     },
+}
+
+/// A file's name in a TR-DOS directory.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TrDosName {
+    /// Eight letters padded with spaces, and the extension.
+    pub bytes: [u8; 11],
+    /// Whether the extension is three letters, the last two of which go where
+    /// a start address would.
+    pub long: bool,
+}
+
+/// What [`FileCommand::TrDos`] does with a file of the same name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum TrDosMode {
+    /// Leaves it and adds another, with [`Warning::TrDosDuplicate`].
+    ///
+    /// [`Warning::TrDosDuplicate`]: super::Warning::TrDosDuplicate
+    Add,
+    /// Deletes it first: `|`.
+    Replace,
+    /// Adds the bytes to its end, in new sectors: `&`. The file has to exist.
+    Append,
 }
 
 /// What [`FileCommand::CpcTape`] puts on a tape.

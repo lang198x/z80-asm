@@ -26,6 +26,7 @@ mod mmu;
 mod output;
 mod relocate;
 mod save;
+mod trd;
 
 /// The most bytes, or values, one data line holds.
 const MOST: usize = 128;
@@ -133,6 +134,9 @@ pub(crate) fn lower(
         "SAVEDEV" => return lowering.save_dev(label, device),
         "SAVE3DOS" => return lowering.save_3dos(label, device),
         "SAVEAMSDOS" => return lowering.save_amsdos(label, device),
+        // `dirEMPTYTRD` and `dirSAVETRD`.
+        "EMPTYTRD" => return lowering.empty_trd(label),
+        "SAVETRD" => return lowering.save_trd(label, device),
         // `dirSAVECDT`.
         "SAVECDT" => return lowering.save_cdt(label, device),
         word @ ("OUTPUT" | "OUTEND" | "SIZE" | "FPOS" | "TAPOUT" | "TAPEND") => {

@@ -87,6 +87,23 @@ pub enum Warning {
     SnapshotStart,
     /// The same for a `SAVECPCSNA`.
     CpcSnapshotStart,
+    /// An `EMPTYTRD` label of more than 8 characters. The text is the 8 kept.
+    TrDosLabel(String),
+    /// A `SAVETRD` name whose extension is not one TR-DOS uses: `[trdext]`.
+    /// The text is the name.
+    TrDosExtension(String),
+    /// A `SAVETRD` name with an extension of more than one letter:
+    /// `[trdext3]`. The text is the name.
+    TrDosLongExtension(String),
+    /// The same for one that starts with `B`, of which that is all TR-DOS
+    /// keeps: `[trdextb]`. The text is the name.
+    TrDosBasicExtension(String),
+    /// A `SAVETRD` of a name the disk already has: `[trddup]`. The text is
+    /// the disk. An assembler gives it.
+    TrDosDuplicate(String),
+    /// A `SAVETRD` line to start at that is past 9999, or for a file that
+    /// isn't BASIC, which is dropped. An assembler gives it.
+    TrDosAutostart,
     /// A `SAVEDEV` of 0 bytes, which writes no file.
     SavesNothing,
     /// A SjASMPlus `ORG address,page` whose page goes in a slot that does
@@ -222,6 +239,10 @@ impl Warning {
             Self::RelocatedAlign => Some("relalign"),
             Self::SnapshotOverwrites => Some("sna48"),
             Self::SnapshotPartial(_) => Some("sna128"),
+            Self::TrDosExtension(_) => Some("trdext"),
+            Self::TrDosLongExtension(_) => Some("trdext3"),
+            Self::TrDosBasicExtension(_) => Some("trdextb"),
+            Self::TrDosDuplicate(_) => Some("trddup"),
             Self::OrgPage { .. } => Some("orgpage"),
             Self::SldSwap(_) => Some("sldswap"),
             Self::NoRamtop => Some("noramtop"),
@@ -294,6 +315,24 @@ impl Warning {
             Self::SnapshotPartial(file) => {
                 format!("only 128kb will be written to snapshot: {file}")
             }
+            Self::TrDosLabel(label) => {
+                format!("[EMPTYTRD] label will be truncated to 8 characters: {label}")
+            }
+            Self::TrDosExtension(name) => format!(
+                "invalid file extension, TRDOS official extensions are B, C, D and #.: {name}"
+            ),
+            Self::TrDosLongExtension(name) => {
+                format!("3-letter extension of TRDOS file (unofficial extension): {name}")
+            }
+            Self::TrDosBasicExtension(name) => {
+                format!("the \"B\" extension is always single letter: {name}")
+            }
+            Self::TrDosDuplicate(disk) => {
+                format!("TRD file already exists, creating one more!: {disk}")
+            }
+            Self::TrDosAutostart => "zx.trdimage_add_file: autostart value is BASIC program line \
+                                     number (0..9999) (in lua use -1 otherwise)."
+                .to_owned(),
             Self::SavesNothing => "[SAVEDEV] zero length requested".to_owned(),
             Self::CpcSnapshotStart => "[SAVECPCSNA] Start address was also defined by END, \
                                        SAVECPCSNA argument used instead"
