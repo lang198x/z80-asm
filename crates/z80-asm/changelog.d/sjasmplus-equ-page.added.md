@@ -1,1 +1,0 @@
-- **SjASMPlus `EQU value,page`.** The page is in `Lowered::label_page`. `SETBRK` and `CLRBRK` for the CSpect emulator, and the conditions `S` and `NS` after `JP` and `CALL`, are read too. ([#233](https://github.com/lang198x/z80-asm/pull/233))

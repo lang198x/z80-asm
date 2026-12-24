@@ -11,7 +11,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- *(sjasmplus)* read HEXOUT, HEXEND, EXPORT and INCHOB
+- **SjASMPlus `DEFDEVICE`.** A program can define a device of its own, with its slot size, its pages and the page each slot starts with. `Runner::first_pages`, `defined_devices`, `set_defined_devices` and `knows_device` tell an assembler about it. ([#232](https://github.com/lang198x/z80-asm/pull/232))
+- **SjASMPlus `EQU value,page`.** The page is in `Lowered::label_page`. `SETBRK` and `CLRBRK` for the CSpect emulator, and the conditions `S` and `NS` after `JP` and `CALL`, are read too. ([#233](https://github.com/lang198x/z80-asm/pull/233))
+- **SjASMPlus `HEXOUT`, `HEXEND` and `EXPORT`.** `FileCommand::OpenHex` and `CloseHex` tell an assembler when to write Intel HEX, and `FileCommand::Export` lists a label's value. ([#234](https://github.com/lang198x/z80-asm/pull/234))
+- **SjASMPlus `INCHOB`.** It includes the data of a Hobeta file, a TR-DOS file kept with its header. ([#234](https://github.com/lang198x/z80-asm/pull/234))
+
+### Fixed
+
+- **SjASMPlus labels that look like registers.** `Hl`, `Bc` or `Nz` is a label: SjASMPlus reads a register or condition only in capitals or in small letters. `ld hl,Hl` was assembled as if it named the register. ([#233](https://github.com/lang198x/z80-asm/pull/233))
+- **SjASMPlus `RET S` and `RET NS`.** They lost their condition, and are now `RET M` and `RET P`. ([#233](https://github.com/lang198x/z80-asm/pull/233))
 
 ## [0.3.66](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.65...lang198x-z80-asm-v0.3.66) - 2026-12-24
 
