@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.59](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.58...lang198x-z80-asm-v0.3.59) - 2026-12-24
+
+### Added
+
+- *(sjasmplus)* read EMPTYTRD and SAVETRD
+
 ## [0.3.58](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.57...lang198x-z80-asm-v0.3.58) - 2026-12-24
 
 ### Added
