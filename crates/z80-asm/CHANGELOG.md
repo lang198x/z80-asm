@@ -11,7 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- *(sjasmplus)* check SAVENEX's device before its command
+- **`SAVENEX` checks the device first.** Without `DEVICE ZXSPECTRUMNEXT`, every
+  `SAVENEX` line now gives SjASMPlus's message about the device, not one about
+  its command. ([#244](https://github.com/lang198x/z80-asm/pull/244))
 
 ## [0.3.71](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.70...lang198x-z80-asm-v0.3.71) - 2026-12-24
 
