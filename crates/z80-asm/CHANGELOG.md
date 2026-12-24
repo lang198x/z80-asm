@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.73](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.72...lang198x-z80-asm-v0.3.73) - 2026-12-24
+
+### Added
+
+- *(sjasmplus)* lower the R800's mulub and muluw
+- *(sjasmplus)* read OPT's warning switches and any-case option
+
 ## [0.3.72](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.71...lang198x-z80-asm-v0.3.72) - 2026-12-24
 
 ### Fixed
