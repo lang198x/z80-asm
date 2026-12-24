@@ -210,8 +210,8 @@ fn savenex_reads_open_core_auto_and_close() {
     assert!(saved(&format!("{next} savenex core 1,2\n")).is_err());
     assert!(saved(&format!("{next} savenex auto 1,2,3\n")).is_err());
     assert!(saved(&format!("{next} savenex bogus\n")).is_err());
-    // Not lowered yet.
-    assert!(saved(&format!("{next} savenex cfg 1\n")).is_err());
+    // A command is all in capitals or all in small letters.
+    assert!(saved(&format!("{next} savenex Auto\n")).is_err());
 }
 
 #[test]

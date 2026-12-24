@@ -26,6 +26,7 @@ mod breakpoints;
 mod cdt;
 mod hex;
 mod mmu;
+mod nex;
 mod output;
 mod relocate;
 mod save;
@@ -229,7 +230,11 @@ pub(crate) fn lower(
             };
             save::fixed_names(op, &mut warned)
         }
-        "SAVENEX" => save::fixed_names(lowering.save_nex()?, &mut warned),
+        // `dirSAVENEX`.
+        "SAVENEX" => match lowering.nex_step(label.as_ref(), device, binaries)? {
+            Some(lowered) => return Ok(lowered),
+            None => save::fixed_names(lowering.save_nex()?, &mut warned),
+        },
         "SLDOPT" => {
             lowering.sld_opt()?;
             return Ok(label_only(label));
