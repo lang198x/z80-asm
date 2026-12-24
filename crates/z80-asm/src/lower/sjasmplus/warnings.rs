@@ -46,7 +46,7 @@ pub(crate) fn quoted(line: &Line, profile: &Profile) -> Vec<Warning> {
         Some(Statement::Directive(directive))
             if directive
                 .keyword()
-                .is_some_and(|k| writes_bytes(&k.text().to_ascii_uppercase())) =>
+                .is_some_and(|k| writes_bytes(&super::bare(k.text()).to_ascii_uppercase())) =>
         {
             directive
                 .operands()

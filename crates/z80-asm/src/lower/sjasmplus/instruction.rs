@@ -36,7 +36,7 @@ pub(crate) fn lower(
 ) -> Result<(Vec<Lowered>, Vec<Warning>), Problem> {
     let mnemonic = instruction
         .mnemonic()
-        .map(|t| t.text().to_ascii_lowercase())
+        .map(|t| super::bare(t.text()).to_ascii_lowercase())
         .ok_or_else(|| Problem::at(instruction, "expected a mnemonic"))?;
     let written: Vec<String> = instruction
         .operands()

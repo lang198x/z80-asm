@@ -151,12 +151,6 @@ pub(crate) fn instance(
         return Err(problem);
     }
     warned.extend(defaults.into_inner());
-    if filled.text_given {
-        return Err(Problem::not_yet(
-            line,
-            "a TEXT member's bytes in an initialiser are not lowered yet",
-        ));
-    }
     if let Some(message) = filled.problems.into_iter().next() {
         return Err(Problem::at(line, message));
     }
@@ -185,8 +179,8 @@ pub(crate) fn instance(
                     Width::Dword => sized(4, value),
                 }
             }
-            Filled::Text(bytes) => {
-                Operation::Bytes(bytes.into_iter().map(|b| Ir::Num(i64::from(b))).collect())
+            Filled::Text(values) => {
+                Operation::Bytes(values.into_iter().map(|(value, _)| value).collect())
             }
             Filled::Open | Filled::Close => continue,
         };

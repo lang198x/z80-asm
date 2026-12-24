@@ -984,7 +984,7 @@ mod tests;
 /// address or an interrupt mode, in a relocated block.
 fn opcode_value(instruction: &ast::Instruction, profile: &Profile, known: &dyn Known) -> Vec<Ir> {
     let holds = instruction.mnemonic().is_some_and(|word| {
-        let word = word.text();
+        let word = super::sjasmplus::bare(word.text());
         ["bit", "res", "set", "rst", "im"]
             .iter()
             .any(|held| word.eq_ignore_ascii_case(held))

@@ -10,7 +10,7 @@ use std::rc::Rc;
 
 use lang198x_syntax::{SyntaxElement, SyntaxKind, SyntaxNode};
 
-use super::Moved;
+use super::{Moved, text};
 use crate::ast::{Expr, Operand, View};
 use crate::kinds;
 
@@ -204,8 +204,8 @@ pub(crate) enum Filled<V> {
         /// The value.
         value: V,
     },
-    /// `TEXT`, with its default bytes.
-    Text(Vec<u8>),
+    /// `TEXT`, with each byte's value.
+    Text(Vec<V>),
     /// An embedded structure's start.
     Open,
     /// Its end.
@@ -219,8 +219,81 @@ pub(crate) struct Fill<V> {
     pub(crate) members: Vec<Filled<V>>,
     /// Each problem's message.
     pub(crate) problems: Vec<String>,
-    /// Whether a `TEXT` member was given bytes, which are not read yet.
-    pub(crate) text_given: bool,
+}
+
+/// The bytes given to a `TEXT` member of `len` bytes in the braces at `at`,
+/// as `GetStructText` reads them: strings and values, each after a comma.
+/// Moves `at` past them. Returns `None` if no brace is there.
+pub(crate) fn text_given<V>(
+    elements: &[Element],
+    at: &mut usize,
+    len: usize,
+    mut value: impl FnMut(&Expr) -> V,
+    byte: impl Fn(u8) -> V,
+    problems: &mut Vec<String>,
+) -> Option<Vec<V>> {
+    if !matches!(elements.get(*at), Some(Element::Open)) {
+        return None;
+    }
+    *at += 1;
+    let past_lines = |at: &mut usize| {
+        while matches!(elements.get(*at), Some(Element::Newline)) {
+            *at += 1;
+        }
+    };
+    let mut given = Vec::new();
+    loop {
+        past_lines(at);
+        let expr = match elements.get(*at) {
+            None | Some(Element::Close) => break,
+            Some(Element::Value(expr)) => expr,
+            Some(_) => {
+                problems.push("Syntax error".to_owned());
+                break;
+            }
+        };
+        let read = match string(expr) {
+            Some(bytes) => bytes.into_iter().map(&byte).collect(),
+            None => vec![value(expr)],
+        };
+        if given.len() + read.len() > len {
+            problems.push("Maximum length of struct text reached. Values over".to_owned());
+            break;
+        }
+        given.extend(read);
+        *at += 1;
+        if !matches!(elements.get(*at), Some(Element::Comma)) {
+            break;
+        }
+        *at += 1;
+    }
+    past_lines(at);
+    if matches!(elements.get(*at), Some(Element::Close)) {
+        *at += 1;
+    } else if problems.is_empty() {
+        problems.push("TEXT field value must be enclosed in curly braces, missing '}'".to_owned());
+    }
+    Some(given)
+}
+
+/// The bytes of `expr` if it is a string and nothing more.
+fn string(expr: &Expr) -> Option<Vec<u8>> {
+    let mut tokens = expr
+        .syntax()
+        .descendants()
+        .filter_map(|element| match element {
+            SyntaxElement::Token(token)
+                if !matches!(token.kind(), SyntaxKind::WHITESPACE | SyntaxKind::COMMENT) =>
+            {
+                Some(token)
+            }
+            _ => None,
+        });
+    let first = tokens.next().filter(|t| t.kind() == kinds::STRING)?;
+    if tokens.next().is_some() {
+        return None;
+    }
+    text::bytes(first.text())
 }
 
 /// Fills `members` from `elements`, as `CStructure::emitmembs` and
@@ -230,8 +303,8 @@ pub(crate) struct Fill<V> {
 /// such as a comma or `}`, leaves the default and is read by what comes
 /// next. A comma after a value is passed over, but not one on a later line.
 ///
-/// A `TEXT` member takes its default; one given in braces is not read yet,
-/// and [`Fill::text_given`] says so.
+/// A `TEXT` member takes bytes only from braces of its own. Those it isn't
+/// given keep their defaults.
 ///
 /// `copying` is for a structure embedded in a definition, which
 /// `CopyMembers` reads: after an embedded structure's members, it passes a
@@ -245,7 +318,6 @@ pub(crate) fn fill<V>(
 ) -> Fill<V> {
     let mut filled = Vec::new();
     let mut problems = Vec::new();
-    let mut text_given = false;
     let mut at = 0;
     let mut depth = 0usize;
     if matches!(elements.first(), Some(Element::Open)) {
@@ -302,25 +374,18 @@ pub(crate) fn fill<V>(
                 }
             }
             Member::Text(bytes) => {
-                if matches!(elements.get(at), Some(Element::Open)) {
-                    text_given = true;
-                    // Pass over the braces SjASMPlus would read.
-                    let mut inner = 0usize;
-                    while let Some(element) = elements.get(at) {
-                        at += 1;
-                        match element {
-                            Element::Open => inner += 1,
-                            Element::Close => {
-                                inner -= 1;
-                                if inner == 0 {
-                                    break;
-                                }
-                            }
-                            _ => {}
-                        }
-                    }
-                }
-                filled.push(Filled::Text(bytes.clone()));
+                let byte = |byte: u8| default(i64::from(byte), Width::Byte, None);
+                let mut text = text_given(
+                    elements,
+                    &mut at,
+                    bytes.len(),
+                    |expr| value(expr, Width::Byte),
+                    byte,
+                    &mut problems,
+                )
+                .unwrap_or_default();
+                text.extend(bytes.iter().skip(text.len()).copied().map(byte));
+                filled.push(Filled::Text(text));
                 if comma_follows(index) && matches!(elements.get(at), Some(Element::Comma)) {
                     at += 1;
                 }
@@ -358,7 +423,6 @@ pub(crate) fn fill<V>(
     Fill {
         members: filled,
         problems,
-        text_given,
     }
 }
 

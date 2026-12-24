@@ -191,7 +191,10 @@ pub(crate) fn lower(
 ) -> Result<Lowered, Problem> {
     let mnemonic = instruction
         .mnemonic()
-        .map(|t| t.text().to_ascii_uppercase())
+        .map(|t| match t.text() {
+            word if profile.is_sjasmplus() => super::sjasmplus::bare(word).to_ascii_uppercase(),
+            word => word.to_ascii_uppercase(),
+        })
         .ok_or_else(|| Problem::at(instruction, "expected a mnemonic"))?;
     let operands: Vec<ast::Operand> = instruction.operands().collect();
     let lowering = Lowering {

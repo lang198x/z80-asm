@@ -138,33 +138,57 @@ fn unclosed_braces_and_extra_values_are_refused() {
 }
 
 #[test]
-fn text_takes_its_default_and_notes_bytes_given() {
+fn text_takes_bytes_only_from_its_own_braces() {
     let members = [
-        Member::Text(vec![1, 2, 2]),
+        Member::Text(vec![1, 2, 3]),
         Member::Value {
             width: Width::Byte,
             default: 7,
             moves: None,
         },
     ];
-    let fill = fill(
-        &members,
-        &elements("{ {9}, 3 }"),
-        false,
-        |expr, _| expr.syntax().text().trim().to_owned(),
-        |default, _, _| default.to_string(),
-    );
-    assert!(fill.text_given);
-    assert_eq!(
-        fill.members,
-        [
-            Filled::Text(vec![1, 2, 2]),
-            Filled::Value {
-                width: Width::Byte,
-                value: "3".to_owned()
-            }
-        ]
-    );
+    let given = |initialiser: &str| {
+        let fill = fill(
+            &members,
+            &elements(initialiser),
+            false,
+            |expr, _| expr.syntax().text().trim().to_owned(),
+            |default, _, _| default.to_string(),
+        );
+        let bytes = match &fill.members[0] {
+            Filled::Text(bytes) => bytes.join(" "),
+            other => panic!("{other:?}"),
+        };
+        let value = match fill.members.get(1) {
+            Some(Filled::Value { value, .. }) => value.clone(),
+            _ => String::new(),
+        };
+        (bytes, value, fill.problems)
+    };
+    for (initialiser, bytes, value) in [
+        ("{ {9}, 3 }", "9 2 3", "3"),
+        ("{ {'a', x+1} }", "97 x+1 3", "7"),
+        ("{ {\"ab\"|1,\n5}, 3 }", "\"ab\"|1 5 3", "3"),
+        ("{ {}, 3 }", "1 2 3", "3"),
+        (", 3", "1 2 3", "3"),
+        ("{9}", "1 2 3", "9"),
+    ] {
+        let expected = (bytes.to_owned(), value.to_owned(), Vec::new());
+        assert_eq!(given(initialiser), expected, "{initialiser}");
+    }
+    for (initialiser, problem) in [
+        (
+            "{ {\"abcd\"} }",
+            "Maximum length of struct text reached. Values over",
+        ),
+        (
+            "{ {1 2} }",
+            "TEXT field value must be enclosed in curly braces, missing '}'",
+        ),
+    ] {
+        let problems = given(initialiser).2;
+        assert_eq!(problems.first().map(String::as_str), Some(problem));
+    }
 }
 
 #[test]

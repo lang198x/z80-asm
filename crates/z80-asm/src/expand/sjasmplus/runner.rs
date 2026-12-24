@@ -219,6 +219,34 @@ struct RawLine {
     copy: bool,
 }
 
+/// `text` without the blanks SjASMPlus allows after an `@` that keeps a
+/// macro from being used, as in `@ nop`, which the parser reads as one word.
+fn without_gap(text: Traced) -> Traced {
+    let bytes = text.bytes();
+    let mut at = 0;
+    while bytes
+        .get(at)
+        .is_some_and(|&c| super::words::is_label_char(c))
+    {
+        at += 1;
+    }
+    if at > 0 && bytes.get(at) == Some(&b':') {
+        at += 1;
+    }
+    at = super::words::skip_blanks(bytes, at);
+    let word = super::words::skip_blanks(bytes, at + 1);
+    if bytes.get(at) != Some(&b'@')
+        || word == at + 1
+        || !super::words::is_label_start(bytes, word, true)
+    {
+        return text;
+    }
+    let mut joined = Traced::default();
+    joined.push_range(&text, 0, at + 1);
+    joined.push_range(&text, word, text.len());
+    joined
+}
+
 /// A line substituted, registered and parsed.
 struct Parsed {
     line: Line,
@@ -906,11 +934,12 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
         }
         let line_comment = substituted.line_comment.is_some();
         self.line_comment = substituted.line_comment;
+        let text = without_gap(substituted.text);
         // A copy is only its own text, so it reads no further lines.
         let text = if raw.copy {
-            substituted.text
+            text
         } else {
-            self.join_braces(substituted.text, host)
+            self.join_braces(text, host)
         };
         let Some(parsed) = self.parse(text) else {
             return;
@@ -1046,10 +1075,15 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
     /// with a `{` still open, as SjASMPlus's `PrepareNonBlankMultiLine`
     /// reads on. Each segment is substituted, and they stay within the
     /// file.
-    fn join_braces(&mut self, mut text: Traced, host: &mut dyn Host) -> Traced {
+    fn join_braces(&mut self, text: Traced, host: &mut dyn Host) -> Traced {
         if open_braces(&text) == 0 || !self.is_struct_instance(&text) {
             return text;
         }
+        self.close_braces(text, host)
+    }
+
+    /// Joins further segments onto `text` while a `{` is open.
+    fn close_braces(&mut self, mut text: Traced, host: &mut dyn Host) -> Traced {
         while open_braces(&text) > 0 {
             let Some(raw) = self.next_raw() else {
                 break;
@@ -1143,8 +1177,12 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
         let keyword_end = keyword
             .as_ref()
             .map(|keyword| keyword.text_range().end().to_usize());
-        let directive =
-            keyword.map(|keyword| keyword.text().trim_start_matches('.').to_ascii_lowercase());
+        let directive = keyword.map(|keyword| {
+            keyword
+                .text()
+                .trim_start_matches(['.', '@'])
+                .to_ascii_lowercase()
+        });
         Some(Parsed {
             line,
             text,
