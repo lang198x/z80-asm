@@ -4,6 +4,7 @@
 pub(crate) mod directive;
 pub(crate) mod expr;
 pub(crate) mod instruction;
+pub(crate) mod label;
 pub(crate) mod structure;
 pub(crate) mod warnings;
 

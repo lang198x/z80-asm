@@ -12,7 +12,7 @@
 //! that ports source to another assembler knows what to rewrite.
 
 use asm198x_ir::{BinOp, Expr as Ir, Operation, Piece};
-use isa198x::{InstructionSet, z80};
+use isa198x::{Form, InstructionSet, z80};
 use lang198x_syntax::{SyntaxKind, SyntaxToken};
 
 use super::Cpu;
@@ -303,6 +303,23 @@ impl Lowering<'_> {
         operands: &[ast::Operand],
         args: &mut [Arg],
     ) -> Result<(), Problem> {
+        // Anywhere but in a jump, a condition's name is a label's too:
+        // `ld hl,m`.
+        if self.profile.is_sjasmplus() && !matches!(mnemonic, "CALL" | "JP" | "JR" | "RET") {
+            for (operand, arg) in operands.iter().zip(args.iter_mut()) {
+                if let Arg::Reg(word) = arg
+                    && self.is_condition(word)
+                    && word != "C"
+                    && let Some(expr) = operand.expr()
+                {
+                    *arg = Arg::Value {
+                        value: self.value(&expr)?,
+                        first: Some(kinds::IDENT),
+                        tokens: 1,
+                    };
+                }
+            }
+        }
         let target = match (mnemonic, &*args) {
             ("DJNZ" | "RST", [_]) => 0,
             ("CALL" | "JR", [Arg::Reg(word)]) if self.is_condition(word) => return Ok(()),
@@ -1131,6 +1148,13 @@ fn sets(cpu: Cpu) -> (&'static InstructionSet, Option<&'static InstructionSet>) 
     }
 }
 
+/// The form of `mnemonic` with the addressing mode `mode`, if `cpu` has it.
+pub(super) fn form(mnemonic: &str, mode: &str, cpu: Cpu) -> Option<&'static Form> {
+    let (set, ext) = sets(cpu);
+    set.find_form(mnemonic, mode)
+        .or_else(|| ext.and_then(|ext| ext.find_form(mnemonic, mode)))
+}
+
 /// Whether `op`, an instruction lowered for `cpu`, is one the 8080 has.
 ///
 /// The Z80 kept the 8080's opcodes and added its own in the gaps the 8080
@@ -1143,13 +1167,9 @@ fn sets(cpu: Cpu) -> (&'static InstructionSet, Option<&'static InstructionSet>) 
 /// (`D3`), and not about the Next's `JP (C)` (`ED 98`).
 pub(super) fn is_8080(op: &Operation, cpu: Cpu) -> bool {
     let opcode: Vec<u8> = match op {
-        Operation::Instruction { mnemonic, mode, .. } => {
-            let (set, ext) = sets(cpu);
-            set.find_form(mnemonic, mode)
-                .or_else(|| ext.and_then(|e| e.find_form(mnemonic, mode)))
-                .map(|form| form.opcode.to_vec())
-                .unwrap_or_default()
-        }
+        Operation::Instruction { mnemonic, mode, .. } => form(mnemonic, mode, cpu)
+            .map(|form| form.opcode.to_vec())
+            .unwrap_or_default(),
         Operation::ComputedInstruction(pieces) => pieces
             .iter()
             .map_while(|piece| match piece {

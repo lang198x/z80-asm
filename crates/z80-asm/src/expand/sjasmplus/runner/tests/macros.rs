@@ -467,6 +467,59 @@ fn defarray_reads_its_items_as_arguments() {
     );
 }
 
+/// Has no value yet for any name.
+struct Later;
+
+impl Host for Later {
+    fn evaluate(&mut self, _: &Expr) -> Result<i64, String> {
+        Ok(-4)
+    }
+
+    fn evaluate_member(&mut self, expr: &Expr) -> Result<Evaluated, String> {
+        self.evaluate(expr).map(|value| Evaluated::new(value, true))
+    }
+
+    fn evaluate_repeat(&mut self, expr: &Expr) -> Result<Evaluated, String> {
+        self.evaluate_member(expr)
+    }
+
+    fn is_used(&mut self, _: Option<&str>) -> bool {
+        false
+    }
+
+    fn set_index(&mut self, _: &str, _: i64) -> Result<(), String> {
+        Ok(())
+    }
+}
+
+#[test]
+fn defarray_waits_for_an_index_with_a_name_not_known_yet() {
+    // In `a[.ii+i?]` a macro's `i?` is swapped in after the array is first
+    // looked at. The -4 a pass gives without it is no index.
+    let source = " defarray a 2,3\n db a[x-4]\n";
+    let mut runner = Runner::new(
+        "main.asm",
+        source,
+        Vec::new(),
+        |_: &str| None,
+        Profile::SJASMPLUS_1_24_0,
+        Defines::default(),
+    )
+    .expect("a program");
+    let mut last = String::new();
+    while let Some(line) = runner.next_line(&mut Later) {
+        last = line.line().syntax().text().to_string();
+    }
+    assert_eq!(last.trim(), "db a[x-4]");
+    let diagnostics = runner.diagnostics();
+    let said: Vec<&str> = diagnostics
+        .iter()
+        .map(|(_, problem)| problem.message())
+        .collect();
+    // The array left as written is no operand, and that is all that is wrong.
+    assert_eq!(said, ["expected `,`, `:` or the end of the line"]);
+}
+
 #[test]
 fn defarray_refuses_what_sjasmplus_refuses() {
     for (text, problem) in [

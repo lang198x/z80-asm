@@ -103,7 +103,10 @@ pub trait Host {
     /// value yet, as when a label it uses is defined further on. SjASMPlus
     /// then leaves the array's name as written.
     fn evaluate_index(&mut self, expr: &Expr) -> Option<i64> {
-        self.evaluate(expr).ok()
+        self.evaluate_member(expr)
+            .ok()
+            .filter(|index| !index.forward)
+            .map(|index| index.value)
     }
 
     /// Says whether a line has read the value of the label `name`, for
