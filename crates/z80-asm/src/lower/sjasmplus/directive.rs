@@ -21,6 +21,7 @@ use crate::expand::sjasmplus::{Naming, names};
 use crate::kinds;
 use crate::profile::Profile;
 
+mod breakpoints;
 mod cdt;
 mod mmu;
 mod output;
@@ -143,6 +144,9 @@ pub(crate) fn lower(
         "SAVETAP" => return lowering.save_tap(label, device),
         // `dirSAVECDT`.
         "SAVECDT" => return lowering.save_cdt(label, device),
+        // `dirBPLIST` and `dirSETBREAKPOINT`.
+        "BPLIST" => return lowering.breakpoint_list(label, device),
+        "SETBP" | "SETBREAKPOINT" => return lowering.breakpoint(label),
         word @ ("OUTPUT" | "OUTEND" | "SIZE" | "FPOS" | "TAPOUT" | "TAPEND") => {
             return lowering.file_command(word, label);
         }

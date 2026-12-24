@@ -1,0 +1,1 @@
+- **SjASMPlus `BPLIST` and `SETBREAKPOINT`.** `FileCommand::Breakpoints` names the file a program's breakpoints are listed in and the emulator it is for, and `FileCommand::Breakpoint` carries each one, with its condition. `SETBP` is the same as `SETBREAKPOINT`. ([#227](https://github.com/lang198x/z80-asm/pull/227))
