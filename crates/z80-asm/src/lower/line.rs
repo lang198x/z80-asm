@@ -202,6 +202,15 @@ pub enum FileCommand {
         /// count, and a negative one is an error.
         start: Option<Ir>,
     },
+    /// `SAVECPCSNA`: writes the device's memory as an Amstrad CPC snapshot,
+    /// as it stands at this line.
+    CpcSnapshot {
+        /// The file.
+        name: String,
+        /// Where the snapshot starts running, as for
+        /// [`Snapshot`](Self::Snapshot).
+        start: Option<Ir>,
+    },
     /// `SAVEDEV`: writes a span of the device's memory as it stands at this
     /// line, counted through its pages in order, whichever are mapped in.
     ///

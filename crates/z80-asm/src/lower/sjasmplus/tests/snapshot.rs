@@ -1,4 +1,4 @@
-//! `SAVESNA`, against what SjASMPlus 1.24.0 accepted and refused. The
+//! `SAVESNA` and `SAVECPCSNA`, against what SjASMPlus 1.24.0 accepted and refused. The
 //! snapshot itself is Asm198x's to write.
 
 use super::*;
@@ -93,4 +93,48 @@ fn the_warnings_are_worded_as_sjasmplus_words_them() {
     );
     assert_eq!(Warning::SnapshotOverwrites.id(), Some("sna48"));
     assert_eq!(Warning::SnapshotStart.id(), None);
+}
+
+#[test]
+fn savecpcsna_names_a_file_and_a_start() {
+    for device in ["amstradcpc464", "amstradcpc6128"] {
+        for (operands, expected) in [("", None), (",$8000", Some(Ir::Num(0x8000)))] {
+            let program = format!(" device {device}\n savecpcsna \"a.sna\"{operands}\n");
+            assert_eq!(
+                lowers(&program).expect("a snapshot").file,
+                Some(FileCommand::CpcSnapshot {
+                    name: "a.sna".to_owned(),
+                    start: expected,
+                })
+            );
+        }
+    }
+}
+
+#[test]
+fn cpc_snapshots_sjasmplus_refuses_are_refused() {
+    let device = "[SAVECPCSNA] Device must be AMSTRADCPC464 or AMSTRADCPC6128.";
+    for (program, message) in [
+        (
+            " savecpcsna \"a\",0\n",
+            "SAVECPCSNA only allowed in real device emulation mode (See DEVICE)",
+        ),
+        (" device zxspectrum48\n savecpcsna \"a\",0\n", device),
+        (" device amstradcpcplus\n savecpcsna \"a\",0\n", device),
+        (
+            " device amstradcpc464\n savecpcsna \"a\",-1\n",
+            "[SAVECPCSNA] Negative values are not allowed",
+        ),
+        (
+            " device amstradcpc464\n savecpcsna \"a\",0,1\n",
+            "Unexpected: ,1",
+        ),
+        // SjASMPlus writes no file here and says nothing.
+        (
+            " device amstradcpc464\n savecpcsna \"a\",\n",
+            "[SAVECPCSNA] Missing start address",
+        ),
+    ] {
+        assert_eq!(lowers(program).err().as_deref(), Some(message), "{program}");
+    }
 }

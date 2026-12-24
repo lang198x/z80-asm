@@ -125,8 +125,9 @@ pub(crate) fn lower(
         // `dirDISP` and `dirENT`.
         "DISP" | "PHASE" | "TEXTAREA" => return lowering.displace(label, device),
         "ENT" | "DEPHASE" | "UNPHASE" | "ENDT" => return lowering.displaced(label),
-        // `dirSAVESNA`.
+        // `dirSAVESNA` and `dirSAVECPCSNA`.
         "SAVESNA" => return lowering.save_sna(label, device),
+        "SAVECPCSNA" => return lowering.save_cpc_sna(label, device),
         // `dirSAVEDEV`, `dirSAVE3DOS` and `dirSAVEAMSDOS`.
         "SAVEDEV" => return lowering.save_dev(label, device),
         "SAVE3DOS" => return lowering.save_3dos(label, device),

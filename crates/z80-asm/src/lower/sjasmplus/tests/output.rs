@@ -31,6 +31,7 @@ fn commands(program: &str) -> (Vec<String>, Vec<Warning>) {
             FileCommand::OpenTape { name, flag } => format!("tape {name} {}", value(&flag)),
             FileCommand::CloseTape => "end tape".to_owned(),
             FileCommand::Pages { name, .. }
+            | FileCommand::CpcSnapshot { name, .. }
             | FileCommand::Plus3Dos { name, .. }
             | FileCommand::Amsdos { name, .. }
             | FileCommand::Snapshot { name, .. } => format!("saved {name}"),

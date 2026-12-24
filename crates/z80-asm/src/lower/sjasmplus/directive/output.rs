@@ -1,7 +1,7 @@
 //! The words that choose where assembled bytes go, as SjASMPlus 1.24.0
 //! reads them: `OUTPUT`, `OUTEND`, `SIZE`, `FPOS`, `TAPOUT` and `TAPEND`; and
 //! those that save the device's memory as it stands at their line:
-//! `SAVESNA`, `SAVEDEV`, `SAVE3DOS` and `SAVEAMSDOS`. They make no statement of their own. The assembler is told in
+//! `SAVESNA`, `SAVECPCSNA`, `SAVEDEV`, `SAVE3DOS` and `SAVEAMSDOS`. They make no statement of their own. The assembler is told in
 //! [`Lowered::file`], since only it has the bytes.
 
 use asm198x_ir::Expr as Ir;
@@ -101,10 +101,49 @@ impl Lowering<'_> {
         if !device.name.starts_with("ZXSPECTRUM") || device.name == "ZXSPECTRUMNEXT" {
             return Err(self.problem("[SAVESNA] Device must be ZXSPECTRUM48 or ZXSPECTRUM128."));
         }
+        let (name, start) = self.snapshot_start("SAVESNA")?;
+        let mut warned = Vec::new();
+        let name = fix_slashes(name, true, &mut warned);
+        Ok(Lowered {
+            warned,
+            file: Some(FileCommand::Snapshot { name, start }),
+            ..label_only(label)
+        })
+    }
+
+    /// `SAVECPCSNA "file"[,start]`, for the CPC 464 and 6128. A comma with
+    /// nothing after it is refused, as for `SAVESNA`.
+    pub(super) fn save_cpc_sna(
+        &self,
+        label: Option<String>,
+        device: Option<&Device>,
+    ) -> Result<Lowered, Problem> {
+        let Some(device) = device else {
+            return Err(
+                self.problem("SAVECPCSNA only allowed in real device emulation mode (See DEVICE)")
+            );
+        };
+        if !matches!(device.name, "AMSTRADCPC464" | "AMSTRADCPC6128") {
+            return Err(
+                self.problem("[SAVECPCSNA] Device must be AMSTRADCPC464 or AMSTRADCPC6128.")
+            );
+        }
+        let (name, start) = self.snapshot_start("SAVECPCSNA")?;
+        let mut warned = Vec::new();
+        let name = fix_slashes(name, true, &mut warned);
+        Ok(Lowered {
+            warned,
+            file: Some(FileCommand::CpcSnapshot { name, start }),
+            ..label_only(label)
+        })
+    }
+
+    /// `"file"[,start]`, for the snapshot `word` writes.
+    fn snapshot_start(&self, word: &str) -> Result<(String, Option<Ir>), Problem> {
         let (name, rest) = self.file_name()?;
         let start = match rest.strip_prefix(',').map(str::trim) {
             None => None,
-            Some("") => return Err(self.problem("[SAVESNA] Missing start address")),
+            Some("") => return Err(self.problem(format!("[{word}] Missing start address"))),
             Some(start) => match start.split_once(',') {
                 Some((_, extra)) => return Err(self.problem(format!("Unexpected: ,{extra}"))),
                 None => Some(self.expression_text(start)?),
@@ -115,15 +154,9 @@ impl Lowering<'_> {
             .and_then(|start| self.fold(start))
             .is_some_and(|start| start < 0)
         {
-            return Err(self.problem("[SAVESNA] Negative values are not allowed"));
+            return Err(self.problem(format!("[{word}] Negative values are not allowed")));
         }
-        let mut warned = Vec::new();
-        let name = fix_slashes(name, true, &mut warned);
-        Ok(Lowered {
-            warned,
-            file: Some(FileCommand::Snapshot { name, start }),
-            ..label_only(label)
-        })
+        Ok((name, start))
     }
 
     /// `SAVEDEV "file",startPage,startOffset,length`.
