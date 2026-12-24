@@ -137,6 +137,16 @@ pub(crate) fn definition(written: &str, naming: &Naming) -> Defined {
     }
 }
 
+/// As [`definition`], for the label at the start of a line, whose name is
+/// `written`. `quiet` is whether `!` comes before it.
+pub(crate) fn labelled(written: &str, quiet: bool, naming: &Naming) -> Defined {
+    if quiet {
+        definition(&format!("!{written}"), naming)
+    } else {
+        definition(written, naming)
+    }
+}
+
 /// The full name of `written`, a label a line asks about without reading
 /// its value, as `IFUSED` does: under the module, with no other tried.
 pub(crate) fn reference(written: &str, naming: &Naming) -> String {

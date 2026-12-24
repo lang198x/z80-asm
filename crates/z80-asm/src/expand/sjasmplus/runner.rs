@@ -1282,11 +1282,13 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             && super::structure::instance(parsed.line.syntax())
                 .is_some_and(|(_, elements)| super::structure::is_placed(&elements));
         let before = (placed || assigns).then(|| self.last_label.clone());
-        if let Some(written) = parsed.line.label().and_then(|label| label.name()) {
+        if let Some(label) = parsed.line.label()
+            && let Some(written) = label.name()
+        {
             if names::is_temporary(written.text()) {
                 *self.temporary.entry(written.text().to_owned()).or_default() += 1;
             } else {
-                let defined = names::definition(written.text(), &self.naming());
+                let defined = names::labelled(written.text(), label.is_quiet(), &self.naming());
                 if !reassigns(&parsed.line) {
                     self.last_defined = Some(defined.name.clone());
                 }

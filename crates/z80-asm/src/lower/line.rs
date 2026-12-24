@@ -758,14 +758,13 @@ pub fn line(
         let message = format!("Invalid character at start of labelname: {rest}");
         return Err(at_line(line, Problem::at(syntax, message)));
     }
-    let label = syntax
-        .label()
-        .and_then(|label| label.name())
-        .map(|name| profile.grammar.name(name.text()))
-        .map(|name| match line.naming() {
-            Some(naming) => names::definition(&name, naming).name,
+    let label = syntax.label().and_then(|label| {
+        let name = profile.grammar.name(label.name()?.text());
+        Some(match line.naming() {
+            Some(naming) => names::labelled(&name, label.is_quiet(), naming).name,
             None => name,
-        });
+        })
+    });
     let only_label = || Lowered {
         items: label
             .iter()
@@ -952,12 +951,13 @@ pub fn label_size(line: &ActiveLine) -> Option<LabelSize> {
             _ => Size::Counted,
         },
     };
-    let written = source.label()?.name()?;
+    let label = source.label()?;
+    let written = label.name()?;
     let written = written.text();
     if names::is_temporary(written) {
         return None;
     }
-    let defined = names::definition(written, line.naming()?);
+    let defined = names::labelled(written, label.is_quiet(), line.naming()?);
     Some(LabelSize {
         name: defined.name,
         local: defined.local,

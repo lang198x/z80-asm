@@ -94,7 +94,15 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
         }
         let bytes = parsed.text.bytes();
         let after = parsed.keyword_end.unwrap_or(bytes.len());
-        let named = match parsed.line.label().and_then(|label| label.name()) {
+        let label = parsed.line.label();
+        if let Some(label) = label.as_ref().filter(|label| label.is_quiet()) {
+            let site = self.whole(parsed);
+            let name = label.name().map(|name| name.text().to_owned());
+            let name = name.unwrap_or_default();
+            self.report(site, format!("[MACRO] Illegal macroname: !{name}"));
+            return;
+        }
+        let named = match label.and_then(|label| label.name()) {
             Some(label) => {
                 identifier(label.text().as_bytes(), 0).map(|_| (label.text().to_owned(), after))
             }

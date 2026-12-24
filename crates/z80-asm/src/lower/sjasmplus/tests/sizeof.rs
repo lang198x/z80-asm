@@ -115,3 +115,23 @@ fn marks_come_before_the_line_after_them() {
         [vec![], vec![Module], vec![], vec![Close], vec![Close]]
     );
 }
+
+#[test]
+fn a_label_after_a_bang_takes_no_local_names() {
+    for (program, names) in [
+        ("a:\n!b:\n.l:\n", &["a", "b", "a.l"][..]),
+        ("a:\n!.b:\n.l:\n", &["a", "a.b", "a.l"]),
+        ("a:\n!@b:\n.l:\n", &["a", "b", "a.l"]),
+        ("a:\n!b = 5\n.l:\n", &["a", "b", "a.l"]),
+        (
+            " struct s\nx byte\n ends\na:\n!i s\n.l:\n",
+            &["s", "a", "i", "a.l"],
+        ),
+    ] {
+        let (_, sized) = counted(program).expect("a program");
+        let given: Vec<_> = sized.iter().map(|label| label.name.as_str()).collect();
+        assert_eq!(given, names, "{program}");
+    }
+    let refused = counted("!m macro\n nop\n endm\n").expect_err("a refusal");
+    assert_eq!(refused, "[MACRO] Illegal macroname: !m");
+}

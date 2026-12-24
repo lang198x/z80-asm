@@ -1,0 +1,1 @@
+- **SjASMPlus labels after `!`.** `!name:` no longer becomes the label that later `.local` names go under, and `!name MACRO` is refused. `ast::Label::is_quiet` says whether the `!` is there. (PRLINK)
