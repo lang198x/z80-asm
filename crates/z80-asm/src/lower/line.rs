@@ -859,9 +859,7 @@ pub fn line(
                     label.clone(),
                     profile,
                     known,
-                    line.naming(),
-                    line.device(),
-                    line.defined_devices(),
+                    line,
                     binaries,
                 );
                 match lowered {

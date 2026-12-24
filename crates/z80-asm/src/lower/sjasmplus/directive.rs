@@ -7,6 +7,7 @@
 //! exceptions are where SjASMPlus checks a value other than the one it
 //! writes, which lowering cuts down and warns of itself.
 
+use crate::expand::ActiveLine;
 use asm198x_ir::{DataRange, DeviceSpec, DiagSeverity, Expr as Ir, Operation};
 use lang198x_syntax::{SyntaxToken, TextRange, TextSize};
 
@@ -17,7 +18,7 @@ use super::text;
 use super::warnings::{fix_slashes, truncated};
 use crate::ast::{self, Operand, View};
 use crate::expand::sjasmplus::devices::{self, Device};
-use crate::expand::sjasmplus::{Naming, names};
+use crate::expand::sjasmplus::names;
 use crate::kinds;
 use crate::profile::Profile;
 
@@ -33,17 +34,16 @@ mod trd;
 /// The most bytes, or values, one data line holds.
 const MOST: usize = 128;
 
-/// Lowers `directive`, with the line's `label`, as SjASMPlus does.
+/// Lowers `line`'s `directive`, with its `label`, as SjASMPlus does.
 pub(crate) fn lower(
     directive: &ast::Directive,
     label: Option<String>,
     profile: &Profile,
     known: &dyn Known,
-    naming: Option<&Naming>,
-    device: Option<&Device>,
-    defined: &devices::Defined,
+    line: &ActiveLine,
     binaries: &mut dyn FnMut(&str) -> Option<Vec<u8>>,
 ) -> Result<Lowered, Problem> {
+    let (naming, device) = (line.naming(), line.device());
     // `label = value` has no word, only its `=`.
     let keyword =
         keyword(directive).ok_or_else(|| Problem::at(directive, "expected a directive"))?;
@@ -176,7 +176,7 @@ pub(crate) fn lower(
         }
         // `dirDEVICE`, `dirSLOT` and `dirPAGE`. The runner keeps the device
         // from line to line.
-        "DEVICE" => lowering.device(defined)?,
+        "DEVICE" => lowering.device(line.defined_devices())?,
         "SLOT" | "PAGE" | "MMU" => {
             let word = keyword.trim_start_matches('.');
             let Some(device) = device else {
