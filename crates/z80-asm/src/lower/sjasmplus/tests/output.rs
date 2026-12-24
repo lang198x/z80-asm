@@ -34,7 +34,8 @@ fn commands(program: &str) -> (Vec<String>, Vec<Warning>) {
             | FileCommand::CpcSnapshot { name, .. }
             | FileCommand::Plus3Dos { name, .. }
             | FileCommand::Amsdos { name, .. }
-            | FileCommand::Snapshot { name, .. } => format!("saved {name}"),
+            | FileCommand::Snapshot { name, .. }
+            | FileCommand::CpcTape { name, .. } => format!("saved {name}"),
         }));
     }
     (made, warned)
