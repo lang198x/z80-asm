@@ -51,7 +51,7 @@ pub(crate) fn lower(
     };
     let mut operands = written
         .iter()
-        .map(|operand| lowering.as_read(&mnemonic, operand))
+        .map(|operand| lowering.as_read(&mnemonic, &names_apart(operand)))
         .collect::<Result<Vec<_>, _>>()?;
     bracket_ports(&mnemonic, &mut operands);
     if matches!(mnemonic.as_str(), "in" | "out") && operands.iter().any(|o| o.starts_with('[')) {
@@ -60,11 +60,11 @@ pub(crate) fn lower(
             "SjASMPlus takes no square brackets around a port",
         ));
     }
-    if let Some(lowered) = lowering.own(&mnemonic, &operands, cpu)? {
-        return Ok((vec![lowered], Vec::new()));
+    let mut warned = Vec::new();
+    if let Some(lowered) = lowering.own(&mnemonic, &operands, cpu, &mut warned)? {
+        return Ok((vec![lowered], warned));
     }
     let mut real = Vec::new();
-    let mut warned = Vec::new();
     let mut split = if syntax.double_comma {
         double_comma_groups(&mnemonic, &operands)
     } else {
@@ -187,6 +187,39 @@ impl Lowering<'_> {
         Ok(operand.to_owned())
     }
 
+    /// `setbrk type,start,end` or `clrbrk` with the same: the opcode, a byte
+    /// and two words.
+    fn watched(
+        &self,
+        mnemonic: &str,
+        opcode: &[u8],
+        operands: &[String],
+        warned: &mut Vec<Warning>,
+    ) -> Result<Lowered, Problem> {
+        let [kind, start, end] = operands else {
+            let word = mnemonic.to_ascii_uppercase();
+            let message = if operands.len() < 3 {
+                format!("[{word}] syntax: {word} <type>, <start_address>, <end_address>")
+            } else {
+                format!("Unexpected: ,{}", operands[3..].join(","))
+            };
+            return Err(Problem::at(self.instruction, message));
+        };
+        let mut bytes = opcode.to_vec();
+        for (operand, bits) in [(kind, 8), (start, 16), (end, 16)] {
+            let value = self
+                .value(operand)?
+                .eval_with(&|name| self.known.value(name), self.known.pc(), 0)
+                .map_err(|error| Problem::at(self.instruction, error.message))?;
+            warned.extend(truncated(value, bits));
+            bytes.extend_from_slice(&value.to_le_bytes()[..bits as usize / 8]);
+        }
+        Ok(Lowered {
+            op: Operation::ComputedInstruction(bytes.into_iter().map(Piece::Lit).collect()),
+            quirks: Vec::new(),
+        })
+    }
+
     /// `lowered` without its quirks, or refused where the syntax option `b`
     /// lets parentheses mean only memory and they were read as a value:
     /// `ld b,(5)`. As in `ParseExpressionMemAccess`, they mean memory only
@@ -218,7 +251,17 @@ impl Lowering<'_> {
     /// The real instructions one group stands for, and whether SjASMPlus
     /// counts them a fake instruction.
     fn expand(&self, mnemonic: &str, operands: &[String]) -> Result<(Vec<Text>, bool), Problem> {
-        let ops: Vec<String> = operands.iter().map(|o| half(o)).collect();
+        let mut ops: Vec<String> = operands.iter().map(|o| half(o)).collect();
+        // `ns` and `s` are other names for `p` and `m`.
+        if let ("jp" | "call", [condition, _]) | ("ret", [condition]) =
+            (mnemonic, ops.as_mut_slice())
+        {
+            match condition.to_ascii_lowercase().as_str() {
+                "ns" => "p".clone_into(condition),
+                "s" => "m".clone_into(condition),
+                _ => {}
+            }
+        }
         let kinds: Vec<Kind> = ops.iter().map(|o| kind(o)).collect();
         let one = |m: &str, ops: &[&str]| -> Text {
             (m.to_owned(), ops.iter().map(|o| (*o).to_owned()).collect())
@@ -397,14 +440,15 @@ impl Lowering<'_> {
 
     /// The mnemonics that are SjASMPlus's own: `exa`, `exd` and `inf`, short
     /// for `ex af,af'`, `ex de,hl` and `in f,(c)`; the Next's `mul`, whose
-    /// operands SjASMPlus reads and drops; and the CSpect emulator's `break`
-    /// and `exit`, which only `--zxnext=cspect` turns on. `None` for any
-    /// other instruction.
+    /// operands SjASMPlus reads and drops; and the CSpect emulator's `break`,
+    /// `exit`, `setbrk` and `clrbrk`, which only `--zxnext=cspect` turns on.
+    /// `None` for any other instruction.
     fn own(
         &self,
         mnemonic: &str,
         operands: &[String],
         cpu: Cpu,
+        warned: &mut Vec<Warning>,
     ) -> Result<Option<Lowered>, Problem> {
         let refused = |message: String| Err(Problem::at(self.instruction, message));
         let bytes: &[u8] = match mnemonic {
@@ -420,7 +464,7 @@ impl Lowering<'_> {
                     quirks: Vec::new(),
                 }));
             }
-            "mul" | "break" | "exit" if cpu != Cpu::Z80N => return Ok(None),
+            "mul" | "break" | "exit" | "setbrk" | "clrbrk" if cpu != Cpu::Z80N => return Ok(None),
             "mul" => {
                 let operands: Vec<String> =
                     operands.iter().map(|o| o.to_ascii_lowercase()).collect();
@@ -432,14 +476,19 @@ impl Lowering<'_> {
             }
             "break" => &[0xFD, 0x00],
             "exit" => &[0xDD, 0x00],
+            "setbrk" => &[0xED, 0x01],
+            "clrbrk" => &[0xED, 0x02],
             _ => return Ok(None),
         };
-        if matches!(mnemonic, "break" | "exit") && !self.syntax.cspect {
+        if matches!(mnemonic, "break" | "exit" | "setbrk" | "clrbrk") && !self.syntax.cspect {
             return refused(format!(
                 "[{}] fake instruction \"{mnemonic}\" must be specifically enabled by \
                  --zxnext=cspect option",
                 mnemonic.to_ascii_uppercase()
             ));
+        }
+        if matches!(mnemonic, "setbrk" | "clrbrk") {
+            return self.watched(mnemonic, bytes, operands, warned).map(Some);
         }
         if !operands.is_empty() {
             return refused(format!("Unexpected: {}", operands.join(",")));
@@ -612,6 +661,59 @@ impl Lowering<'_> {
             .map_err(elsewhere)
             .and_then(|lowered| self.checked(mnemonic, operands, lowered))
     }
+}
+
+/// `operand` with a name that only looks like a register or a condition kept
+/// from being read as one. SjASMPlus takes those all in capitals or all in
+/// small letters, so `Hl` is a label: `ld a,(Hl)` becomes `ld a,(0+Hl)`.
+fn names_apart(operand: &str) -> String {
+    let start = operand
+        .find(|c: char| !matches!(c, '(' | '[') && !c.is_whitespace())
+        .unwrap_or(operand.len());
+    let (open, rest) = operand.split_at(start);
+    let end = rest
+        .find(|c: char| !c.is_ascii_alphanumeric() && !matches!(c, '_' | '.' | '\'' | '?' | '!'))
+        .unwrap_or(rest.len());
+    let word = &rest[..end];
+    let mixed = word.contains(|c: char| c.is_ascii_uppercase())
+        && word.contains(|c: char| c.is_ascii_lowercase());
+    if mixed && is_reserved(&word.to_ascii_lowercase()) {
+        format!("{open}0+{rest}")
+    } else {
+        operand.to_owned()
+    }
+}
+
+/// Whether `word`, in small letters, is a register or condition of two
+/// letters or more.
+fn is_reserved(word: &str) -> bool {
+    matches!(
+        word,
+        "af" | "af'"
+            | "bc"
+            | "de"
+            | "hl"
+            | "sp"
+            | "ix"
+            | "iy"
+            | "ixh"
+            | "ixl"
+            | "iyh"
+            | "iyl"
+            | "xh"
+            | "hx"
+            | "xl"
+            | "lx"
+            | "yh"
+            | "hy"
+            | "yl"
+            | "ly"
+            | "nz"
+            | "nc"
+            | "po"
+            | "pe"
+            | "ns"
+    )
 }
 
 /// `lowered` without PasmoNext's quirks, whose warnings are PasmoNext's.
@@ -930,7 +1032,10 @@ fn swapped(pair: &str) -> &str {
 }
 
 fn is_condition(word: &str) -> bool {
-    matches!(word, "nz" | "z" | "nc" | "c" | "po" | "pe" | "p" | "m")
+    matches!(
+        word,
+        "nz" | "z" | "nc" | "c" | "po" | "pe" | "p" | "m" | "ns" | "s"
+    )
 }
 
 /// `ldi` or `ldd` with operands: a load, then `step` on the register it went

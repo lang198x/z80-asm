@@ -578,16 +578,27 @@ impl Lowering<'_> {
                 "Number labels are allowed as address labels only, not for DEFL/=/EQU: {number}"
             )));
         }
-        let value = self.value(self.one("Expression error:")?)?;
+        // `EQU value,page` gives the label a page. -1 is none.
+        let (value, page) = match self.operands.as_slice() {
+            [value, page] if keyword == "EQU" => {
+                let page = self.required(&self.value(page)?)?;
+                (value, (page != -1).then_some(page))
+            }
+            _ => (self.one("Expression error:")?, None),
+        };
+        let value = self.value(value)?;
         let op = if keyword == "EQU" {
             Operation::Equ(value)
         } else {
             Operation::Set(value)
         };
-        Ok(Lowered::of(vec![Item {
-            label: Some(name),
-            op: Some(op),
-        }]))
+        Ok(Lowered {
+            label_page: page,
+            ..Lowered::of(vec![Item {
+                label: Some(name),
+                op: Some(op),
+            }])
+        })
     }
 
     /// `dirALIGN`: a power of two from 1 to 32768, 4 if none is given, and
