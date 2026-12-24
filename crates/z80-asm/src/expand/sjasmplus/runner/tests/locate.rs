@@ -147,3 +147,27 @@ fn a_problem_at_the_end_of_a_line_is_placed_just_after_it() {
         [("main.asm".to_owned(), 2, 7), ("x.inc".to_owned(), 3, 8)]
     );
 }
+
+#[test]
+fn a_line_changed_to_dos_is_whole_and_keeps_its_place() {
+    let source = b" define q \"\xC0\"\n encoding \"dos\"\n db q,\"\xE9\"\n define r \"\xC0\xBF\"\n db r\n db '\xC3\xA9'\n";
+    let source = crate::source_bytes::from_bytes(source).expect("text");
+    let expected = [
+        (&b"db \"\x80\",\"\xA9\""[..], 3),
+        // Changed as it was defined, then again here.
+        (b"db \"\xB0 \"", 5),
+        (b"db '\x83\xD8'", 6),
+    ];
+    let expected = expected.map(|(bytes, line)| {
+        let text = crate::source_bytes::text(bytes);
+        (crate::source_bytes::to_bytes(&text).into_owned(), line)
+    });
+    let given: Vec<_> = placed(&[("main.asm", &source)])
+        .into_iter()
+        .map(|(text, line, _, _)| {
+            let text = text.trim_start_matches("main.asm: ");
+            (crate::source_bytes::to_bytes(text).into_owned(), line)
+        })
+        .collect();
+    assert_eq!(given, expected);
+}

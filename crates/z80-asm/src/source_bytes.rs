@@ -71,6 +71,41 @@ pub fn to_bytes(text: &str) -> Cow<'_, [u8]> {
     Cow::Owned(bytes)
 }
 
+/// `c`, with each byte it was read from that is not ASCII changed from
+/// Windows-1251 to DOS-866, as SjASMPlus's `ENCODING "dos"` asks. Bytes are
+/// changed one at a time even where they make a UTF-8 character.
+pub(crate) fn to_dos(c: char) -> impl Iterator<Item = char> {
+    let mut bytes = Vec::with_capacity(4);
+    push(&mut bytes, c);
+    bytes.into_iter().map(|byte| {
+        let dos = dos_byte(byte);
+        if dos.is_ascii() {
+            char::from(dos)
+        } else {
+            stand_in(dos)
+        }
+    })
+}
+
+/// The byte SjASMPlus 1.24.0 changes `byte` to. The Cyrillic letters are
+/// right. The rest fill the places left in order, whatever they stand for,
+/// except the last, which has none left and becomes a space.
+fn dos_byte(byte: u8) -> u8 {
+    match byte {
+        0x00..=0x7F => byte,
+        // `Ё` and `ё`.
+        0xA8 => 0xF0,
+        0xB8 => 0xF1,
+        0x80..=0xA7 => byte + 0x30,
+        0xA9..=0xB0 => byte + 0x2F,
+        0xB1..=0xB7 => byte + 0x41,
+        0xB9..=0xBE => byte + 0x40,
+        0xBF => b' ',
+        0xC0..=0xEF => byte - 0x40,
+        0xF0..=0xFF => byte - 0x10,
+    }
+}
+
 /// `text` for a message: a byte that is not part of a UTF-8 character shows
 /// as the Latin-1 character with its number.
 #[must_use]
@@ -115,7 +150,7 @@ fn stand_in(byte: u8) -> char {
 
 #[cfg(test)]
 mod tests {
-    use super::{from_bytes, len, shown, text, to_bytes};
+    use super::{dos_byte, from_bytes, len, shown, text, to_bytes, to_dos};
 
     #[test]
     fn every_byte_comes_back() {
@@ -152,5 +187,28 @@ mod tests {
             let message = from_bytes(bytes).expect_err(name);
             assert!(message.ends_with(name), "{message}");
         }
+    }
+
+    #[test]
+    fn a_byte_changes_to_the_one_sjasmplus_gives() {
+        // What SjASMPlus 1.24.0 made of $80 to $FF after `ENCODING "dos"`.
+        let mut expected: Vec<u8> = (0xB0..=0xD7).collect();
+        expected.push(0xF0);
+        expected.extend(0xD8..=0xDF);
+        expected.extend(0xF2..=0xF8);
+        expected.push(0xF1);
+        expected.extend(0xF9..=0xFE);
+        expected.push(b' ');
+        expected.extend(0x80..=0xAF);
+        expected.extend(0xE0..=0xEF);
+        let given: Vec<u8> = (0x80..=0xFF).map(dos_byte).collect();
+        assert_eq!(given, expected);
+        assert!((0..0x80).all(|byte| dos_byte(byte) == byte));
+    }
+
+    #[test]
+    fn a_character_changes_byte_by_byte() {
+        let dos: String = "a\u{E9}".chars().flat_map(to_dos).collect();
+        assert_eq!(to_bytes(&dos), [b'a', 0x83, 0xD8].as_slice());
     }
 }

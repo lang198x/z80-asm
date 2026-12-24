@@ -6,6 +6,7 @@
 //! runner turns the result into an expansion whose pieces trace back to the
 //! files.
 
+use crate::source_bytes;
 use lang198x_syntax::{ExpansionBuilder, Origin, Provenance, Span, TextId, TextRange, TextSize};
 
 /// Text with an [`Origin`] for each byte.
@@ -98,6 +99,36 @@ impl Traced {
             self.bytes.push(byte);
             self.origins.push(origin);
         }
+    }
+
+    /// The text with every character that is not ASCII changed from
+    /// Windows-1251 to DOS-866.
+    pub(crate) fn to_dos(&self) -> Self {
+        let mut dos = Self::default();
+        for (at, c) in self.text().char_indices() {
+            let end = at + c.len_utf8();
+            let made: String = source_bytes::to_dos(c).collect();
+            // A character as long as its own keeps the place of each byte.
+            if made.len() == c.len_utf8() {
+                dos.bytes.extend_from_slice(made.as_bytes());
+                dos.origins.extend_from_slice(&self.origins[at..end]);
+                continue;
+            }
+            // Otherwise they are one piece: half a character is no text.
+            let from = |&origin: &Origin| origin.copied_from().or_else(|| origin.made_from());
+            let mut spans = self.origins[at..end].iter().filter_map(from);
+            let (Some(first), Some(call_site)) = (spans.next(), self.anchor(at, end)) else {
+                break;
+            };
+            let inputs = spans
+                .filter(|span| span.text() == first.text())
+                .fold(first, |all, span| {
+                    Span::new(all.text(), all.range().cover(span.range()))
+                });
+            let origin = Origin::Synthesised { inputs, call_site };
+            dos.push_made(&made, origin);
+        }
+        dos
     }
 
     /// Appends byte `index` of `other`, keeping its origin.

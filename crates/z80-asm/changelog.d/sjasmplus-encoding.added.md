@@ -1,0 +1,1 @@
+- **SjASMPlus `ENCODING`.** After `ENCODING "dos"`, text saved as Windows-1251 is changed to DOS-866, until `ENCODING "win"`. ([#238](https://github.com/lang198x/z80-asm/pull/238))

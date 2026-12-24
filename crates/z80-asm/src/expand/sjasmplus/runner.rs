@@ -38,7 +38,7 @@ use lang198x_syntax::{
 use super::Naming;
 use super::line::line;
 use super::names;
-use super::reader::Reader;
+use super::reader::{Reader, file_name};
 use super::substitute::{Defines, Problem, Substituted, Substituter, Value};
 use super::traced::Traced;
 use crate::ast::{Expr, Line, SourceFile, Statement, View};
@@ -424,6 +424,8 @@ pub struct Runner<L> {
     line_comment: Option<String>,
     /// How many more `SLDOPT swapon` than `swapoff` have run.
     swaps: i64,
+    /// Whether `ENCODING "dos"` is on, changing each line as it is read.
+    dos: bool,
     frames: Vec<Frame>,
     /// Whether a `LUA` block is being skipped.
     lua: bool,
@@ -535,6 +537,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             comments: 0,
             line_comment: None,
             swaps: 0,
+            dos: false,
             frames: vec![Frame {
                 source: Source::File,
                 blocks: Vec::new(),
@@ -1015,6 +1018,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
                 | "endw"
                 | "struct"
                 | "opt"
+                | "encoding"
                 | "defdevice"
         );
         self.report_parse_problems(&parsed, handled);
@@ -1083,6 +1087,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             "macro" => self.define_macro(&parsed, host),
             "struct" => self.start_structure(&parsed, host),
             "opt" => self.opt(&parsed),
+            "encoding" => self.encoding(&parsed),
             "defdevice" => self.define_device(&parsed, host),
             "lua" if host.runs_lua() && !self.ended => self.start_lua(parsed, raw),
             "lua" => {
@@ -1205,7 +1210,11 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             comments: &mut self.comments,
             evaluate: |text: &str| macros::array_index(text, profile, host),
         };
-        let substituted = substituter.substitute(raw);
+        let mut substituted = substituter.substitute(raw);
+        // `ReadLine` alone reads a structure's lines, and changes nothing.
+        if self.dos && self.building.is_none() && !substituted.text.bytes().is_ascii() {
+            substituted.text = substituted.text.to_dos();
+        }
         for problem in &substituted.problems {
             self.report_problem(problem);
         }
@@ -1676,6 +1685,37 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
         if !self.profile.zxnext() {
             self.profile = self.profile.with_zxnext();
         }
+    }
+
+    /// `ENCODING`: whether the lines after it are changed to DOS-866.
+    fn encoding(&mut self, parsed: &Parsed) {
+        let rest = parsed.text.rest(parsed.keyword_end.unwrap_or(0));
+        let message = match file_name(rest) {
+            Err(_) => {
+                let quote = rest.trim_start().chars().next().unwrap_or(' ');
+                let quote = if quote == '<' { '>' } else { quote };
+                format!("No closing delimiter: {quote}")
+            }
+            Ok((name, end)) => {
+                let left = rest[end..].trim().to_owned();
+                match name.written.as_str() {
+                    "dos" | "DOS" => self.dos = true,
+                    "win" | "WIN" => self.dos = false,
+                    other => {
+                        let message = format!(
+                            "[ENCODING] Invalid argument (valid values: \"dos\" and \"win\"): {other}"
+                        );
+                        self.report(self.whole(parsed), message);
+                        return;
+                    }
+                }
+                if left.is_empty() {
+                    return;
+                }
+                format!("Unexpected: {left}")
+            }
+        };
+        self.report(self.whole(parsed), message);
     }
 
     /// Counts `SLDOPT swapon` and `swapoff`, as `dirSLDOPT` does.
