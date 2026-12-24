@@ -1,1 +1,0 @@
-- **SjASMPlus `__FILE__` and `__BASE_FILE__`.** They name a file without its folder, as SjASMPlus does. ([#219](https://github.com/lang198x/z80-asm/pull/219))

@@ -11,7 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- *(sjasmplus)* give Lua scripts real line numbers and counts
+- **SjASMPlus names in Lua scripts.** `Runner::read_define` gives a script the values of `__LINE__` and `__COUNTER__`, and `Runner::inject_at` numbers a line by where the script gave it. ([#219](https://github.com/lang198x/z80-asm/pull/219))
+
+### Fixed
+
+- **SjASMPlus `__FILE__` and `__BASE_FILE__`.** They name a file without its folder, as SjASMPlus does. ([#219](https://github.com/lang198x/z80-asm/pull/219))
 
 ## [0.3.60](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.59...lang198x-z80-asm-v0.3.60) - 2026-12-24
 
