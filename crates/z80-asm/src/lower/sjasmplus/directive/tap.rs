@@ -45,7 +45,7 @@ impl Lowering<'_> {
             }
         };
         if let Some(device) = device
-            && (!device.name.starts_with("ZXSPECTRUM") || device.is_next())
+            && !device.is_spectrum()
         {
             return Err(self.problem(format!(
                 "[SAVETAP snapshot] Device is not of ZX Spectrum type.: {}",

@@ -128,8 +128,7 @@ fn a_device_sets_the_memory_slots_and_pages_map() {
         " device zxspectrum48,$5000\n",
         "[DEVICE] valid range for RAMTOP is $5D00..$FFFF: 20480",
     );
-    // `ZxSpectrum48` is no device: SjASMPlus refuses it, and this path,
-    // which does not read `DEFDEVICE` yet, says it cannot tell.
+    // `ZxSpectrum48` is no device, unless `DEFDEVICE` makes it one.
     assert!(run(" device ZxSpectrum48\n").is_err());
 }
 
@@ -178,4 +177,44 @@ fn what_sjasmplus_refuses_in_these_lines_is_refused() {
     ] {
         assert!(run(program).is_err(), "{program}");
     }
+}
+
+#[test]
+fn a_defined_device_is_named_in_any_case() {
+    assert_eq!(
+        made(" defdevice Mine, $3000, 9, 5\n device MINE\n db 1\n"),
+        ["device Mine 9x12288 in 6", "01"]
+    );
+    // One built in is found first.
+    assert_eq!(
+        made(" defdevice zxspectrum48,$2000,8\n device zxspectrum48\n"),
+        ["device ZXSPECTRUM48 4x16384 in 4"]
+    );
+    // An argument left out ends the list, and so does text after a value.
+    for rest in ["", ",,2", ",3 junk,2"] {
+        let program = format!(" defdevice a,$4000,4{rest}\n device a\n");
+        assert_eq!(made(&program), ["device a 4x16384 in 4"], "{rest}");
+    }
+}
+
+#[test]
+fn a_device_defined_wrongly_is_refused() {
+    let syntax = "[DEFDEVICE] expected syntax is <deviceid>, <slot_size>, <page_count>\
+                  [, <slot_0_initial_page>[, ...]]";
+    for operands in ["", "a", "a,", "a,$4000", "a,$4000,4,", "\"a\",$4000,4"] {
+        refuses(&format!(" defdevice {operands}\n"), syntax);
+    }
+    refuses(
+        " defdevice a,$ff,4\n",
+        "[DEFDEVICE] valid slot_size: 256..64ki, page_count: 1..30000",
+    );
+    refuses(
+        " defdevice a,$4000,4,7\n",
+        "[DEFDEVICE] invalid initial page: 7",
+    );
+    refuses(
+        " defdevice a,$4000,4\n defdevice A,$4000,4\n",
+        "[DEFDEVICE] device with such ID is already defined: A",
+    );
+    refuses(" device a\n", "[DEVICE] Invalid parameter: a");
 }

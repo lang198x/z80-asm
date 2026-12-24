@@ -1,0 +1,1 @@
+- **SjASMPlus `DEFDEVICE`.** A program can define a device of its own, with its slot size, its pages and the page each slot starts with. `Runner::first_pages`, `defined_devices`, `set_defined_devices` and `knows_device` tell an assembler about it. (PRLINK)

@@ -428,7 +428,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
     }
 
     /// Has `host` evaluate `text`, one expression, under the names in force.
-    fn evaluate_text(&mut self, text: &str, host: &mut dyn Host) -> Result<i64, String> {
+    pub(super) fn evaluate_text(&mut self, text: &str, host: &mut dyn Host) -> Result<i64, String> {
         self.tell_names(host);
         let expr = macros::whole_expression(text, self.profile)
             .ok_or_else(|| format!("`{text}` is not one expression"))?;

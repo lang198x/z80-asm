@@ -502,7 +502,9 @@ Facts the first cut follows, from 1.24.0's `directives.cpp` and
 - `DEVICE name[, ramtop]`: `NONE` is no device; RAMTOP must be $5D00 to
   $FFFF, or -1; an unknown name is "[DEVICE] Invalid parameter".
   `DEVICE ZXSPECTRUMNEXT` turns on the Next's instructions by itself.
-  `DEFDEVICE`, which defines a device, is not in the first cut.
+  `DEFDEVICE`, which defines a device, was not in the first cut. Built
+  2026-12-24: it runs in the first pass only, so the host hands its
+  devices to the passes after.
 - `SLOT n` takes a slot number or a slot's exact start address; `SLOT`
   and `PAGE` without a device warn and do nothing.
 - `INCBIN "file"[, offset[, length]]`: a negative offset counts from the

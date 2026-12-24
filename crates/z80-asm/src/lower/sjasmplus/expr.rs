@@ -230,9 +230,13 @@ impl Lowering<'_> {
                 _ => Place::PhysicalPage,
             };
             // Where there is no such place, SjASMPlus reads `$` and stops.
+            // A page is let through until the last pass, as `DEFDEVICE` may
+            // make the device further down.
+            let early = dollars == 2 && !self.known.last_pass();
             return self
                 .known
                 .place(place)
+                .or(early.then_some(0))
                 .map(Ir::Num)
                 .ok_or_else(|| Problem::at(literal, format!("Unexpected: {}", &text[1..])));
         }
