@@ -11,7 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- *(sjasmplus)* read EMPTYTRD and SAVETRD
+- **SjASMPlus `EMPTYTRD` and `SAVETRD`.** They are now read and checked, with
+  SjASMPlus 1.24.0's messages and its warnings about file names, and arrive as
+  `FileCommand::EmptyTrDos` and `FileCommand::TrDos` for the assembler to
+  write the TR-DOS disk
+  ([#215](https://github.com/lang198x/z80-asm/pull/215)).
 
 ## [0.3.58](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.57...lang198x-z80-asm-v0.3.58) - 2026-12-24
 
