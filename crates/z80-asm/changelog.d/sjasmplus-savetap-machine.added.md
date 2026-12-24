@@ -1,1 +1,0 @@
-- **SjASMPlus `SAVETAP` of the whole machine.** With no kind of block, `SAVETAP "file"[,start]` lowers to `FileCommand::TapeMachine`. It was refused. ([#229](https://github.com/lang198x/z80-asm/pull/229))
