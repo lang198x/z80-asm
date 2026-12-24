@@ -141,6 +141,8 @@ pub(crate) fn lower(
         // `dirEMPTYTRD` and `dirSAVETRD`.
         "EMPTYTRD" => return lowering.empty_trd(label),
         "SAVETRD" => return lowering.save_trd(label, device),
+        // `dirSAVEHOB`.
+        "SAVEHOB" => return lowering.save_hob(label, device),
         // `dirEMPTYTAP` and `dirSAVETAP`.
         "EMPTYTAP" => return lowering.empty_tap(label),
         "SAVETAP" => return lowering.save_tap(label, device),
@@ -204,6 +206,8 @@ pub(crate) fn lower(
         "INCBIN" => lowering.incbin(binaries, &mut warned)?,
         // `dirINCHOB`.
         "INCHOB" => lowering.inchob(binaries, &mut warned)?,
+        // `dirINCTRD`.
+        "INCTRD" => lowering.inctrd(binaries, &mut warned)?,
         // The words that write files once the assembly is finished. Each
         // but `SAVENEX`, which the engine checks for the Next, needs a
         // device.

@@ -17,6 +17,7 @@ use lang198x_syntax::{DiagnosticKind, SyntaxToken, TextRange};
 use crate::ast::{self, View};
 use crate::kinds;
 use crate::lexer::{number_value, string_bytes};
+use crate::lower::TrDosName;
 use crate::profile::Profile;
 
 /// What lowering needs to know about the program so far, from whatever is
@@ -84,6 +85,15 @@ pub trait Known {
         true
     }
 
+    /// Where the file `name` is on the TR-DOS disk image `disk`, for
+    /// SjASMPlus's `INCTRD`: the first in the directory whose name, up to
+    /// the length of this one, is the same. An assembler that does not read
+    /// disks keeps the default, and `INCTRD` is refused.
+    fn trdos_file(&self, disk: &[u8], name: &TrDosName) -> TrDosLookup {
+        let _ = (disk, name);
+        TrDosLookup::Unsupported
+    }
+
     /// The most bytes one SjASMPlus `BLOCK` or `DS` may make on the line
     /// being lowered, for a host that limits what it assembles, as one
     /// running a script does. More is an error, found before the bytes are
@@ -91,6 +101,25 @@ pub trait Known {
     fn most_bytes(&self) -> Option<usize> {
         None
     }
+}
+
+/// What [`Known::trdos_file`] found.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum TrDosLookup {
+    /// The assembler does not read TR-DOS disks.
+    Unsupported,
+    /// The bytes are not a TR-DOS disk.
+    NotADisk,
+    /// The disk has no file of that name.
+    NotFound,
+    /// The file.
+    Found {
+        /// Where its first byte is in the image.
+        offset: usize,
+        /// Its length in bytes, which may run past the end of the image.
+        length: usize,
+    },
 }
 
 /// What a SjASMPlus `$$` form asks for: see [`Known::place`]. In a `DISP`

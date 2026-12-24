@@ -3,7 +3,7 @@
 use asm198x_ir::{Expr as Ir, Operation};
 use lang198x_syntax::{Diagnostic, TextRange};
 
-use super::expr::{self, Known, Place, Problem};
+use super::expr::{self, Known, Place, Problem, TrDosLookup};
 use super::{Cpu, Quirk, directive, instruction};
 use crate::ast::{self, Statement, View};
 use crate::expand::ActiveLine;
@@ -300,6 +300,23 @@ pub enum FileCommand {
         name: String,
         /// The disk's label, padded with spaces.
         label: [u8; 8],
+    },
+    /// `SAVEHOB`: writes a span of the 64K the CPU sees, as it stands at this
+    /// line, as a Hobeta file, a TR-DOS file kept with its header. It is
+    /// written in whole sectors, with what follows the span in memory, up to
+    /// $FFFF, in the rest of the last.
+    Hobeta {
+        /// The file.
+        name: String,
+        /// The TR-DOS name in the header: eight letters padded with spaces,
+        /// and one for the type. For type `B` the header has the length where
+        /// others have the start address.
+        header: [u8; 9],
+        /// Where the span starts: $4000 to $FFFF.
+        start: Ir,
+        /// How many bytes to write; a negative one is an error. `None`, 0 or
+        /// more than there are is all up to $FFFF.
+        length: Option<Ir>,
     },
     /// `SAVETRD`: puts a span of the 64K the CPU sees, as it stands at this
     /// line, in a file on a TR-DOS disk that exists.
@@ -1043,6 +1060,10 @@ impl Known for Named<'_> {
 
     fn last_pass(&self) -> bool {
         self.known.last_pass()
+    }
+
+    fn trdos_file(&self, disk: &[u8], name: &TrDosName) -> TrDosLookup {
+        self.known.trdos_file(disk, name)
     }
 
     fn most_bytes(&self) -> Option<usize> {

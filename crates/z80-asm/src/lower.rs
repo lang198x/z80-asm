@@ -18,7 +18,7 @@ mod instruction;
 mod line;
 mod sjasmplus;
 
-pub use expr::{Known, Place};
+pub use expr::{Known, Place, TrDosLookup};
 pub use instruction::Quirk;
 pub use line::{
     BreakpointFormat, CpcTape, Definition, FileCommand, Item, LabelSize, Lowered, Mapping, Message,
