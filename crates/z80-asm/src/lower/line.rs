@@ -296,6 +296,24 @@ pub enum FileCommand {
         /// variables. `None` or -1 is all of it.
         program_length: Option<Ir>,
     },
+    /// `EMPTYTAP`: starts a ZX Spectrum tape file afresh, with nothing on it.
+    EmptyTap {
+        /// The tape file.
+        name: String,
+    },
+    /// `SAVETAP`: adds a block to a ZX Spectrum tape file, and its header if
+    /// it has one, from the device's memory as it stands at this line. The
+    /// file is started if there is none.
+    ///
+    /// A `CODE` or `BASIC` block with no value after its length is an
+    /// [`Operation::SaveTape`](asm198x_ir::Operation::SaveTape) instead, which
+    /// adds to the file in the same way.
+    Tap {
+        /// The tape file.
+        name: String,
+        /// What goes on it.
+        block: TapBlock,
+    },
     /// `SAVECDT`: writes a CPC tape file, or adds to one, from the device's
     /// memory as it stands at this line.
     CpcTape {
@@ -328,6 +346,64 @@ pub enum TrDosMode {
     Replace,
     /// Adds the bytes to its end, in new sectors: `&`. The file has to exist.
     Append,
+}
+
+/// What [`FileCommand::Tap`] adds to a tape.
+///
+/// Every value but `flag` is 0 to $FFFF. Below that is the error
+/// `[SAVETAP] Negative values are not allowed`, and above it
+/// `[SAVETAP] Values higher than FFFFh are not allowed`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TapBlock {
+    /// What comes before the data.
+    pub header: TapHeader,
+    /// Where the data starts, in the 64K the CPU sees.
+    pub start: Ir,
+    /// How many bytes to write. `None`, 0 or more than there are is all of
+    /// them up to $FFFF.
+    pub length: Option<Ir>,
+}
+
+/// The header of a [`TapBlock`]. A name's first 10 bytes count.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum TapHeader {
+    /// `BASIC`: a program.
+    Basic {
+        /// The name on the tape.
+        name: String,
+        /// The line it starts running at: below 16384, or $8000 for none.
+        /// `None` is $8000.
+        autostart: Option<Ir>,
+        /// Its length without its variables, or `None` for all of it.
+        program_length: Option<Ir>,
+    },
+    /// `NUMBERS` or `CHARS`: an array.
+    Array {
+        /// The name on the tape.
+        name: String,
+        /// Whether it holds characters.
+        characters: bool,
+        /// The variable's letter, of which the low 5 bits count: 1 is `A`.
+        /// `None` and 0 are 1 too. Any but 1 to 26 is the error
+        /// `[SAVETAP] Variable name out of range`.
+        variable: Option<Ir>,
+    },
+    /// `CODE`: machine code.
+    Code {
+        /// The name on the tape.
+        name: String,
+        /// Where it loads, or `None` for where the data starts.
+        load: Option<Ir>,
+        /// The header's last word, or `None` for $8000.
+        last: Option<Ir>,
+    },
+    /// `HEADLESS`: none.
+    None {
+        /// The byte before the data, or `None` for $FF. Any but 0 to 255 is
+        /// the error `[SAVETAP] Invalid flag byte`.
+        flag: Option<Ir>,
+    },
 }
 
 /// What [`FileCommand::CpcTape`] puts on a tape.

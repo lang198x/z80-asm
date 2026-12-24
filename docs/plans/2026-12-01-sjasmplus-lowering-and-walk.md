@@ -517,8 +517,8 @@ five-value form, `SAVECPR "file"[,size]` (1 to 32 pages, 32 by default,
 on the Amstrad Plus only), `SAVENEX` `OPEN`, `CORE`, `AUTO` and `CLOSE`,
 `CSPECTMAP "file"` and `LABELSLIST "file"[,virtual]`, each needing a
 device; `SLDOPT COMMENT`, `SWAPON` and `SWAPOFF` change only SjASMPlus's
-SLD file, which Asm198x does not write. Not yet: `SAVETAP`'s other forms,
-the other `SAVENEX` commands, `CSPECTMAP` without a name, and the other
+SLD file, which Asm198x does not write. Not yet: `SAVETAP` of
+the whole machine (its other blocks and `EMPTYTAP` came on 2026-12-24), the other `SAVENEX` commands, `CSPECTMAP` without a name, and the other
 `SAVE` words (`SAVESNA`, `SAVETRD`, `SAVE3DOS` and the rest). The 70
 cases of `sjasmplus-savenex.json`, recorded on 1.21.0, were run again on
 1.24.0 and gave the same exits and the same files.

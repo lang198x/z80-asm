@@ -781,6 +781,7 @@ mod sizeof;
 mod snapshot;
 mod structures;
 mod switch;
+mod tap;
 mod trd;
 mod words;
 

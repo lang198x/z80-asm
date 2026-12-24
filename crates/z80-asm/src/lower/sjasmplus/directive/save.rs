@@ -1,11 +1,11 @@
 //! The words that write files beside the assembly, as SjASMPlus 1.24.0
-//! reads them: `SAVEBIN`, `SAVETAP`, `SAVECPR`, `SAVENEX`, `CSPECTMAP`,
+//! reads them: `SAVEBIN`, `SAVECPR`, `SAVENEX`, `CSPECTMAP`,
 //! `LABELSLIST` and `SLDOPT`. Each becomes an operation Asm198x's engine
 //! answers once the assembly is finished, from the device's memory. The
 //! forms Asm198x's old layer did not write either are refused as not
 //! lowered yet.
 
-use asm198x_ir::{ArtifactFormat, Expr as Ir, NexCommand, Operation, TapeKind};
+use asm198x_ir::{ArtifactFormat, Expr as Ir, NexCommand, Operation};
 
 use super::super::super::expr::Problem;
 use super::super::warnings::fix_slashes;
@@ -22,19 +22,6 @@ pub(super) fn fixed_names(op: Operation, warned: &mut Vec<Warning>) -> Operation
             length,
         } => Operation::SaveRaw {
             name: fix_slashes(name, true, warned),
-            start,
-            length,
-        },
-        Operation::SaveTape {
-            file,
-            kind,
-            name,
-            start,
-            length,
-        } => Operation::SaveTape {
-            file: fix_slashes(file, true, warned),
-            kind,
-            name,
             start,
             length,
         },
@@ -146,46 +133,6 @@ impl Lowering<'_> {
             name,
             start,
             length,
-        })
-    }
-
-    /// `SAVETAP "file",CODE|BASIC,"name",start,length`: a tape of one
-    /// block with its header. The other forms are not lowered yet.
-    pub(super) fn save_tap(&self) -> Result<Operation, Problem> {
-        let (file, rest) = self.file_name()?;
-        let pieces = self.after_name(&rest)?;
-        let [kind, name, start, length] = pieces.as_slice() else {
-            return Err(Problem::not_yet(
-                self.directive,
-                "this `SAVETAP` form is not lowered yet: only \"file\",CODE|BASIC,\"name\",\
-                 start,length is",
-            ));
-        };
-        let kind = match *kind {
-            "CODE" | "code" => TapeKind::Code,
-            "BASIC" | "basic" => TapeKind::Program,
-            _ => {
-                return Err(Problem::not_yet(
-                    self.directive,
-                    format!("a `SAVETAP` block of kind `{kind}` is not lowered yet"),
-                ));
-            }
-        };
-        let name = name
-            .strip_prefix('"')
-            .and_then(|name| name.strip_suffix('"'))
-            .ok_or_else(|| {
-                Problem::not_yet(
-                    self.directive,
-                    "an unquoted `SAVETAP` name is not lowered yet",
-                )
-            })?;
-        Ok(Operation::SaveTape {
-            file,
-            kind,
-            name: name.to_owned(),
-            start: self.piece(start, "[SAVETAP]")?,
-            length: self.piece(length, "[SAVETAP]")?,
         })
     }
 
