@@ -775,6 +775,7 @@ mod opt;
 mod output;
 mod relocate;
 mod save;
+mod saves;
 mod sizeof;
 mod snapshot;
 mod structures;

@@ -85,6 +85,8 @@ pub enum Warning {
     /// A `SAVESNA` with a start address when `END` gives one too. An
     /// assembler gives it.
     SnapshotStart,
+    /// A `SAVEDEV` of 0 bytes, which writes no file.
+    SavesNothing,
     /// A SjASMPlus `ORG address,page` whose page goes in a slot that does
     /// not hold the address: `[orgpage]`. An assembler gives it.
     OrgPage {
@@ -290,6 +292,7 @@ impl Warning {
             Self::SnapshotPartial(file) => {
                 format!("only 128kb will be written to snapshot: {file}")
             }
+            Self::SavesNothing => "[SAVEDEV] zero length requested".to_owned(),
             Self::SnapshotStart => "[SAVESNA] Start address was also defined by END, SAVESNA \
                                     argument used instead"
                 .to_owned(),

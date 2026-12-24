@@ -1,6 +1,7 @@
 //! The words that choose where assembled bytes go, as SjASMPlus 1.24.0
-//! reads them: `OUTPUT`, `OUTEND`, `SIZE`, `FPOS`, `TAPOUT` and `TAPEND`.
-//! They make no statement of their own. The assembler is told in
+//! reads them: `OUTPUT`, `OUTEND`, `SIZE`, `FPOS`, `TAPOUT` and `TAPEND`; and
+//! those that save the device's memory as it stands at their line:
+//! `SAVESNA`, `SAVEDEV` and `SAVE3DOS`. They make no statement of their own. The assembler is told in
 //! [`Lowered::file`], since only it has the bytes.
 
 use asm198x_ir::Expr as Ir;
@@ -114,6 +115,100 @@ impl Lowering<'_> {
             file: Some(FileCommand::Snapshot { name, start }),
             ..label_only(label)
         })
+    }
+
+    /// `SAVEDEV "file",startPage,startOffset,length`.
+    pub(super) fn save_dev(
+        &self,
+        label: Option<String>,
+        device: Option<&Device>,
+    ) -> Result<Lowered, Problem> {
+        if device.is_none() {
+            return Err(
+                self.problem("SAVEDEV only allowed in real device emulation mode (See DEVICE)")
+            );
+        }
+        let (name, rest) = self.file_name()?;
+        let expected = "Expected syntax SAVEDEV <filename>,<startPage>,<startOffset>,<length>";
+        let (page, offset, length) = match self.after_name(&rest)?.as_slice() {
+            [page, offset, length] => (
+                self.needed(page, expected)?,
+                self.needed(offset, expected)?,
+                self.needed(length, expected)?,
+            ),
+            [_, _, _, extra, ..] => return Err(self.problem(format!("Unexpected: ,{extra}"))),
+            _ => return Err(self.problem(expected)),
+        };
+        let mut warned = Vec::new();
+        let name = fix_slashes(name, true, &mut warned);
+        Ok(Lowered {
+            warned,
+            file: Some(FileCommand::Pages {
+                name,
+                page,
+                offset,
+                length,
+            }),
+            ..label_only(label)
+        })
+    }
+
+    /// `SAVE3DOS "file",address,size[,type[,w2[,w3]]]`.
+    pub(super) fn save_3dos(
+        &self,
+        label: Option<String>,
+        device: Option<&Device>,
+    ) -> Result<Lowered, Problem> {
+        if device.is_none() {
+            return Err(self.problem("SAVE3DOS works in real device emulation mode (See DEVICE)"));
+        }
+        let (name, rest) = self.file_name()?;
+        let expected = "[SAVE3DOS] expected syntax is \
+                        <filename>,<address>,<size>[,<type>[,<w2_line>[,<w3>]]]";
+        let pieces = self.after_name(&rest)?;
+        let (start, length, optional) = match pieces.as_slice() {
+            [start, length, optional @ ..] if optional.len() <= 3 => (
+                self.needed(start, expected)?,
+                self.needed(length, expected)?,
+                optional,
+            ),
+            _ => return Err(self.problem(expected)),
+        };
+        // SjASMPlus stops reading at an empty one with more after it.
+        if let Some(empty) = optional.iter().position(|piece| piece.is_empty())
+            && empty + 1 < optional.len()
+        {
+            let left = optional[empty..].join(",");
+            return Err(self.problem(format!("Unexpected: ,{left}")));
+        }
+        let optional = |index: usize| {
+            optional
+                .get(index)
+                .map(|piece| self.needed(piece, expected))
+                .transpose()
+        };
+        let mut warned = Vec::new();
+        let name = fix_slashes(name, true, &mut warned);
+        Ok(Lowered {
+            warned,
+            file: Some(FileCommand::Plus3Dos {
+                name,
+                start,
+                length,
+                file_type: optional(0)?,
+                param1: optional(1)?,
+                param2: optional(2)?,
+            }),
+            ..label_only(label)
+        })
+    }
+
+    /// A value written as text, or `expected` where there is none.
+    fn needed(&self, piece: &str, expected: &str) -> Result<Ir, Problem> {
+        if piece.is_empty() {
+            return Err(self.problem(expected));
+        }
+        self.expression_text(piece)
     }
 
     /// The mode after `OUTPUT`'s file name: one letter, in either case.
