@@ -102,6 +102,16 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             self.report(site, format!("[MACRO] Illegal macroname: !{name}"));
             return;
         }
+        if let Some(label) = label.as_ref()
+            && !matches!(
+                label.offset(),
+                None | Some(crate::ast::LabelOffset::Bytes(0))
+            )
+        {
+            let site = self.whole(parsed);
+            self.report(site, "Macro name can't use SMC-offset".to_owned());
+            return;
+        }
         let named = match label.and_then(|label| label.name()) {
             Some(label) => {
                 identifier(label.text().as_bytes(), 0).map(|_| (label.text().to_owned(), after))

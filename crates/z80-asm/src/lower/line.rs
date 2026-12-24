@@ -54,6 +54,10 @@ pub struct Lowered {
     pub displaced_page: Option<i64>,
     /// The page a SjASMPlus `EQU value,page` gives its label.
     pub label_page: Option<i64>,
+    /// How far past its address, or the value it is given, a SjASMPlus label
+    /// is: 1 for `label+1`, or for `label+*` before an instruction with its
+    /// value there.
+    pub label_offset: i64,
     /// What a SjASMPlus `OUTPUT` line, or one like it, does with the file
     /// assembled bytes go to. It takes effect after the line's label.
     pub file: Option<FileCommand>,
@@ -618,6 +622,7 @@ impl Lowered {
             warned: Vec::new(),
             displaced_page: None,
             label_page: None,
+            label_offset: 0,
             file: None,
             mapping: None,
             relocation: None,
@@ -827,6 +832,7 @@ pub fn line(
         warned: Vec::new(),
         displaced_page: None,
         label_page: None,
+        label_offset: 0,
         file: None,
         mapping: None,
         relocation: None,
@@ -839,8 +845,30 @@ pub fn line(
         name.filter(|name| profile.is_sjasmplus() && super::sjasmplus::warnings::is_keyword(name))
             .map(|name| Warning::OpKeyword(name.clone()))
     };
+    let offset = |items: &[Item]| match syntax.label() {
+        Some(label) if profile.is_sjasmplus() => {
+            super::sjasmplus::label::offset(&label, items, cpu)
+        }
+        _ => Ok(0),
+    };
+    // Neither may have an offset, even one that would come to nothing.
+    if profile.is_sjasmplus()
+        && let Some(label) = syntax.label()
+        && let Some(name) = label.name()
+    {
+        let what = match line.structure() {
+            Some(Use::Instance(_)) => Some("Structure instance"),
+            _ if names::is_temporary(name.text()) => Some("Temporary label"),
+            _ => None,
+        };
+        if let Some(problem) = what.and_then(|what| super::sjasmplus::label::refused(&label, what))
+        {
+            return Err(at_line(line, problem));
+        }
+    }
     if line.label_only() {
         let mut lowered = only_label();
+        lowered.label_offset = offset(&[]).map_err(|problem| at_line(line, problem))?;
         lowered.warned.extend(keyword(label.as_ref()));
         return Ok(lowered);
     }
@@ -932,6 +960,10 @@ pub fn line(
         },
     };
     lowered
+        .and_then(|mut lowered| {
+            lowered.label_offset = offset(&lowered.items)?;
+            Ok(lowered)
+        })
         .map(|mut lowered| {
             // A name the tool strips other than as its manual says.
             if let Some(ignored) = profile.grammar.name_ignores {
@@ -1007,6 +1039,11 @@ pub fn label_size(line: &ActiveLine) -> Option<LabelSize> {
         },
     };
     let label = source.label()?;
+    // Nor has a label inside an instruction one.
+    let size = match label.offset() {
+        None | Some(ast::LabelOffset::Bytes(0)) => size,
+        Some(_) => Size::None,
+    };
     let written = label.name()?;
     let written = written.text();
     if names::is_temporary(written) {

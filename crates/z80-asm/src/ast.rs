@@ -35,7 +35,7 @@ pub use expr::{
     BinExpr, CondExpr, DefinedExpr, Expr, GetBankExpr, Literal, NameRef, NulExpr, ParenExpr,
     UnaryExpr,
 };
-pub use line::{Label, Line, SourceFile};
+pub use line::{Label, LabelOffset, Line, SourceFile};
 pub use operand::{Index, Indirect, Operand};
 pub use statement::{Directive, FileName, Instruction, MacroArg, MacroCall, Statement, Text};
 

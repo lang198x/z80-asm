@@ -769,6 +769,7 @@ mod breakpoints;
 mod cdt;
 mod device;
 mod jumps;
+mod label;
 mod memory;
 mod mmu;
 mod named;

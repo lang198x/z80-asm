@@ -63,6 +63,17 @@ view! {
     Label, kinds::LABEL
 }
 
+/// What SjASMPlus adds to a label's value, so that code can change the
+/// instruction after it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum LabelOffset {
+    /// This many bytes, 0 to 9: `label+1`.
+    Bytes(u8),
+    /// As many as put the label on the instruction's value: `label+*`.
+    Value,
+}
+
 impl Label {
     /// Returns the label's name: a word, or the digits of a temporary
     /// label, such as SjASMPlus's `1`.
@@ -76,6 +87,22 @@ impl Label {
     #[must_use]
     pub fn is_quiet(&self) -> bool {
         token(&self.0, kinds::BANG).is_some()
+    }
+
+    /// The offset SjASMPlus adds to the label's value, written straight after
+    /// the name: `+` and one digit, or `+*`.
+    #[must_use]
+    pub fn offset(&self) -> Option<LabelOffset> {
+        token(&self.0, kinds::PLUS)?;
+        if token(&self.0, kinds::STAR).is_some() {
+            return Some(LabelOffset::Value);
+        }
+        // A temporary label's name is a number too, so the offset is last.
+        super::child_tokens(&self.0)
+            .filter(|token| token.kind() == kinds::NUMBER)
+            .last()
+            .and_then(|digit| digit.text().parse().ok())
+            .map(LabelOffset::Bytes)
     }
 
     /// Returns the colon after the name, if it was written.
