@@ -110,3 +110,32 @@ fn savetap_refuses_what_sjasmplus_does() {
     let why = "SAVETAP only allowed in real device emulation mode (See DEVICE)";
     assert_eq!(bare.err().as_deref(), Some(why));
 }
+
+#[test]
+fn savetap_without_a_kind_saves_the_machine() {
+    let file = |device: &str, words: &str| {
+        lowers(&format!(" device {device}\n savetap {words}\n")).map(|line| line.file)
+    };
+    for (words, start) in [
+        ("\"o\"", None),
+        ("\"o\",$8000", num(0x8000)),
+        // A kind's name alone is a label.
+        ("\"o\",code", Some(Ir::Sym("code".to_owned()))),
+    ] {
+        for device in ["zxspectrum48", "zxspectrum128", "zxspectrum1024"] {
+            let name = "o".to_owned();
+            let start = start.clone();
+            assert_eq!(
+                file(device, words),
+                Ok(Some(FileCommand::TapeMachine { name, start })),
+                "{words}"
+            );
+        }
+    }
+    for words in ["\"o\",", "\"o\",1 2", "\"o\",1,2", "\"\""] {
+        assert!(file("zxspectrum48", words).is_err(), "{words}");
+    }
+    for device in ["zxspectrumnext", "amstradcpc464", "noslot64k", "none"] {
+        assert!(file(device, "\"o\",1").is_err(), "{device}");
+    }
+}

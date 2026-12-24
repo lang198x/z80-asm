@@ -1,0 +1,1 @@
+- **SjASMPlus `SAVETAP` of the whole machine.** With no kind of block, `SAVETAP "file"[,start]` lowers to `FileCommand::TapeMachine`. It was refused. (PRLINK)
