@@ -188,6 +188,39 @@ impl Lowering<'_> {
         Ok(operand.to_owned())
     }
 
+    /// The R800's multiplies, which SjASMPlus takes on any target: `mulub`
+    /// of `a` by `b`, `c`, `d` or `e`, and `muluw` of `hl` by `bc` or `sp`.
+    /// The first operand may be left out, and they don't repeat.
+    fn r800(&self, mnemonic: &str, operands: &[String]) -> Result<Lowered, Problem> {
+        let operands: Vec<String> = operands.iter().map(|o| o.to_ascii_lowercase()).collect();
+        let first = if mnemonic == "mulub" { "a" } else { "hl" };
+        let by = match operands.as_slice() {
+            [start, rest @ ..] if start == first => rest,
+            all => all,
+        };
+        let opcode = match (mnemonic, by.first().map(String::as_str)) {
+            ("mulub", Some("b")) => 0xC1,
+            ("mulub", Some("c")) => 0xC9,
+            ("mulub", Some("d")) => 0xD1,
+            ("mulub", Some("e")) => 0xD9,
+            ("muluw", Some("bc")) => 0xC3,
+            ("muluw", Some("sp")) => 0xF3,
+            _ => {
+                let line = self.instruction.syntax().text();
+                let message = format!("Illegal instruction: {}", line.trim());
+                return Err(Problem::at(self.instruction, message));
+            }
+        };
+        if by.len() > 1 {
+            let message = format!("Unexpected: ,{}", by[1..].join(","));
+            return Err(Problem::at(self.instruction, message));
+        }
+        Ok(Lowered {
+            op: Operation::ComputedInstruction(vec![Piece::Lit(0xED), Piece::Lit(opcode)]),
+            quirks: Vec::new(),
+        })
+    }
+
     /// `setbrk type,start,end` or `clrbrk` with the same: the opcode, a byte
     /// and two words.
     fn watched(
@@ -465,6 +498,7 @@ impl Lowering<'_> {
                     quirks: Vec::new(),
                 }));
             }
+            "mulub" | "muluw" => return self.r800(mnemonic, operands).map(Some),
             "mul" | "break" | "exit" | "setbrk" | "clrbrk" if cpu != Cpu::Z80N => return Ok(None),
             "mul" => {
                 let operands: Vec<String> =

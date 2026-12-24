@@ -403,3 +403,19 @@ fn i_leaves_conditions_operators_and_names_as_they_were() {
         assert!(run(&program).is_err(), "{program}");
     }
 }
+
+#[test]
+fn the_r800s_multiplies() {
+    assert_eq!(
+        hex(" mulub a,b\n mulub a,c\n mulub a,d\n mulub e\n MULUB A,B\n"),
+        "edc1edc9edd1edd9edc1"
+    );
+    assert_eq!(
+        hex(" muluw hl,bc\n muluw hl,sp\n muluw bc\n"),
+        "edc3edf3edc3"
+    );
+    refuses(" mulub a,h\n", "Illegal instruction: mulub a,h");
+    refuses(" mulub a\n", "Illegal instruction: mulub a");
+    refuses(" muluw hl,de\n", "Illegal instruction: muluw hl,de");
+    refuses(" mulub a,b,a,c\n", "Unexpected: ,a,c");
+}
