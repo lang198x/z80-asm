@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.65](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.64...lang198x-z80-asm-v0.3.65) - 2026-12-24
+
+### Added
+
+- *(sjasmplus)* read BPLIST and SETBREAKPOINT
+
 ## [0.3.64](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.63...lang198x-z80-asm-v0.3.64) - 2026-12-24
 
 ### Added
