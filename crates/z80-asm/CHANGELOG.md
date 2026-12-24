@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.72](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.71...lang198x-z80-asm-v0.3.72) - 2026-12-24
+
+### Fixed
+
+- *(sjasmplus)* check SAVENEX's device before its command
+
 ## [0.3.71](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.70...lang198x-z80-asm-v0.3.71) - 2026-12-24
 
 ### Added
