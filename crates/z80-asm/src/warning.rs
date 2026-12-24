@@ -110,6 +110,9 @@ pub enum Warning {
     /// A `BPLIST` format SjASMPlus doesn't know, read as Unreal's. The text
     /// is what was written.
     BreakpointFormat(String),
+    /// The first `EXPORT` of a program, which names the export file, given
+    /// here. An assembler gives it, in the first pass.
+    ExportFile(String),
     /// A `SETBREAKPOINT` in a program with no `BPLIST`: `[bpfile]`. An
     /// assembler gives it.
     NoBreakpointFile,
@@ -349,6 +352,9 @@ impl Warning {
             Self::BreakpointFormat(text) => format!(
                 "[BPLIST] invalid breakpoints file type (valid: \"unreal\", \"zesarux\", \"mame\", \
                  \"fuse\"): {text}"
+            ),
+            Self::ExportFile(name) => format!(
+                "[EXPORT] Filename for exportfile was not indicated. Output will be in: {name}"
             ),
             Self::NoBreakpointFile => "breakpoints file was not specified".to_owned(),
             Self::SavesNothing => "[SAVEDEV] zero length requested".to_owned(),

@@ -194,6 +194,33 @@ pub enum FileCommand {
     },
     /// `TAPEND`: ends the open tape block, if there is one.
     CloseTape,
+    /// `HEXOUT`: starts an Intel HEX file. Each byte assembled from here on
+    /// goes in it at the address it is assembled for. It is an error if one
+    /// is open.
+    OpenHex {
+        /// The file.
+        name: String,
+    },
+    /// `HEXEND`: ends the open Intel HEX file, which is an error if there is
+    /// none. The end of the program ends it too, with the address `END`
+    /// gives, or with no start record if `END` gives none.
+    CloseHex {
+        /// Where the program starts running, 0 to $FFFF, or -1 for no start
+        /// record. `None` is 0, whatever `END` gives.
+        start: Option<Ir>,
+    },
+    /// `EXPORT`: lists a label's value in the export file, as
+    /// `name: EQU 0x0000002A`. The file is named after the source file that
+    /// holds the first `EXPORT`, with `.exp` for its extension, and that line
+    /// gives [`Warning::ExportFile`].
+    ///
+    /// [`Warning::ExportFile`]: super::Warning::ExportFile
+    Export {
+        /// The label, as the line writes it.
+        name: String,
+        /// Its value, which is 0 before the last pass.
+        value: Ir,
+    },
     /// `SAVESNA`: writes the device's memory as a ZX Spectrum snapshot, as
     /// it stands at this line.
     Snapshot {

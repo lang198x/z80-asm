@@ -1,0 +1,1 @@
+- **SjASMPlus `HEXOUT`, `HEXEND` and `EXPORT`.** `FileCommand::OpenHex` and `CloseHex` tell an assembler when to write Intel HEX, and `FileCommand::Export` lists a label's value. (PRLINK)

@@ -23,7 +23,7 @@ mod substitute;
 #[cfg_attr(not(feature = "ir"), allow(dead_code))]
 pub(crate) mod text;
 mod traced;
-mod words;
+pub(crate) mod words;
 
 pub use runner::{
     DefinedDevices, Evaluated, GlobalDevice, Host, LuaBlock, LuaPass, Moved, Names, OpenDevice,

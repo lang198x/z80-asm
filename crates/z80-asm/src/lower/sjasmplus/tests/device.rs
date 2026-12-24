@@ -3,7 +3,8 @@
 
 use super::*;
 
-/// What `program` lowered to, with `p.bin` holding 1 to 5 for `INCBIN`:
+/// What `program` lowered to, with `p.bin` holding 1 to 5 for `INCBIN` and
+/// `h.$c` a Hobeta file of 6, 7 and 8, with a 9 after them:
 /// each operation that wrote bytes or set up the device, as text; the
 /// warnings; or every refusal, a line each.
 fn run(program: &str) -> Result<(Vec<String>, Vec<String>), String> {
@@ -17,7 +18,11 @@ fn run(program: &str) -> Result<(Vec<String>, Vec<String>), String> {
         Defines::default(),
     )
     .map_err(|error| format!("{error:?}"))?;
-    let mut binaries = |name: &str| (name == "p.bin").then(|| vec![1, 2, 3, 4, 5]);
+    let mut binaries = |name: &str| match name {
+        "p.bin" => Some(vec![1, 2, 3, 4, 5]),
+        "h.$c" => Some([&b"NAME    C\0\x80\x03\0\x01\0\0\0"[..], &[6, 7, 8, 9]].concat()),
+        _ => None,
+    };
     let (mut made, mut warnings, mut refused) = (Vec::new(), Vec::new(), Vec::new());
     while let Some(active) = runner.next_line(&mut Numbers) {
         match line(&active, &profile, Cpu::Z80, &Nothing, &mut binaries) {
@@ -97,6 +102,34 @@ fn incbin_takes_an_offset_and_a_length_from_either_end() {
     );
     refuses(" incbin \"p.bin\",4,2\n", "file too short: p.bin");
     refuses(" incbin \"q.bin\"\n", "opening file: q.bin");
+}
+
+#[test]
+fn inchob_takes_the_data_of_a_hobeta_file() {
+    for (program, bytes) in [
+        (" inchob \"h.$c\"", "060708"),
+        (" INCHOB \"h.$c\" , 1", "0708"),
+        (" inchob \"h.$c\",,2", "0607"),
+        (" inchob \"h.$c\",1,1", "07"),
+        // A length given may go past the one in the header.
+        (" inchob \"h.$c\",0,4", "06070809"),
+    ] {
+        assert_eq!(made(&format!("{program}\n")), [bytes], "{program}");
+    }
+    let (_, warnings) = run(" inchob \"h.$c\",3\n").expect("no data is a warning");
+    assert_eq!(warnings.len(), 1);
+    refuses(" inchob \"h.$c\",0,5\n", "file too short: h.$c");
+    refuses(" inchob \"h.$c\",\n", "[INCHOB] Syntax error");
+    refuses(
+        " inchob \"h.$c\",-1\n",
+        "[INCHOB] Negative values are not allowed",
+    );
+    refuses(" inchob \"h.$c\",1,2,3\n", "Unexpected: ,3");
+    refuses(
+        " inchob \"p.bin\"\n",
+        "[INCHOB] Hobeta file has wrong format: p.bin",
+    );
+    refuses(" inchob \"none\"\n", "[INCHOB] Error opening file: none");
 }
 
 #[test]
