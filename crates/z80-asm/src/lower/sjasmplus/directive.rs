@@ -24,6 +24,7 @@ use crate::profile::Profile;
 
 mod breakpoints;
 mod cdt;
+mod hex;
 mod mmu;
 mod output;
 mod relocate;
@@ -148,6 +149,10 @@ pub(crate) fn lower(
         // `dirBPLIST` and `dirSETBREAKPOINT`.
         "BPLIST" => return lowering.breakpoint_list(label, device),
         "SETBP" | "SETBREAKPOINT" => return lowering.breakpoint(label),
+        // `dirHEXOUT`, `dirHEXEND` and `dirEXPORT`.
+        "HEXOUT" => return lowering.hex_out(label),
+        "HEXEND" => return lowering.hex_end(label),
+        "EXPORT" => return lowering.export(label),
         word @ ("OUTPUT" | "OUTEND" | "SIZE" | "FPOS" | "TAPOUT" | "TAPEND") => {
             return lowering.file_command(word, label);
         }
@@ -197,6 +202,8 @@ pub(crate) fn lower(
         }
         // `dirINCBIN`.
         "INCBIN" => lowering.incbin(binaries, &mut warned)?,
+        // `dirINCHOB`.
+        "INCHOB" => lowering.inchob(binaries, &mut warned)?,
         // The words that write files once the assembly is finished. Each
         // but `SAVENEX`, which the engine checks for the Next, needs a
         // device.
@@ -982,6 +989,20 @@ impl Lowering<'_> {
         })?;
         let total = i64::try_from(data.len()).unwrap_or(i64::MAX);
         let offset = if offset < 0 { offset + total } else { offset };
+        self.included(&name, &data, offset, length, warned)
+    }
+
+    /// `length` bytes of the file `name` from `offset` on, or all of the rest.
+    /// A negative length leaves that many off the end.
+    fn included(
+        &self,
+        name: &str,
+        data: &[u8],
+        offset: i64,
+        length: Option<i64>,
+        warned: &mut Vec<Warning>,
+    ) -> Result<Operation, Problem> {
+        let total = i64::try_from(data.len()).unwrap_or(i64::MAX);
         let length = match length {
             Some(length) if length < 0 => length + total - offset,
             Some(length) => length,
@@ -1003,6 +1024,53 @@ impl Lowering<'_> {
                 .map(|&byte| Ir::Num(i64::from(byte)))
                 .collect(),
         ))
+    }
+
+    /// `INCHOB "file"[,offset[,length]]`: the data in a Hobeta file, which is
+    /// a TR-DOS file behind a header of 17 bytes. The header's name and type
+    /// take 9 bytes and its start address 2, so the length of the data is at
+    /// 11, low byte first (*comp.sys.sinclair ZX Spectrum FAQ: File Formats*,
+    /// 2 May 2000, "Hobeta"). SjASMPlus doesn't look at the checksum.
+    fn inchob(
+        &self,
+        binaries: &mut dyn FnMut(&str) -> Option<Vec<u8>>,
+        warned: &mut Vec<Warning>,
+    ) -> Result<Operation, Problem> {
+        const HEADER: i64 = 17;
+        let (name, rest) = self.file_name()?;
+        let name = fix_slashes(name, true, warned);
+        let pieces = self.after_name(&rest)?;
+        let given = |piece: &str| -> Result<i64, Problem> {
+            if piece.is_empty() {
+                return Err(self.problem("[INCHOB] Syntax error"));
+            }
+            match self.required(&self.expression_text(piece)?)? {
+                value if value < 0 => Err(self.problem("[INCHOB] Negative values are not allowed")),
+                value => Ok(value),
+            }
+        };
+        let (offset, length) = match pieces.as_slice() {
+            [] => (0, None),
+            [offset] => (given(offset)?, None),
+            ["", length] => (0, Some(given(length)?)),
+            [offset, length] => (given(offset)?, Some(given(length)?)),
+            [_, _, more @ ..] => {
+                return Err(self.problem(format!("Unexpected: ,{}", more.join(","))));
+            }
+        };
+        let at_name = |message: String| Problem {
+            range: self.name_range(),
+            ..self.problem(message)
+        };
+        let data = binaries(&name)
+            .ok_or_else(|| at_name(format!("[INCHOB] Error opening file: {name}")))?;
+        let Some(&[low, high]) = data.get(11..13) else {
+            return Err(at_name(format!(
+                "[INCHOB] Hobeta file has wrong format: {name}"
+            )));
+        };
+        let length = length.unwrap_or(i64::from(u16::from_le_bytes([low, high])) - offset);
+        self.included(&name, &data, offset + HEADER, Some(length), warned)
     }
 
     /// The value of `text`, an expression written where the parser kept

@@ -30,6 +30,11 @@ fn commands(program: &str) -> (Vec<String>, Vec<Warning>) {
             FileCommand::Seek { to, relative } => format!("seek {} {relative}", value(&to)),
             FileCommand::OpenTape { name, flag } => format!("tape {name} {}", value(&flag)),
             FileCommand::CloseTape => "end tape".to_owned(),
+            FileCommand::OpenHex { name } => format!("hex {name}"),
+            FileCommand::CloseHex { start } => {
+                format!("end hex {:?}", start.as_ref().map(value))
+            }
+            FileCommand::Export { name, value: at } => format!("export {name} {}", value(&at)),
             FileCommand::Pages { name, .. }
             | FileCommand::CpcSnapshot { name, .. }
             | FileCommand::Plus3Dos { name, .. }
@@ -101,4 +106,32 @@ fn a_backslash_in_a_name_becomes_a_slash_with_a_warning() {
     let (made, warned) = commands(" output \"sub\\a\"\n");
     assert_eq!(made, [r#"Some("sub/a") Truncate"#]);
     assert_eq!(warned.len(), 1);
+}
+
+#[test]
+fn hexout_and_hexend_open_and_close_an_intel_hex_file() {
+    let program =
+        " hexout \"a\"\n hexend\n HEXOUT b.hex ; why\n hexend $1234\n hexout 'c'\n .hexend -1\n";
+    assert_eq!(
+        commands(program).0,
+        [
+            "hex a",
+            "end hex None",
+            "hex b.hex",
+            r#"end hex Some("4660")"#,
+            "hex c",
+            r#"end hex Some("-1")"#,
+        ]
+    );
+    refuses(" hexout\n", "[HEXOUT] invalid filename");
+    refuses(" hexout \"a\",1\n", "Unexpected: ,1");
+    refuses(" hexend 1,2\n", "Unexpected: ,2");
+}
+
+#[test]
+fn export_takes_one_name() {
+    refuses(" export\n", "[EXPORT] Syntax error: ");
+    refuses(" export 5\n", "[EXPORT] Syntax error: 5");
+    refuses(" export @x\n", "[EXPORT] Syntax error: @x");
+    refuses(" export x,y\n", "Unexpected: ,y");
 }
