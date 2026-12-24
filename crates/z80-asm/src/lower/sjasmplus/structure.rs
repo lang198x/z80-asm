@@ -167,7 +167,11 @@ pub(crate) fn instance(
                 let Some(len) = usize::try_from(len).ok().filter(|&len| len > 0) else {
                     continue;
                 };
-                Operation::Bytes(vec![Ir::Num(i64::from(fill.unwrap_or(0))); len])
+                match fill {
+                    Some(fill) => Operation::Bytes(vec![Ir::Num(i64::from(fill)); len]),
+                    // A device's memory keeps what was there.
+                    None => Operation::Reserve(len),
+                }
             }
             Filled::Value {
                 width,

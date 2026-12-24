@@ -22,6 +22,7 @@
 
 use lang198x_syntax::Span;
 
+use super::super::names;
 use super::super::traced::Traced;
 use super::super::words::{
     identifier, is_blank, is_label_char, is_label_start, skip_blanks, word_at,
@@ -247,20 +248,35 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             }
             Kind::Ifused | Kind::Ifnused => {
                 let start = skip_blanks(bytes, rest);
-                let used = if start >= bytes.len() {
-                    host.is_used(None)
+                let at = self.after_keyword(parsed);
+                let name = if start >= bytes.len() {
+                    let Some(name) = self.last_defined.clone() else {
+                        self.report(at, "[IFUSED/IFNUSED] no label defined ahead".to_owned());
+                        return;
+                    };
+                    name
                 } else {
                     let mut end = start;
                     while bytes.get(end).is_some_and(|&b| is_label_char(b)) {
                         end += 1;
                     }
-                    if end == start || skip_blanks(bytes, end) < bytes.len() {
-                        let at = self.after_keyword(parsed);
+                    let written = parsed.text.slice(start, end);
+                    let bare = written.strip_prefix('!').unwrap_or(written);
+                    let bare = bare.strip_prefix(['.', '@']).unwrap_or(bare);
+                    if !bare.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_') {
+                        self.report(
+                            at,
+                            format!("Invalid character at start of labelname: {bare}"),
+                        );
+                        return;
+                    }
+                    if skip_blanks(bytes, end) < bytes.len() {
                         self.report(at, format!("{} takes one label", kind.name()));
                         return;
                     }
-                    host.is_used(Some(parsed.text.slice(start, end)))
+                    names::reference(written, &self.naming())
                 };
+                let used = host.is_used(Some(&name));
                 used == (kind == Kind::Ifused)
             }
         };

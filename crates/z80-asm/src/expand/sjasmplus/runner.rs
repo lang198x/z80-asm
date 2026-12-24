@@ -106,8 +106,11 @@ pub trait Host {
         self.evaluate(expr).ok()
     }
 
-    /// Says whether the label `name` is used anywhere, for `IFUSED` and
-    /// `IFNUSED`. `None` asks about the last label defined.
+    /// Says whether a line has read the value of the label `name`, for
+    /// `IFUSED` and `IFNUSED`. The name is in full, with its module and the
+    /// label it is under, and the last label defined is asked about by name,
+    /// so `name` is never `None`. An assembler hears of each use from
+    /// [`Known::uses`](crate::lower::Known::uses).
     fn is_used(&mut self, name: Option<&str>) -> bool;
 
     /// The macro `name` has started running. Its lines follow, until
@@ -414,6 +417,9 @@ pub struct Runner<L> {
     module: String,
     /// The last plain label, fully qualified: SjASMPlus's `vorlab`.
     last_label: String,
+    /// The last label a line defined, local ones included but not a `DEFL`:
+    /// SjASMPlus's `LastParsedLabel`, which `IFUSED` alone asks about.
+    last_defined: Option<String>,
     /// How many macro calls have started this pass, SjASMPlus's
     /// `macronummer`, which names each call's local labels.
     macro_calls: u32,
@@ -506,6 +512,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             warnings: Vec::new(),
             module: String::new(),
             last_label: Naming::first_label(""),
+            last_defined: None,
             macro_calls: 0,
             temporary: std::collections::BTreeMap::new(),
             structures: HashMap::new(),
@@ -972,7 +979,13 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             }
             return;
         }
-        // A label on a `MACRO` line names the macro instead.
+        // A label on a `MACRO` line names the macro instead, and is the last
+        // label as written.
+        if directive == "macro"
+            && let Some(name) = parsed.line.label().and_then(|label| label.name())
+        {
+            self.last_defined = Some(name.text().to_owned());
+        }
         if parsed.line.label().is_some() && directive != "macro" {
             self.hand_over(&parsed, true);
         }
@@ -1196,6 +1209,9 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
                 *self.temporary.entry(written.text().to_owned()).or_default() += 1;
             } else {
                 let defined = names::definition(written.text(), &self.naming());
+                if !reassigns(&parsed.line) {
+                    self.last_defined = Some(defined.name.clone());
+                }
                 if defined.moves_last {
                     self.last_label = defined.name;
                 }
@@ -1605,11 +1621,20 @@ impl Defines {
 
 /// Whether `line` gives its label a value: `EQU`, `DEFL` or `=`.
 fn assigns(line: &Line) -> bool {
+    assigned_by(line, &["equ", "defl"])
+}
+
+/// Whether `line` is a `DEFL` or `=`, which can give its name another value.
+fn reassigns(line: &Line) -> bool {
+    assigned_by(line, &["defl"])
+}
+
+fn assigned_by(line: &Line, words: &[&str]) -> bool {
     let Some(Statement::Directive(directive)) = line.statement() else {
         return false;
     };
     match directive.keyword() {
-        Some(word) => ["equ", "defl"].contains(
+        Some(word) => words.contains(
             &word
                 .text()
                 .trim_start_matches('.')

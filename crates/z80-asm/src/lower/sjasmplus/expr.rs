@@ -64,7 +64,9 @@ impl Lowering<'_> {
                 // `dw nop` use labels named so, and `8 MOD MOD` is 8 mod
                 // the label `MOD`.
                 let grammar = &self.profile.grammar;
-                Ok(Ir::Sym(self.known.resolve(&grammar.name(text))))
+                let name = self.known.resolve(&grammar.name(text));
+                self.known.uses(&name);
+                Ok(Ir::Sym(name))
             }
             ast::Expr::Paren(paren) => self.expr(&paren.expr().ok_or_else(missing)?),
             ast::Expr::Unary(unary) => {
@@ -205,6 +207,7 @@ impl Lowering<'_> {
         let name = self
             .known
             .resolve(&self.profile.grammar.name(written.text()));
+        self.known.uses(&name);
         match self.known.place(Place::LabelSize(&name)) {
             Some(size) => Ok(Ir::Num(size)),
             None if self.known.last_pass() => {
@@ -234,6 +237,7 @@ impl Lowering<'_> {
                 .ok_or_else(|| Problem::at(literal, format!("Unexpected: {}", &text[1..])));
         }
         let name = self.known.resolve(&self.profile.grammar.name(written));
+        self.known.uses(&name);
         let place = match dollars {
             2 => Place::LabelPage(&name),
             3 => Place::LabelAddress(&name),

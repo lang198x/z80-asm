@@ -874,6 +874,10 @@ impl Known for Named<'_> {
         })
     }
 
+    fn uses(&self, name: &str) {
+        self.known.uses(name);
+    }
+
     fn last_pass(&self) -> bool {
         self.known.last_pass()
     }

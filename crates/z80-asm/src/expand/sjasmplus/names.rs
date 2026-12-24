@@ -137,6 +137,12 @@ pub(crate) fn definition(written: &str, naming: &Naming) -> Defined {
     }
 }
 
+/// The full name of `written`, a label a line asks about without reading
+/// its value, as `IFUSED` does: under the module, with no other tried.
+pub(crate) fn reference(written: &str, naming: &Naming) -> String {
+    qualified(&read(written, naming, false), naming)
+}
+
 /// The names `SearchLabel` tries for `written`, a name a line uses, in
 /// order, and which of them it reports when none is defined.
 #[cfg(feature = "ir")]

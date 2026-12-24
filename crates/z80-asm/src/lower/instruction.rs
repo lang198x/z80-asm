@@ -266,8 +266,10 @@ impl Lowering<'_> {
                 .iter()
                 .map(SyntaxToken::text)
                 .collect();
+            let name = self.known.resolve(&text);
+            self.known.uses(&name);
             return Ok(Arg::Value {
-                value: Ir::Sym(self.known.resolve(&text)),
+                value: Ir::Sym(name),
                 first: Some(kinds::IDENT),
                 tokens: 1,
             });

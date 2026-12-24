@@ -67,6 +67,14 @@ pub trait Known {
         name.to_owned()
     }
 
+    /// The line being lowered reads the value of `name`, as
+    /// [`resolve`](Self::resolve) gave it. SjASMPlus remembers this for
+    /// `IFUSED`. An assembler that has no use for it keeps the default,
+    /// which does nothing.
+    fn uses(&self, name: &str) {
+        let _ = name;
+    }
+
     /// Whether the line is being lowered in the tool's last pass, where a
     /// problem that may yet go away becomes an error. SjASMPlus refuses a
     /// division by zero only then, as a divisor may be a name defined
