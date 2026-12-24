@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- *(sjasmplus)* read EMPTYTAP and every SAVETAP block
+- **SjASMPlus tapes.** `EMPTYTAP` is read, and so are the `NUMBERS`, `CHARS` and `HEADLESS` blocks of `SAVETAP` and the values after a block's length. Each gives the new `FileCommand::EmptyTap` or `FileCommand::Tap`. ([#221](https://github.com/lang198x/z80-asm/pull/221))
 
 ## [0.3.61](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.60...lang198x-z80-asm-v0.3.61) - 2026-12-24
 
