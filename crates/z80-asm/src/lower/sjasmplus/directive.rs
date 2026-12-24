@@ -263,7 +263,7 @@ pub(crate) fn assigns(directive: &ast::Directive) -> bool {
 }
 
 /// The line's label alone, if it has one.
-fn label_only(label: Option<String>) -> Lowered {
+pub(crate) fn label_only(label: Option<String>) -> Lowered {
     Lowered::of(
         label
             .map(|name| Item {

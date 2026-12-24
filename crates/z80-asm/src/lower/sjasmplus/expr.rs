@@ -143,6 +143,10 @@ impl Lowering<'_> {
         let written = || read.syntax().text().to_string();
         let place = |address, bytes| self.known.place(Place::Memory { address, bytes });
         if place(0, 1).is_none() {
+            // `DEFDEVICE` may make the device further down.
+            if !self.known.last_pass() {
+                return Ok(Ir::Num(0));
+            }
             return Err(Problem::at(read, format!("Syntax error: {}", written())));
         }
         let address = read
