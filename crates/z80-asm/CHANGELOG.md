@@ -11,7 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- *(sjasmplus)* read SAVEAMSDOS
+- **SjASMPlus `SAVEAMSDOS`.** It is now read and checked, with SjASMPlus
+  1.24.0's messages, and arrives as `FileCommand::Amsdos` for the assembler to
+  write the Amstrad CPC file
+  ([#209](https://github.com/lang198x/z80-asm/pull/209)).
 
 ## [0.3.55](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.54...lang198x-z80-asm-v0.3.55) - 2026-12-24
 
