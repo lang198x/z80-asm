@@ -20,7 +20,7 @@
 
 use std::rc::Rc;
 
-use lang198x_syntax::{DiagnosticKind, ExpansionId, Origin, Span, TextId, TextSize};
+use lang198x_syntax::{ExpansionId, Origin, Span, TextId, TextSize};
 
 use super::super::names;
 use super::super::structure::{self, Filled, Member, Structure, Use, Width};
@@ -166,6 +166,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
         if text.is_empty() || self.building.as_ref().is_none_or(|b| b.structure.is_none()) {
             return;
         }
+        let text = self.close_braces(text, host);
         self.member(&text, raw.site, host);
     }
 
@@ -341,8 +342,8 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
         }
     }
 
-    /// `TEXT`: a length from 1 to 8192. Its bytes are zeros; bytes given
-    /// after a comma are not read yet.
+    /// `TEXT`: a length from 1 to 8192, then any default bytes in braces, the
+    /// last of which fills what they leave.
     fn text_member(&mut self, text: &Traced, at: usize, site: Span, host: &mut dyn Host) {
         let comma = text.rest(at).find(',').map(|found| at + found);
         let mut length = text.clone();
@@ -360,14 +361,75 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
                 return;
             }
         };
-        if comma.is_some() {
-            self.report_as(
-                DiagnosticKind::Unsupported,
-                site,
-                "a TEXT member's bytes are not supported yet".to_owned(),
-            );
+        let len = usize::try_from(len).unwrap_or(0);
+        let mut bytes = match comma {
+            Some(comma) => self.default_text(text, comma + 1, len, site, host),
+            None => Vec::new(),
+        };
+        bytes.resize(len, bytes.last().copied().unwrap_or(0));
+        self.add(Member::Text(bytes));
+    }
+
+    /// The bytes in the braces at `at` in `text`, no more than `len`.
+    fn default_text(
+        &mut self,
+        text: &Traced,
+        at: usize,
+        len: usize,
+        site: Span,
+        host: &mut dyn Host,
+    ) -> Vec<u8> {
+        // The braces are read as an instance's are. No structure can have
+        // this one's name, which is a keyword.
+        let mut line = Traced::default();
+        line.push_made(" ENDS ", made_at(site));
+        line.push_range(text, at, text.len());
+        let known = self.known.structs.insert("ENDS".to_owned());
+        let elements = self
+            .parse(line)
+            .and_then(|parsed| structure::instance(parsed.line.syntax()))
+            .map(|(_, elements)| elements)
+            .unwrap_or_default();
+        if known {
+            self.known.structs.remove("ENDS");
         }
-        self.add(Member::Text(vec![0; usize::try_from(len).unwrap_or(0)]));
+        let (mut at, mut problems, mut failed) = (0, Vec::new(), Vec::new());
+        self.tell_names(host);
+        let given = structure::text_given(
+            &elements,
+            &mut at,
+            len,
+            |expr| match host.evaluate_member(expr) {
+                Ok(value) => value.value(),
+                Err(message) => {
+                    failed.push(message);
+                    0
+                }
+            },
+            i64::from,
+            &mut problems,
+        );
+        let missing = "TEXT field value must be enclosed in curly braces, missing '{'";
+        if given.is_none() {
+            problems.push(missing.to_owned());
+        } else if at < elements.len() && problems.is_empty() {
+            problems.push("[STRUCT] Syntax error - too many arguments?".to_owned());
+        }
+        for message in failed.into_iter().chain(problems) {
+            self.report(site, message);
+        }
+        self.text_bytes(given.unwrap_or_default(), site)
+    }
+
+    /// `values` as bytes, warning of any too big for one.
+    fn text_bytes(&mut self, values: Vec<i64>, site: Span) -> Vec<u8> {
+        values
+            .into_iter()
+            .map(|value| {
+                self.warn_truncated(site, value, 8);
+                (value & 0xFF) as u8
+            })
+            .collect()
     }
 
     /// A structure defined above, embedded with its members' labels under
@@ -410,13 +472,24 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
         for message in problems.into_iter().chain(filled.problems) {
             self.report(site, message);
         }
-        if filled.text_given {
-            self.report_as(
-                DiagnosticKind::Unsupported,
-                site,
-                "a TEXT member's bytes are not supported yet".to_owned(),
-            );
-        }
+        let members: Vec<_> = filled
+            .members
+            .into_iter()
+            .map(|member| match member {
+                Filled::Block { len, fill } => Member::Block { len, fill },
+                Filled::Value { width, value } => Member::Value {
+                    width,
+                    default: value.0,
+                    moves: value.1,
+                },
+                Filled::Text(values) => {
+                    let values = values.into_iter().map(|value| value.0).collect();
+                    Member::Text(self.text_bytes(values, site))
+                }
+                Filled::Open => Member::Open,
+                Filled::Close => Member::Close,
+            })
+            .collect();
         let Some(structure) = self.building_structure() else {
             return;
         };
@@ -429,19 +502,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             }
         }
         structure.members.push(Member::Open);
-        structure
-            .members
-            .extend(filled.members.into_iter().map(|member| match member {
-                Filled::Block { len, fill } => Member::Block { len, fill },
-                Filled::Value { width, value } => Member::Value {
-                    width,
-                    default: value.0,
-                    moves: value.1,
-                },
-                Filled::Text(bytes) => Member::Text(bytes),
-                Filled::Open => Member::Open,
-                Filled::Close => Member::Close,
-            }));
+        structure.members.extend(members);
         structure.members.push(Member::Close);
     }
 

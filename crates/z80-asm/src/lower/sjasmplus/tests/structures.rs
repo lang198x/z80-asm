@@ -327,11 +327,11 @@ fn what_sjasmplus_refuses_is_refused() {
     ] {
         assert!(built(program).is_err(), "{program}");
     }
-    // `TEXT` bytes are not read yet, in a member or an initialiser.
+    // Too many bytes for a `TEXT`, or no braces around them.
     for program in [
-        " STRUCT S\nf TEXT 2,{1,2}\n ENDS\n",
-        " STRUCT S\nf TEXT 2\n ENDS\nx S {{1}}\n",
-        " STRUCT A\nf TEXT 2\n ENDS\n STRUCT B\nb A {{1}}\n ENDS\n",
+        " STRUCT S\nf TEXT 2,{1,2,3}\n ENDS\n",
+        " STRUCT S\nf TEXT 2,\"ab\"\n ENDS\n",
+        " STRUCT S\nf TEXT 2\n ENDS\nx S {{\"abc\"}}\n",
     ] {
         assert!(built(program).is_err(), "{program}");
     }
@@ -455,4 +455,34 @@ fn a_structure_is_marked_and_its_instances_are_labels() {
     }
     assert_eq!(marked, ["S", "S.f"]);
     assert_eq!(labels, ["s", "s.f", "v", "v.f"]);
+}
+
+#[test]
+fn text_members_take_strings_and_values_in_braces() {
+    // Measured. The last default fills the rest, and an instance's bytes
+    // leave the defaults after them.
+    for (default, initialiser, bytes) in [
+        ("5", "", "0000000000"),
+        ("5,{\"ab\"}", "", "6162626262"),
+        ("5,{\"ab\",0}", "", "6162000000"),
+        ("5,{}", "", "0000000000"),
+        ("5,{$41,\"b\"+1}", "", "4163636363"),
+        ("5,{\"ab\",\n \"c\"}", "", "6162636363"),
+        ("5,{\"wxyz\",46}", "{ {\"ab\"} }", "6162797a2e"),
+        ("5,{\"wxyz\",46}", "{ {'a'|128,\n 'b'} }", "e162797a2e"),
+        ("5,{\"wxyz\",46}", "{ , }", "7778797a2e"),
+    ] {
+        let program = format!(" STRUCT S\nf TEXT {default}\ng BYTE 9\n ENDS\n S {initialiser}\n");
+        let (hex, _) = built(&program).unwrap_or_else(|why| panic!("{program}: {why}"));
+        assert_eq!(hex.replace(' ', ""), format!("{bytes}09"), "{program}");
+    }
+}
+
+#[test]
+fn an_at_sign_keeps_a_macro_from_being_used() {
+    // Measured: `@` before the word, with or without blanks between.
+    let program = "db MACRO x\n @dw x\n ENDM\n db 1\n @db 2\nx @ db 3\n";
+    let (hex, labels) = built(program).expect("builds");
+    assert_eq!(hex.replace(' ', ""), "01000203");
+    assert_eq!(labels["x"], 3);
 }

@@ -18,7 +18,10 @@ pub(crate) mod names;
 mod reader;
 mod runner;
 pub(crate) mod structure;
+// Only lowering uses all of it.
 mod substitute;
+#[cfg_attr(not(feature = "ir"), allow(dead_code))]
+pub(crate) mod text;
 mod traced;
 mod words;
 

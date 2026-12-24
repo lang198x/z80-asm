@@ -247,7 +247,8 @@ fn keyword(directive: &ast::Directive) -> Option<String> {
     if assignment {
         return Some("=".to_owned());
     }
-    Some(directive.keyword()?.text().to_ascii_uppercase())
+    let word = directive.keyword()?;
+    Some(super::bare(word.text()).to_ascii_uppercase())
 }
 
 /// Whether `directive` gives the line's label a value of its own.
