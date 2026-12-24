@@ -1,12 +1,15 @@
 //! Strings and characters, with SjASMPlus 1.24.0's meaning.
 //!
 //! SjASMPlus reads source as bytes, so a character outside ASCII is its
-//! UTF-8 bytes: `"é"` is `$C3 $A9`. A single-quoted string takes no escapes,
+//! UTF-8 bytes, `"é"` being `$C3 $A9`, and a byte that is not UTF-8 is
+//! itself. A single-quoted string takes no escapes,
 //! and two quotes inside it are one: `'it''s'`. A double-quoted string takes
 //! the escapes below, letters in either case, and keeps any other backslash
 //! as written, so `"\x41"` is four bytes; SjASMPlus has no `\x`. As a value,
 //! a string packs its bytes big-endian, keeping the last four: `'ab'` is
 //! `$6162`. Each was measured on SjASMPlus 1.24.0.
+
+use crate::source_bytes::push;
 
 /// The bytes a string literal `text`, quotes included, stands for, or `None`
 /// if it is not a whole string.
@@ -62,12 +65,6 @@ pub(crate) fn unknown_escapes(text: &str) -> Vec<usize> {
         }
     }
     found
-}
-
-/// Appends `c` as SjASMPlus reads it from the source: its UTF-8 bytes.
-fn push(bytes: &mut Vec<u8>, c: char) {
-    let mut buffer = [0; 4];
-    bytes.extend_from_slice(c.encode_utf8(&mut buffer).as_bytes());
 }
 
 /// What a double-quoted string's escape `\c` stands for, if SjASMPlus knows

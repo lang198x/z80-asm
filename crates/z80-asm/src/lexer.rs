@@ -178,7 +178,12 @@ impl Lexer<'_> {
                 (kind, op.len())
             } else {
                 let len = c.len_utf8();
-                self.report(len, format!("{c:?} is not allowed here"));
+                let message = format!("{c:?} is not allowed here");
+                let message = match crate::source_bytes::shown(c.encode_utf8(&mut [0; 4])) {
+                    std::borrow::Cow::Owned(byte) => format!("'{byte}' is not allowed here"),
+                    std::borrow::Cow::Borrowed(_) => message,
+                };
+                self.report(len, message);
                 (SyntaxKind::ERROR, len)
             };
             self.push(kind, len);

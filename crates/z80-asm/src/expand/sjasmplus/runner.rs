@@ -575,10 +575,16 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
         };
         let line = starts.partition_point(|&start| start <= offset);
         let line_start = *starts.get(line.checked_sub(1)?)?;
+        // A stand-in for a byte that is not UTF-8 is longer than its byte.
+        let text = self.reader.files().get(usize::try_from(file.get()).ok()?)?;
+        let before = text
+            .text
+            .get(line_start..offset)
+            .map_or(offset - line_start, crate::source_bytes::len);
         Some(Location {
             file,
             line: u32::try_from(line).ok()?,
-            column: u32::try_from(offset - line_start + 1).ok()?,
+            column: u32::try_from(before + 1).ok()?,
         })
     }
 

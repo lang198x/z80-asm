@@ -27,6 +27,11 @@ pub use runner::{
 };
 pub use substitute::Defines;
 
+/// Source files as bytes, which need not be UTF-8.
+pub mod source {
+    pub use crate::source_bytes::{from_bytes, shown, text, to_bytes};
+}
+
 /// What SjASMPlus names a line's labels and references by, as the runner
 /// keeps it from line to line: its `ModuleName`, `vorlab` and
 /// `macrolabp`.

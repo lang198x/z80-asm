@@ -258,7 +258,7 @@ impl<E: FnMut(&str) -> Option<(i64, usize)>> Substituter<'_, E> {
                     .any(|word| word_at(input.bytes(), i, word));
             i = self.name(input, i, define_directive, &mut out, &mut replaced, state);
         }
-        if out.len() + 1 >= LINE_MAX {
+        if out.len() + 1 >= LINE_MAX && crate::source_bytes::len(out.text()) + 1 >= LINE_MAX {
             state.problems.push(Problem {
                 at: out.anchor(0, out.len()),
                 message: format!(

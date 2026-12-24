@@ -31,3 +31,11 @@ fn each_unknown_escape_is_found_at_its_backslash() {
     assert_eq!(unknown_escapes(r"'\q'"), Vec::<usize>::new());
     assert_eq!(unknown_escapes(r#""\n\\\"\?""#), Vec::<usize>::new());
 }
+
+#[test]
+fn a_byte_that_is_not_utf_8_is_itself() {
+    let read = |bytes: &[u8]| super::bytes(&crate::source_bytes::text(bytes));
+    assert_eq!(read(b"\"caf\xe9\""), Some(b"caf\xe9".to_vec()));
+    assert_eq!(read(b"'\xe9'"), Some(vec![0xE9]));
+    assert_eq!(read(b"\"\\\xe9\""), Some(b"\\\xe9".to_vec()));
+}
