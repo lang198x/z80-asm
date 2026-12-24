@@ -16,10 +16,9 @@
 //! verdicts.
 //!
 //! The first profile is PasmoNext 0.1.3, which the 198x curriculum builds
-//! with. The second, SjASMPlus 1.24.0, lexes, parses and preprocesses, with
-//! [`expand::sjasmplus`] running its programs; it is not yet supported, as
-//! Asm198x's walk and byte gate for it come next. The work follows the
-//! plans in `docs/plans/`.
+//! with. The second is SjASMPlus 1.24.0, whose programs
+//! [`expand::sjasmplus`] runs; Asm198x has read its SjASMPlus source
+//! through it since 0.0.101. The work follows the plans in `docs/plans/`.
 
 pub mod ast;
 pub mod expand;
