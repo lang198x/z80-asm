@@ -39,6 +39,7 @@ mod measured_sjasmplus;
 mod parser;
 mod predefine;
 mod profile;
+mod source_bytes;
 
 pub use format::format;
 pub use lexer::{Lexed, Token, lex};

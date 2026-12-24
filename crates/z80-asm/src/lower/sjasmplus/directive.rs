@@ -388,7 +388,7 @@ impl Lowering<'_> {
             if piece.starts_with(['"', '\'']) {
                 let bytes =
                     text::bytes(piece).ok_or_else(|| self.problem("[DISPLAY] Syntax error"))?;
-                text.push_str(&String::from_utf8_lossy(&bytes));
+                text.push_str(&crate::source_bytes::text(&bytes));
                 continue;
             }
             let expr = one_expression(piece, self.profile)
@@ -411,7 +411,7 @@ impl Lowering<'_> {
         if let Some(nul) = text.find('\0') {
             text.truncate(nul);
         }
-        Ok(text)
+        Ok(crate::source_bytes::shown(&text).into_owned())
     }
 
     /// `dirMODULE`: one name, without dots.

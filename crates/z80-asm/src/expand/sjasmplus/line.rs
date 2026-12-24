@@ -73,8 +73,8 @@ pub(crate) fn line(file: &File, id: FileId, segment: &Segment) -> (Traced, Optio
         }
     }
     copy(&mut line, copied, end);
-    let problem =
-        (line.len() > MAX_LEN).then(|| format!("the line is longer than {MAX_LEN} characters"));
+    let problem = (crate::source_bytes::len(line.text()) > MAX_LEN)
+        .then(|| format!("the line is longer than {MAX_LEN} characters"));
     // Everything after `ReadBufLine` reads the line as a C string, so it
     // ends at the first NUL. The segment was still split as written: a
     // colon after the NUL starts the next one.
