@@ -31,6 +31,9 @@ impl Lowering<'_> {
         device: Option<&Device>,
         binaries: &mut Binaries<'_>,
     ) -> Result<Option<Lowered>, Problem> {
+        if device.is_none_or(|device| &*device.name != "ZXSPECTRUMNEXT") {
+            return Err(self.problem("[SAVENEX] is allowed only in ZXSPECTRUMNEXT device mode"));
+        }
         let text = self.raw_text();
         let (word, rest) = command(&text);
         let mut warned = Vec::new();
@@ -77,9 +80,6 @@ impl Lowering<'_> {
             }
             _ => return Ok(None),
         };
-        if device.is_none_or(|device| &*device.name != "ZXSPECTRUMNEXT") {
-            return Err(self.problem("[SAVENEX] is allowed only in ZXSPECTRUMNEXT device mode"));
-        }
         Ok(Some(Lowered {
             warned,
             file: Some(FileCommand::Nex(step)),

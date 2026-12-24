@@ -134,9 +134,16 @@ fn what_sjasmplus_refuses_is_refused() {
         let refused = step(words).expect_err(words);
         assert!(refused.contains(message), "{words}: {refused}");
     }
-    let elsewhere = lowers(" device zxspectrum48\n savenex cfg 1\n").err();
-    let message = "[SAVENEX] is allowed only in ZXSPECTRUMNEXT device mode";
-    assert_eq!(elsewhere.as_deref(), Some(message));
+    // The device comes first, whatever the command.
+    for program in [
+        " device zxspectrum48\n savenex cfg 1\n",
+        " device zxspectrum48\n savenex auto\n",
+        " savenex 1\n",
+    ] {
+        let elsewhere = lowers(program).err();
+        let message = "[SAVENEX] is allowed only in ZXSPECTRUMNEXT device mode";
+        assert_eq!(elsewhere.as_deref(), Some(message), "{program}");
+    }
 }
 
 #[test]
