@@ -203,7 +203,7 @@ pub(crate) fn lower(
             }
         }
         // `dirINCBIN`.
-        "INCBIN" => lowering.incbin(binaries, &mut warned)?,
+        "INCBIN" | "BINARY" | "INSERT" => lowering.incbin(binaries, &mut warned)?,
         // `dirINCHOB`.
         "INCHOB" => lowering.inchob(binaries, &mut warned)?,
         // `dirINCTRD`.
