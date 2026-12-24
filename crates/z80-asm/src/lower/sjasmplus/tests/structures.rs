@@ -486,3 +486,26 @@ fn an_at_sign_keeps_a_macro_from_being_used() {
     assert_eq!(hex.replace(' ', ""), "01000203");
     assert_eq!(labels["x"], 3);
 }
+
+#[test]
+fn dirbol_reads_directives_in_column_0() {
+    for (program, bytes) in [
+        (
+            "if 1\ndb 1\nendif\nif 0\nlab else\ndb 2\nelse\ndb 3\nendif\n",
+            "0103",
+        ),
+        ("dup 2\ndb 1\nedup\n", "0101"),
+        ("m macro\ndb 1\nendm\n m\nm\n", "01"),
+        ("db 1\ndb: db 2\n db db\n", "010201"),
+        // `END` is always a label there.
+        ("end\n.end\n db 4\n", "04"),
+        (".2 db 1\n.(1+1) db 2\n.db 3\n", "0101020203"),
+        ("struct S\na byte 7\nends\n S\n", "07"),
+        // The directive, whatever macro has its name.
+        (" macro db\n dw 0\n endm\ndb 6\n", "06"),
+    ] {
+        let program = format!(" opt --dirbol\n{program}");
+        assert_eq!(hex(&program), bytes, "{program}");
+    }
+    assert!(built(" opt --dirbol\n opt reset\ndb 1\n").is_err());
+}

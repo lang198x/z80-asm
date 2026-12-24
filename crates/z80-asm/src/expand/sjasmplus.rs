@@ -79,6 +79,11 @@ pub(crate) struct Syntax {
     pub(crate) cspect: bool,
     /// Whether every warning is an error, `w`.
     pub(crate) warnings_as_errors: bool,
+    /// Whether a define or argument replaces only a whole name, not the
+    /// parts between its underscores, `s`.
+    pub(crate) whole_names: bool,
+    /// Whether a directive may start in column 0, `--dirbol`.
+    pub(crate) directives_first: bool,
 }
 
 impl Naming {

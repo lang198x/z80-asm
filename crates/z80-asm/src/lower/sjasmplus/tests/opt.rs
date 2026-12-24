@@ -148,12 +148,7 @@ fn what_opt_cannot_read_is_refused() {
     refuses(" opt --syntax=q\n", "Unrecognized syntax option: q");
     refuses(" opt --syntax=l\n", "Syntax option not implemented yet: l");
     // Not supported yet, rather than read wrongly.
-    for program in [
-        " opt --syntax=i\n",
-        " opt --syntax=s\n",
-        " opt --dirbol\n",
-        " opt -Wno-fake\n",
-    ] {
+    for program in [" opt --syntax=i\n", " opt -Wno-fake\n"] {
         assert!(run(program).is_err(), "{program}");
     }
 }

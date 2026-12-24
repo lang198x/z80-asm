@@ -146,6 +146,8 @@ pub(crate) struct Substituter<'a, E> {
     pub(crate) args: Option<&'a [(String, Traced)]>,
     /// The line `__LINE__` reads as.
     pub(crate) line: u32,
+    /// Whether only a whole name is replaced, as `OPT --syntax=s` asks.
+    pub(crate) whole_names: bool,
     /// How many block comments are open. Like SjASMPlus's `comlin`, this is
     /// separate from the reader's count: only lines that are substituted
     /// change it.
@@ -299,7 +301,7 @@ impl<E: FnMut(&str) -> Option<(i64, usize)>> Substituter<'_, E> {
         let mut part = start;
         let mut i = start;
         loop {
-            grow(input, &mut i);
+            grow(input, &mut i, self.whole_names);
             let inside = input.byte(part) != b'_' || part == whole;
             let possible = inside && i - part <= self.longest_name();
             let candidate = if possible { input.slice(part, i) } else { "" };
@@ -315,7 +317,7 @@ impl<E: FnMut(&str) -> Option<(i64, usize)>> Substituter<'_, E> {
             if matches!(found, Found::Nothing) && !is_label_char(input.byte(i)) {
                 // No run of parts from here matched: copy the first part.
                 i = part;
-                grow(input, &mut i);
+                grow(input, &mut i, self.whole_names);
                 found = Found::Name;
             }
             if found.counts() {
@@ -460,12 +462,12 @@ impl Found {
 }
 
 /// Grows a name part from `i`, as `GrowSubId` does: over label characters,
-/// stopping where an underscore run starts or ends.
-fn grow(input: &Traced, i: &mut usize) {
+/// stopping where an underscore run starts or ends unless `whole`.
+fn grow(input: &Traced, i: &mut usize, whole: bool) {
     let underscore = input.byte(*i) == b'_';
     while is_label_char(input.byte(*i)) {
         *i += 1;
-        if (input.byte(*i) == b'_') != underscore {
+        if !whole && (input.byte(*i) == b'_') != underscore {
             break;
         }
     }

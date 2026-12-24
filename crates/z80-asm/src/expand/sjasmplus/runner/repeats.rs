@@ -122,8 +122,12 @@ enum Word {
 
 /// The repeat word on a raw line read into a body, as `PrepareLine` looks
 /// for it: after any label at the start of the line, the first word, read
-/// as `getinstr` reads it.
-fn repeat_word(bytes: &[u8]) -> Option<Word> {
+/// as `getinstr` reads it. With `directives_first`, which `OPT --dirbol`
+/// sets, the word may be in column 0 itself.
+fn repeat_word(bytes: &[u8], directives_first: bool) -> Option<Word> {
+    if directives_first && let Some(word) = repeat_word_at(bytes, 0) {
+        return Some(word);
+    }
     let mut at = 0;
     if bytes.first().is_some_and(|&b| is_label_char(b)) {
         while bytes.get(at).is_some_and(|&b| is_label_char(b)) {
@@ -133,6 +137,11 @@ fn repeat_word(bytes: &[u8]) -> Option<Word> {
             at += 1;
         }
     }
+    repeat_word_at(bytes, at)
+}
+
+/// The repeat word after any blanks from `at`.
+fn repeat_word_at(bytes: &[u8], at: usize) -> Option<Word> {
     let start = skip_blanks(bytes, at);
     let first = *bytes.get(start)?;
     if !first.is_ascii_alphabetic() && first != b'.' {
@@ -289,7 +298,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             return;
         };
         let mut nested_endm = false;
-        match repeat_word(raw.raw.bytes()) {
+        match repeat_word(raw.raw.bytes(), self.syntax.directives_first) {
             Some(Word::Opens) => collecting.level += 1,
             // SjASMPlus warns of each `ENDM` that closes a repeat as the
             // body is read, nested ones included, and again whenever a

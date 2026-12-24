@@ -44,6 +44,7 @@ fn run_with(
         defines,
         args,
         line: 7,
+        whole_names: false,
         comments,
         evaluate: |text: &str| {
             let digits = text.trim_start();
@@ -64,6 +65,26 @@ fn run_with(
         out.text().to_owned(),
         problems.into_iter().map(|p| p.message).collect(),
     )
+}
+
+#[test]
+fn whole_names_are_not_split_at_underscores() {
+    // Measured with `OPT --syntax=s`.
+    let mut defines = defines(&[("ab", "1"), ("_x", "2")]);
+    let mut comments = 0;
+    let mut provenance = Provenance::new();
+    let mut substituter = Substituter {
+        provenance: &mut provenance,
+        defines: &mut defines,
+        args: None,
+        line: 1,
+        whole_names: true,
+        comments: &mut comments,
+        evaluate: |_: &str| None,
+    };
+    let line = traced_in(0, "l_ab db ab,ab_c,_x,(ab)");
+    let out = substituter.substitute(&line).text;
+    assert_eq!(out.text(), "l_ab db 1,ab_c,2,(1)");
 }
 
 fn text(defines: &[(&str, &str)], line: &str) -> String {
@@ -281,6 +302,7 @@ fn a_dropped_line_comment_is_reported() {
         defines: &mut defines,
         args: None,
         line: 1,
+        whole_names: false,
         comments: &mut comments,
         evaluate: |_: &str| None,
     };
@@ -346,6 +368,7 @@ fn each_pass_that_changes_the_line_is_an_expansion() {
         defines: &mut defines,
         args: None,
         line: 1,
+        whole_names: false,
         comments: &mut comments,
         evaluate: |_: &str| None,
     };
@@ -398,6 +421,7 @@ fn each_pass_that_changes_the_line_is_an_expansion() {
         defines: &mut defines,
         args: None,
         line: 1,
+        whole_names: false,
         comments: &mut comments,
         evaluate: |_: &str| None,
     };
@@ -431,6 +455,7 @@ fn a_value_inside_a_value_keeps_every_step() {
         defines: &mut defines,
         args: None,
         line: 1,
+        whole_names: false,
         comments: &mut comments,
         evaluate: |_: &str| None,
     };
@@ -458,6 +483,7 @@ fn a_glueing_underscore_shows_as_itself_in_each_pass() {
         defines: &mut defines,
         args: None,
         line: 1,
+        whole_names: false,
         comments: &mut comments,
         evaluate: |_: &str| None,
     };
@@ -493,6 +519,7 @@ proptest::proptest! {
             defines: &mut defines,
             args: None,
             line: 1,
+            whole_names: false,
             comments: &mut comments,
             evaluate: |_: &str| Some((0, 0)),
         };
