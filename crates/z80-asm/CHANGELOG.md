@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- *(sjasmplus)* read BPLIST and SETBREAKPOINT
+- **SjASMPlus `BPLIST` and `SETBREAKPOINT`.** `FileCommand::Breakpoints` names the file a program's breakpoints are listed in and the emulator it is for, and `FileCommand::Breakpoint` carries each one, with its condition. `SETBP` is the same as `SETBREAKPOINT`. ([#227](https://github.com/lang198x/z80-asm/pull/227))
 
 ## [0.3.64](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.63...lang198x-z80-asm-v0.3.64) - 2026-12-24
 
