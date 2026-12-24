@@ -11,7 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- *(sjasmplus)* give labels written with an offset the right address
+- **SjASMPlus `label+1:` and `label+*:`.** Both forms were read, but the offset was dropped, so a program that changes its own code got the wrong address with no warning. `Lowered::label_offset` now says how far past its address the label is, for the assembler to add. `label+*` before an instruction with no value to change is refused, as SjASMPlus refuses it. ([#240](https://github.com/lang198x/z80-asm/pull/240))
+- **Labels named after a condition.** `ld hl,m` works when `m`, `p`, `s`, `z`, `nz`, `po`, `pe`, `nc` or `ns` is a label. These were refused anywhere but in a jump. ([#240](https://github.com/lang198x/z80-asm/pull/240))
+- **`HEX`, `DH` and `DEFH` with spaces between bytes.** `hex 20 50 49` works without quotes. ([#240](https://github.com/lang198x/z80-asm/pull/240))
+- **A `DEFARRAY` index with a macro argument in it.** `a[.n+i?]` waits for `i?` instead of being refused as out of range. ([#240](https://github.com/lang198x/z80-asm/pull/240))
 
 ## [0.3.69](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.68...lang198x-z80-asm-v0.3.69) - 2026-12-24
 
