@@ -410,7 +410,7 @@ pub enum TapHeader {
 ///
 /// A span's start and length are of the 64K the CPU sees: 1 byte or more, at
 /// most $FFFF, and none past $FFFF. Breaking that is the error
-/// "[SAVECDT] Invalid args." and the form's syntax.
+/// `[SAVECDT] Invalid args.` and the form's syntax.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum CpcTape {
