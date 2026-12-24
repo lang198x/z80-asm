@@ -11,7 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- *(sjasmplus)* tell the assembler which labels a program uses
+- **SjASMPlus label uses.** `Known::uses` tells an assembler each label a line reads, so it can answer `IFUSED` and `IFNUSED`. The runner now asks about a label by its full name, and never with no name. ([#217](https://github.com/lang198x/z80-asm/pull/217))
+- **SjASMPlus structure padding.** Padding with no fill byte is reserved space, not zeros, so a device's memory can keep what was there. ([#217](https://github.com/lang198x/z80-asm/pull/217))
 
 ## [0.3.59](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.58...lang198x-z80-asm-v0.3.59) - 2026-12-24
 
