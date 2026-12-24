@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.66](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.65...lang198x-z80-asm-v0.3.66) - 2026-12-24
+
+### Added
+
+- *(sjasmplus)* lower SAVETAP of the whole machine
+
+### Fixed
+
+- *(sjasmplus)* keep local names under the label before a ! one
+
 ## [0.3.65](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.64...lang198x-z80-asm-v0.3.65) - 2026-12-24
 
 ### Added
