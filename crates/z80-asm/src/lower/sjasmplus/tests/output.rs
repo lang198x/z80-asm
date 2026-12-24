@@ -41,6 +41,7 @@ fn commands(program: &str) -> (Vec<String>, Vec<Warning>) {
             | FileCommand::Amsdos { name, .. }
             | FileCommand::Snapshot { name, .. }
             | FileCommand::EmptyTrDos { name, .. }
+            | FileCommand::Hobeta { name, .. }
             | FileCommand::EmptyTap { name }
             | FileCommand::Tap { name, .. }
             | FileCommand::TrDos { disk: name, .. }
