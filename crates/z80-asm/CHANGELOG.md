@@ -11,7 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- *(sjasmplus)* read SAVEDEV and SAVE3DOS
+- **SjASMPlus `SAVEDEV` and `SAVE3DOS`.** Both are now read and checked, with
+  SjASMPlus 1.24.0's messages. They arrive as `FileCommand::Pages` and
+  `FileCommand::Plus3Dos`, for the assembler to write the file. `FileCommand`
+  can now be compared and printed for debugging
+  ([#207](https://github.com/lang198x/z80-asm/pull/207)).
 
 ## [0.3.54](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.53...lang198x-z80-asm-v0.3.54) - 2026-12-24
 
