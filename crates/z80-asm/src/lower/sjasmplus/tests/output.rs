@@ -35,6 +35,8 @@ fn commands(program: &str) -> (Vec<String>, Vec<Warning>) {
             | FileCommand::Plus3Dos { name, .. }
             | FileCommand::Amsdos { name, .. }
             | FileCommand::Snapshot { name, .. }
+            | FileCommand::EmptyTrDos { name, .. }
+            | FileCommand::TrDos { disk: name, .. }
             | FileCommand::CpcTape { name, .. } => format!("saved {name}"),
         }));
     }
