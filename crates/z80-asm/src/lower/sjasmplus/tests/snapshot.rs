@@ -6,6 +6,14 @@ use crate::lower::{FileCommand, Lowered, Warning};
 
 /// What the last line of `program` lowers to, or the first refusal.
 pub(super) fn lowers(program: &str) -> Result<Lowered, String> {
+    lowers_with(program, &mut |_| None)
+}
+
+/// As [`lowers`], with `binaries` for the files the program reads.
+pub(super) fn lowers_with(
+    program: &str,
+    binaries: &mut dyn FnMut(&str) -> Option<Vec<u8>>,
+) -> Result<Lowered, String> {
     let profile = Profile::SJASMPLUS_1_24_0;
     let mut runner = Runner::new(
         "main.asm",
@@ -18,7 +26,7 @@ pub(super) fn lowers(program: &str) -> Result<Lowered, String> {
     .expect("a program");
     let mut lowered = None;
     while let Some(active) = runner.next_line(&mut Numbers) {
-        let line = line(&active, &profile, Cpu::Z80, &Nothing, &mut |_| None);
+        let line = line(&active, &profile, Cpu::Z80, &Nothing, binaries);
         lowered = Some(line.map_err(|problem| problem.message().to_owned())?);
     }
     Ok(lowered.expect("a line"))

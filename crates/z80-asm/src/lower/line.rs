@@ -386,6 +386,10 @@ pub enum FileCommand {
         /// What goes on it.
         tape: CpcTape,
     },
+    /// `SAVENEX`: fills in the ZX Spectrum Next program that
+    /// [`NexCommand::Open`](asm198x_ir::NexCommand::Open) started. It is an
+    /// error if none is open.
+    Nex(NexStep),
     /// `BPLIST`: names the file every breakpoint in the program is listed
     /// in, those above this line too. SjASMPlus opens it on its second pass,
     /// and refuses a second.
@@ -562,6 +566,115 @@ pub enum CpcTape {
         /// Spectrum's.
         format: Option<Ir>,
     },
+}
+
+/// What [`FileCommand::Nex`] adds to a ZX Spectrum Next program.
+///
+/// A place is an 8K page, 0 to 223, and an offset from its start, which may
+/// run on into later pages.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum NexStep {
+    /// `CFG`: the border colour, then the file handle, whether to keep the
+    /// Next registers, and whether the program needs 2MB. Those left out are
+    /// 0.
+    Config(Vec<Ir>),
+    /// `CFG3`: whether to write a checksum, then whether to keep the
+    /// expansion bus on, and the address and size of a buffer for the command
+    /// line: 1, 2 or 4 values. Those left out are 0. This makes the file V1.3.
+    Config3(Vec<Ir>),
+    /// `BAR`: whether to draw a loading bar and its colour, then the delays at
+    /// the start and after each bank, and the bar's Y position. The delays are
+    /// 0 if left out, and the position 254.
+    Bar(Vec<Ir>),
+    /// `BANK`: 16K banks to store, in this order.
+    Banks(Vec<Ir>),
+    /// `PALETTE`: the loading screen's palette, whatever the screen says.
+    Palette(NexPalette),
+    /// `SCREEN`: the loading screen.
+    Screen(NexScreen),
+    /// `COPPER`: where the 2048 bytes of copper code are. This makes the file
+    /// V1.3.
+    Copper([Ir; 2]),
+    /// `CLOSE "file"…`: ends the program, with these files after it.
+    Close(Vec<IncludedFile>),
+}
+
+/// The palette [`NexStep::Palette`] gives.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum NexPalette {
+    /// `NONE`: no palette.
+    None,
+    /// `DEFAULT`: Layer 2's own, with each colour's number as its value.
+    Default,
+    /// `MEM`: the 512 bytes at a place in memory.
+    Memory([Ir; 2]),
+    /// `BMP`: a picture's.
+    Bmp(IncludedFile),
+}
+
+/// The loading screen [`NexStep::Screen`] gives.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum NexScreen {
+    /// `L2`, `L2_320`, `L2_640` and `LR`: pixels in memory.
+    Memory {
+        /// Which kind they are.
+        pixels: NexPixels,
+        /// Where they are. `None`, or a page of -1, is where the screen is
+        /// shown from.
+        data: Option<[Ir; 2]>,
+        /// Where the palette is. `None`, or a page of -1, is no palette.
+        palette: Option<[Ir; 2]>,
+    },
+    /// `SCR`: the ULA screen in bank 5.
+    Ula,
+    /// `SHC`: the Timex hi-colour screen in bank 5.
+    HiColour,
+    /// `SHR`: the Timex hi-res screen in bank 5, and its ink colour, 0 if
+    /// left out.
+    HiRes(Option<Ir>),
+    /// `TILE`: a tilemap in bank 5.
+    Tilemap {
+        /// The Next registers `$6B`, `$6C`, `$6E` and `$6F`.
+        registers: [Ir; 4],
+        /// Whether to store bank 5 now. `None` is 1.
+        store: Option<Ir>,
+    },
+    /// `BMP`: a picture.
+    Bmp {
+        /// The picture.
+        picture: IncludedFile,
+        /// Whether to take its palette. `None` is 1.
+        save_palette: Option<Ir>,
+        /// What the loader adds to the top half of each pixel, for a picture
+        /// 256 pixels high. `None` or -1 is none.
+        palette_offset: Option<Ir>,
+    },
+}
+
+/// The kinds of pixels a [`NexScreen::Memory`] can have.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum NexPixels {
+    /// 256x192 Layer 2: 48K, shown from page 18.
+    Layer2,
+    /// 320x256 Layer 2: 80K, shown from page 18.
+    Layer2x320,
+    /// 640x256 Layer 2: 80K, shown from page 18.
+    Layer2x640,
+    /// 128x96 LoRes: 12K, shown from pages 10 and 11, 6K in each.
+    LoRes,
+}
+
+/// A file a line reads, whole.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct IncludedFile {
+    /// Its name, as the source has it.
+    pub name: String,
+    /// What is in it.
+    pub data: Vec<u8>,
 }
 
 /// What [`FileCommand::Open`] does with a file that exists.

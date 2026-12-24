@@ -773,6 +773,7 @@ mod label;
 mod memory;
 mod mmu;
 mod named;
+mod nex;
 mod ok;
 mod opt;
 mod output;

@@ -161,11 +161,10 @@ impl Lowering<'_> {
     }
 
     /// `SAVENEX OPEN`, `CORE`, `AUTO` and `CLOSE`, which write a Next
-    /// executable. The other `SAVENEX` commands are not lowered yet.
+    /// executable. The other commands are in [`nex`](super::nex).
     pub(super) fn save_nex(&self) -> Result<Operation, Problem> {
         let text = self.raw_text();
-        let (command, tail) = text.split_once(char::is_whitespace).unwrap_or((&text, ""));
-        let tail = tail.trim();
+        let (command, tail) = super::nex::command(&text);
         let values = |pieces: &[&str]| {
             pieces
                 .iter()
@@ -181,7 +180,7 @@ impl Lowering<'_> {
                     .collect()
             }
         };
-        let command = match command.to_ascii_lowercase().as_str() {
+        let command = match command.as_str() {
             "open" => {
                 let pieces = split(tail);
                 let Some(name) = pieces.first() else {
@@ -221,14 +220,11 @@ impl Lowering<'_> {
                 NexCommand::Auto(values)
             }
             "close" if tail.is_empty() => NexCommand::Close,
-            "close" | "cfg" | "cfg3" | "bank" | "bar" | "palette" | "screen" | "copper" => {
-                return Err(Problem::not_yet(
-                    self.directive,
-                    format!("`SAVENEX {command}` with these values is not lowered yet"),
-                ));
-            }
             _ => {
-                return Err(self.problem("[SAVENEX] expected an OPEN, CORE, AUTO or CLOSE command"));
+                return Err(self.problem(format!(
+                    "[SAVENEX] unknown command (commands: OPEN, CORE, CFG, BAR, SCREEN, BANK, \
+                     AUTO, CLOSE): {text}"
+                )));
             }
         };
         Ok(Operation::SaveNex(command))

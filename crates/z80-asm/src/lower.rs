@@ -21,9 +21,10 @@ mod sjasmplus;
 pub use expr::{Known, Place, TrDosLookup};
 pub use instruction::Quirk;
 pub use line::{
-    BreakpointFormat, CpcTape, Definition, FileCommand, Item, LabelSize, Lowered, Mapping, Message,
-    OpenMode, PastSlot, Piece, Relocation, Scope, Size, TapBlock, TapHeader, TrDosMode, TrDosName,
-    Warning, expression, expression_in, label_size, line,
+    BreakpointFormat, CpcTape, Definition, FileCommand, IncludedFile, Item, LabelSize, Lowered,
+    Mapping, Message, NexPalette, NexPixels, NexScreen, NexStep, OpenMode, PastSlot, Piece,
+    Relocation, Scope, Size, TapBlock, TapHeader, TrDosMode, TrDosName, Warning, expression,
+    expression_in, label_size, line,
 };
 
 /// Which instructions lowering accepts.
