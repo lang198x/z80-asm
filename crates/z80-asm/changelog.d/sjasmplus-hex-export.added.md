@@ -1,1 +1,1 @@
-- **SjASMPlus `HEXOUT`, `HEXEND` and `EXPORT`.** `FileCommand::OpenHex` and `CloseHex` tell an assembler when to write Intel HEX, and `FileCommand::Export` lists a label's value. (PRLINK)
+- **SjASMPlus `HEXOUT`, `HEXEND` and `EXPORT`.** `FileCommand::OpenHex` and `CloseHex` tell an assembler when to write Intel HEX, and `FileCommand::Export` lists a label's value. ([#234](https://github.com/lang198x/z80-asm/pull/234))
