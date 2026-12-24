@@ -697,7 +697,7 @@ fn at_comment(bytes: &[u8], at: usize) -> bool {
 }
 
 /// Where text the runner makes for a line at `site` comes from.
-fn made_at(site: Span) -> Origin {
+pub(super) fn made_at(site: Span) -> Origin {
     let at = Span::new(
         site.text(),
         lang198x_syntax::TextRange::empty(site.range().start()),

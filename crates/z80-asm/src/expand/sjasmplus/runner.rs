@@ -934,7 +934,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
         }
         let line_comment = substituted.line_comment.is_some();
         self.line_comment = substituted.line_comment;
-        let text = without_gap(substituted.text);
+        let text = self.indent_directive(without_gap(substituted.text), raw.site);
         // A copy is only its own text, so it reads no further lines.
         let text = if raw.copy {
             text
@@ -1071,6 +1071,45 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
         }
     }
 
+    /// `text` with a blank before the directive in its column 0, if `OPT
+    /// --dirbol` lets one stand there, so that it isn't read as a label.
+    /// `END` stays a label, and so does a word with a colon after it.
+    fn indent_directive(&self, text: Traced, site: Span) -> Traced {
+        let bytes = text.bytes();
+        if !self.syntax.directives_first
+            || !bytes
+                .first()
+                .is_some_and(|c| c.is_ascii_alphabetic() || *c == b'.')
+        {
+            return text;
+        }
+        let rest = &bytes[1..];
+        let end = 1 + rest
+            .iter()
+            .position(|c| !c.is_ascii_alphanumeric() && *c != b'_')
+            .unwrap_or(rest.len());
+        let word = text.slice(0, end);
+        let name = word.trim_start_matches('.');
+        let dots = word.starts_with('.')
+            && (rest.first().is_some_and(u8::is_ascii_digit)
+                || (name.is_empty() && bytes.get(end) == Some(&b'(')));
+        let directive =
+            self.profile.grammar.directive(word).is_some() && !name.eq_ignore_ascii_case("end");
+        if bytes.get(end) == Some(&b':') || !(dots || directive) {
+            return text;
+        }
+        // A macro of the directive's name isn't looked for here.
+        let blank = if self.known.macros.contains(name) {
+            " @"
+        } else {
+            " "
+        };
+        let mut indented = Traced::default();
+        indented.push_made(blank, structures::made_at(site));
+        indented.push_range(&text, 0, text.len());
+        indented
+    }
+
     /// Joins further segments onto `text` while it is a structure instance
     /// with a `{` still open, as SjASMPlus's `PrepareNonBlankMultiLine`
     /// reads on. Each segment is substituted, and they stay within the
@@ -1138,6 +1177,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             defines: &mut self.defines,
             args: args.as_deref(),
             line: line_number,
+            whole_names: self.syntax.whole_names,
             comments: &mut self.comments,
             evaluate: |text: &str| macros::array_index(text, profile, host),
         };

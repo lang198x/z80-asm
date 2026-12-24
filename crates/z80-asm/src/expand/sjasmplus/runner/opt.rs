@@ -130,7 +130,10 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
                 self.turn_on_next();
                 Ok(())
             }
-            "dirbol" => not_yet(option),
+            "dirbol" => {
+                self.syntax.directives_first = true;
+                Ok(())
+            }
             _ => failed(),
         }
     }
@@ -149,7 +152,8 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             'B' => syntax.brackets = 2,
             'M' => syntax.m_memory = true,
             'w' => syntax.warnings_as_errors = true,
-            'i' | 's' => {
+            's' => syntax.whole_names = true,
+            'i' => {
                 return Err((
                     DiagnosticKind::Unsupported,
                     format!("`OPT --syntax={letter}` is not supported yet"),

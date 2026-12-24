@@ -116,7 +116,8 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
     pub(super) fn skip(&mut self, raw: &RawLine, host: &mut dyn Host) {
         let bytes = raw.raw.bytes();
         let mut start = 0;
-        if is_label_start(bytes, 0, true) {
+        // With `OPT --dirbol` a label can't stand before these words.
+        if !self.syntax.directives_first && is_label_start(bytes, 0, true) {
             while bytes.get(start).is_some_and(|&b| is_label_char(b)) {
                 start += 1;
             }
