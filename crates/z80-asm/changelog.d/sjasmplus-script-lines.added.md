@@ -1,0 +1,1 @@
+- **SjASMPlus names in Lua scripts.** `Runner::read_define` gives a script the values of `__LINE__` and `__COUNTER__`, and `Runner::inject_at` numbers a line by where the script gave it. ([#219](https://github.com/lang198x/z80-asm/pull/219))
