@@ -152,8 +152,6 @@ fn savetap_writes_a_code_or_basic_block() {
         )),
         ["tap o.tap code x 32768 2", "tap b.tap basic y 1 2"]
     );
-    // SjASMPlus writes the whole machine here; this path does not yet.
-    assert!(saved(&format!("{ZX} savetap \"o.tap\"\n")).is_err());
 }
 
 #[test]

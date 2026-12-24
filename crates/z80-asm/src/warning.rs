@@ -104,6 +104,9 @@ pub enum Warning {
     /// A `SAVETRD` line to start at that is past 9999, or for a file that
     /// isn't BASIC, which is dropped. An assembler gives it.
     TrDosAutostart,
+    /// A `SAVETAP` of the whole machine whose system variables differ from
+    /// those SjASMPlus compares them with. An assembler gives it.
+    TapeLeavesOut,
     /// A `BPLIST` format SjASMPlus doesn't know, read as Unreal's. The text
     /// is what was written.
     BreakpointFormat(String),
@@ -340,6 +343,9 @@ impl Warning {
             Self::TrDosAutostart => "zx.trdimage_add_file: autostart value is BASIC program line \
                                      number (0..9999) (in lua use -1 otherwise)."
                 .to_owned(),
+            Self::TapeLeavesOut => {
+                "[SAVETAP] Tape file will not contain data from 0x5B00 to 0x5E00".to_owned()
+            }
             Self::BreakpointFormat(text) => format!(
                 "[BPLIST] invalid breakpoints file type (valid: \"unreal\", \"zesarux\", \"mame\", \
                  \"fuse\"): {text}"

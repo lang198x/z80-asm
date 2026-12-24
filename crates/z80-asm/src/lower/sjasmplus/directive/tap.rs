@@ -6,7 +6,7 @@ use asm198x_ir::{Operation, TapeKind};
 use super::super::super::expr::Problem;
 use super::super::super::{FileCommand, Item, Lowered, TapBlock, TapHeader};
 use super::super::warnings::fix_slashes;
-use super::{Lowering, label_only};
+use super::{Lowering, display_pieces, label_only};
 use crate::expand::sjasmplus::devices::Device;
 
 impl Lowering<'_> {
@@ -28,8 +28,40 @@ impl Lowering<'_> {
         })
     }
 
-    /// `SAVETAP "file",kind,…`. Without a kind it saves the whole machine
-    /// behind a loader, which is not lowered yet.
+    /// `SAVETAP "file"[,start]`, the whole machine behind a loader. `text` is
+    /// what follows the comma.
+    fn tape_machine(
+        &self,
+        label: Option<String>,
+        device: Option<&Device>,
+        name: String,
+        text: &str,
+    ) -> Result<Lowered, Problem> {
+        let start = match display_pieces(text).as_slice() {
+            [] | [""] => None,
+            [start] => Some(self.expression_text(start)?),
+            [first, ..] => {
+                return Err(self.problem(format!("Unexpected: {}", &text[first.len()..])));
+            }
+        };
+        if let Some(device) = device
+            && (!device.name.starts_with("ZXSPECTRUM") || device.is_next())
+        {
+            return Err(self.problem(format!(
+                "[SAVETAP snapshot] Device is not of ZX Spectrum type.: {}",
+                device.name
+            )));
+        }
+        let mut warned = Vec::new();
+        let name = fix_slashes(name, true, &mut warned);
+        Ok(Lowered {
+            warned,
+            file: Some(FileCommand::TapeMachine { name, start }),
+            ..label_only(label)
+        })
+    }
+
+    /// `SAVETAP "file",kind,…`, or without a kind the whole machine.
     pub(super) fn save_tap(
         &self,
         label: Option<String>,
@@ -52,6 +84,9 @@ impl Lowering<'_> {
         if text.starts_with(',') {
             return Err(self.problem("[SAVETAP] Syntax error. No parameters"));
         }
+        if text.is_empty() && !rest.is_empty() {
+            return Err(self.problem("[SAVETAP] Syntax error"));
+        }
         let end = text
             .find(|c: char| !c.is_ascii_alphanumeric() && c != '_')
             .unwrap_or(text.len());
@@ -64,11 +99,7 @@ impl Lowering<'_> {
             "BASIC" | "NUMBERS" | "CHARS" | "CODE" | "HEADLESS"
         ) && (kind == capitals || kind == capitals.to_ascii_lowercase());
         if !known || !rest.starts_with(',') {
-            return Err(Problem::not_yet(
-                self.directive,
-                "a `SAVETAP` of the whole machine is not lowered yet: only a block of kind BASIC, \
-                 CODE, NUMBERS, CHARS or HEADLESS is",
-            ));
+            return self.tape_machine(label, device, name, text);
         }
         let block = if capitals == "HEADLESS" {
             self.tap_headless(rest)?

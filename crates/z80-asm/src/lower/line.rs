@@ -314,6 +314,20 @@ pub enum FileCommand {
         /// What goes on it.
         block: TapBlock,
     },
+    /// `SAVETAP` with no kind of block: starts a ZX Spectrum tape file
+    /// afresh, with the device's memory on it as it stands at this line,
+    /// behind a loader. It leaves out $5B00 to $5DFF, and gives
+    /// [`Warning::TapeLeavesOut`] if the system variables there have changed.
+    ///
+    /// [`Warning::TapeLeavesOut`]: super::Warning::TapeLeavesOut
+    TapeMachine {
+        /// The tape file.
+        name: String,
+        /// Where the loader starts the program, cut to 16 bits but not
+        /// negative. `None` is the address `END` gives, and an error if it
+        /// gives none.
+        start: Option<Ir>,
+    },
     /// `SAVECDT`: writes a CPC tape file, or adds to one, from the device's
     /// memory as it stands at this line.
     CpcTape {

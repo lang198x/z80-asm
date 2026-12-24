@@ -40,6 +40,7 @@ fn commands(program: &str) -> (Vec<String>, Vec<Warning>) {
             | FileCommand::Tap { name, .. }
             | FileCommand::TrDos { disk: name, .. }
             | FileCommand::Breakpoints { name, .. }
+            | FileCommand::TapeMachine { name, .. }
             | FileCommand::CpcTape { name, .. } => format!("saved {name}"),
             FileCommand::Breakpoint { address, .. } => format!("stop {}", value(&address)),
         }));
