@@ -26,6 +26,7 @@ mod mmu;
 mod output;
 mod relocate;
 mod save;
+mod tap;
 mod trd;
 
 /// The most bytes, or values, one data line holds.
@@ -137,6 +138,9 @@ pub(crate) fn lower(
         // `dirEMPTYTRD` and `dirSAVETRD`.
         "EMPTYTRD" => return lowering.empty_trd(label),
         "SAVETRD" => return lowering.save_trd(label, device),
+        // `dirEMPTYTAP` and `dirSAVETAP`.
+        "EMPTYTAP" => return lowering.empty_tap(label),
+        "SAVETAP" => return lowering.save_tap(label, device),
         // `dirSAVECDT`.
         "SAVECDT" => return lowering.save_cdt(label, device),
         word @ ("OUTPUT" | "OUTEND" | "SIZE" | "FPOS" | "TAPOUT" | "TAPEND") => {
@@ -195,7 +199,7 @@ pub(crate) fn lower(
         "SAVECPR" if device.is_none_or(|device| device.name != "AMSTRADCPCPLUS") => {
             return Err(lowering.problem("[SAVECPR] is allowed only in AMSTRADCPCPLUS device mode"));
         }
-        "SAVEBIN" | "SAVETAP" | "SAVECPR" | "CSPECTMAP" | "LABELSLIST" => {
+        "SAVEBIN" | "SAVECPR" | "CSPECTMAP" | "LABELSLIST" => {
             let word = keyword.trim_start_matches('.');
             if device.is_none() {
                 return Err(lowering.problem(format!(
@@ -204,7 +208,6 @@ pub(crate) fn lower(
             }
             let op = match word {
                 "SAVEBIN" => lowering.save_bin()?,
-                "SAVETAP" => lowering.save_tap()?,
                 "SAVECPR" => lowering.save_cpr()?,
                 _ => lowering.symbol_map(word)?,
             };

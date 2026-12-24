@@ -152,14 +152,8 @@ fn savetap_writes_a_code_or_basic_block() {
         )),
         ["tap o.tap code x 32768 2", "tap b.tap basic y 1 2"]
     );
-    // SjASMPlus writes these too; this path does not yet.
-    for program in [
-        format!("{ZX} savetap \"o.tap\",NUMBERS,\"x\",$8000,2\n"),
-        format!("{ZX} savetap \"o.tap\"\n"),
-        format!("{ZX} savetap \"o.tap\",CODE,\"x\",$8000,2,$8000\n"),
-    ] {
-        assert!(saved(&program).is_err(), "{program}");
-    }
+    // SjASMPlus writes the whole machine here; this path does not yet.
+    assert!(saved(&format!("{ZX} savetap \"o.tap\"\n")).is_err());
 }
 
 #[test]

@@ -1,0 +1,1 @@
+- **SjASMPlus tapes.** `EMPTYTAP` is read, and so are the `NUMBERS`, `CHARS` and `HEADLESS` blocks of `SAVETAP` and the values after a block's length. Each gives the new `FileCommand::EmptyTap` or `FileCommand::Tap`. ([#221](https://github.com/lang198x/z80-asm/pull/221))

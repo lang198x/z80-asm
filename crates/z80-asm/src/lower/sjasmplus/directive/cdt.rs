@@ -129,7 +129,7 @@ impl Lowering<'_> {
 
     /// The values in `rest`, each after a comma: `least` or more, and no more
     /// than `most`.
-    fn cdt_values(
+    pub(super) fn cdt_values(
         &self,
         rest: &str,
         least: usize,
