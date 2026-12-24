@@ -854,7 +854,7 @@ pub fn line(
                 })
             }
             Some(Statement::Directive(d)) if profile.is_sjasmplus() => {
-                super::sjasmplus::directive::lower(
+                let lowered = super::sjasmplus::directive::lower(
                     &d,
                     label.clone(),
                     profile,
@@ -863,7 +863,15 @@ pub fn line(
                     line.device(),
                     line.defined_devices(),
                     binaries,
-                )
+                );
+                match lowered {
+                    // `DEFDEVICE` may make the device further down, so what
+                    // needs one is refused only in the last pass.
+                    Err(_) if line.device().is_none() && !known.last_pass() => {
+                        Ok(super::sjasmplus::directive::label_only(label.clone()))
+                    }
+                    lowered => lowered,
+                }
             }
             Some(Statement::Directive(d)) => {
                 directive::lower(&d, label.clone(), profile, known, binaries)
