@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- *(sjasmplus)* read ENCODING
+- **SjASMPlus `ENCODING`.** After `ENCODING "dos"`, text saved as Windows-1251 is changed to DOS-866, until `ENCODING "win"`. ([#238](https://github.com/lang198x/z80-asm/pull/238))
 
 ## [0.3.68](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.67...lang198x-z80-asm-v0.3.68) - 2026-12-24
 
