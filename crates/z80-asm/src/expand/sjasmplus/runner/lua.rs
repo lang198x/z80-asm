@@ -11,7 +11,7 @@
 //!   applies each line before the script goes on. A line that opens a block
 //!   it does not close, such as `IF` or `DUP`, is refused, as SjASMPlus
 //!   1.24.0 refuses it.
-//! - [`Runner::define_text`] and [`Runner::argument_text`] read a define
+//! - [`Runner::read_define`] and [`Runner::argument_text`] read a define
 //!   or a macro argument, and [`Runner::set_define`] sets a define.
 //! - [`Runner::calculate`] and [`Runner::label_value`] have the host evaluate
 //!   an expression or a label under the names in force, and
@@ -333,12 +333,19 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
     /// line. A line break in `text` is a blank, so what follows it is still
     /// part of the line. Take the line's expansion from [`next_line`](Self::next_line)
     /// until it returns `None`, applying each line, before the script goes
-    /// on.
+    /// on. The line is numbered as the script's first; use
+    /// [`inject_at`](Self::inject_at) to give the line it is made on.
     pub fn inject(&mut self, block: &LuaBlock, text: &str) {
+        self.inject_at(block, block.first_line, text);
+    }
+
+    /// As [`inject`](Self::inject), from line `line` of the script's file,
+    /// which `__LINE__` in `text` reads as.
+    pub fn inject_at(&mut self, block: &LuaBlock, line: u32, text: &str) {
         let text = text.replace(['\n', '\r'], " ");
         let raw = RawLine {
             raw: made(&text, block.site),
-            line: block.first_line,
+            line,
             size_tag: false,
             site: block.site,
             copy: false,
@@ -428,8 +435,22 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
         host.evaluate(&expr)
     }
 
-    /// The text of the define `name`, as `sj.get_define` reads it, or
-    /// `None` if there is none or it is a `DEFARRAY`.
+    /// The text of the define `name` for a script in `block`, as
+    /// `sj.get_define` reads it, or `None` if there is none or it is a
+    /// `DEFARRAY`. `__LINE__` is the line of the `ENDLUA`, which SjASMPlus
+    /// has read before the script runs, and each read of `__COUNTER__`
+    /// counts.
+    pub fn read_define(&mut self, block: &LuaBlock, name: &str) -> Option<String> {
+        match name {
+            "__LINE__" => self.locate(block.end).map(|at| at.line.to_string()),
+            "__COUNTER__" => Some(self.defines.count().to_string()),
+            _ => self.define_text(name),
+        }
+    }
+
+    /// The text of the define `name` as it is kept, or `None` if there is
+    /// none or it is a `DEFARRAY`. `__LINE__` and `__COUNTER__` have no text
+    /// of their own; [`read_define`](Self::read_define) gives their values.
     #[must_use]
     pub fn define_text(&self, name: &str) -> Option<String> {
         match self.defines.get(name)? {

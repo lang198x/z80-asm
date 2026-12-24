@@ -78,6 +78,13 @@ pub struct Defines {
 }
 
 impl Defines {
+    /// The next value `__COUNTER__` reads as.
+    pub(crate) fn count(&mut self) -> i64 {
+        let value = self.counter;
+        self.counter += 1;
+        value
+    }
+
     /// Defines `name`, replacing any value it had.
     pub(crate) fn set(&mut self, name: &str, value: Value) {
         self.longest = self.longest.max(name.len());
@@ -369,8 +376,7 @@ impl<E: FnMut(&str) -> Option<(i64, usize)>> Substituter<'_, E> {
     ) -> Found {
         match name {
             "__COUNTER__" => {
-                let value = self.defines.counter;
-                self.defines.counter += 1;
+                let value = self.defines.count();
                 return Found::Made(value.to_string());
             }
             "__LINE__" => return Found::Made(self.line.to_string()),

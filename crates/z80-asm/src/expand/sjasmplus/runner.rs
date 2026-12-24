@@ -1518,7 +1518,8 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
     }
 
     /// Sets `__FILE__` and `__INCLUDE_LEVEL__` for the innermost open file,
-    /// and `__BASE_FILE__` too at the `root`, as `OpenFile` does.
+    /// and `__BASE_FILE__` too at the `root`, as `OpenFile` does. A file is
+    /// named without its folder, as it is unless `--fullpath` asks for more.
     fn set_file_defines(&mut self, root: bool) {
         let Some(file) = self.reader.current() else {
             return;
@@ -1526,8 +1527,9 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
         let path = usize::try_from(file.get())
             .ok()
             .and_then(|index| self.reader.files().get(index))
-            .map(|file| file.path.clone())
-            .unwrap_or_default();
+            .and_then(|file| file.path.rsplit(['/', '\\']).next())
+            .unwrap_or_default()
+            .to_owned();
         let at = Span::new(TextId::File(file), TextRange::empty(TextSize::ZERO));
         let depth = self.reader.depth().to_string();
         self.defines.set("__FILE__", Value::Text(made(&path, at)));
