@@ -101,7 +101,7 @@ fn run_lua_with(text: &str, files: &[(&str, &str)], values: &[(&str, i64)]) -> L
                     continue;
                 }
                 "get" => {
-                    lines.push(format!("= {:?}", runner.define_text(rest)));
+                    lines.push(format!("= {:?}", runner.read_define(&block, rest)));
                     continue;
                 }
                 "arg" => {
@@ -261,6 +261,27 @@ fn a_given_line_cannot_open_a_block_for_later_lines() {
     let run = run_lua(" lua allpass\n pc dup 2\n pc db 1\n endlua\n nop\n");
     assert_eq!(run.problems.len(), 1, "{:?}", run.problems);
     assert_eq!(run.lines, ["lua AllPasses", "> db 1", "nop"]);
+}
+
+#[test]
+fn a_script_reads_the_line_of_its_endlua_and_counts() {
+    // Measured: `__LINE__` is the `ENDLUA` line however far above it is
+    // read, and each read of `__COUNTER__` counts, a line's own included.
+    let run = run_lua(
+        " db __COUNTER__\n lua allpass\nget __LINE__\nget __COUNTER__\nget __COUNTER__\n endlua\n \
+         db __COUNTER__, __LINE__\n",
+    );
+    assert_eq!(
+        run.lines,
+        [
+            "db 0",
+            "lua AllPasses",
+            "= Some(\"6\")",
+            "= Some(\"1\")",
+            "= Some(\"2\")",
+            "db 3, 7"
+        ]
+    );
 }
 
 #[test]

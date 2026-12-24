@@ -613,6 +613,15 @@ fn predefined_names_have_sjasmpluss_values() {
             "db main.asm, main.asm"
         ]
     );
+    // An included file is named without its folder too: `e/i.asm` was `i.asm`.
+    let run = run_files(
+        &[
+            ("main.asm", " include \"e/i.asm\"\n"),
+            ("e/i.asm", " db __FILE__\n"),
+        ],
+        &mut TestHost::default(),
+    );
+    assert_eq!(run.lines, ["db i.asm"]);
     assert_eq!(lines(" nop\n db __LINE__\n"), ["nop", "db 2"]);
 }
 
