@@ -1114,10 +1114,7 @@ pub fn line(
                     _ => label.as_ref(),
                 };
                 lowered.warned.extend(keyword(defined));
-                let comment = line.comment().unwrap_or_default();
-                lowered
-                    .warned
-                    .retain(|warning| !crate::warning::silenced(warning, comment));
+                lowered.warned.retain(|warning| !line.silences(warning));
             }
             lowered
         })

@@ -69,17 +69,21 @@ pub(crate) fn quoted(line: &Line, profile: &Profile) -> Vec<Warning> {
             continue;
         }
         if token.kind() == kinds::NUMBER && token.parent().kind() == kinds::LITERAL {
-            if let (_, Some(fraction)) = split_fraction(token.text(), &profile.lexical)
-                && fraction
-                    .chars()
-                    .any(|c| c.is_ascii_alphanumeric() && c != '0')
-            {
+            if let (_, Some(fraction)) = split_fraction(token.text(), &profile.lexical) {
                 // `%1.1` is quoted from its `%`.
                 let first = match index.checked_sub(1) {
                     Some(before) if tokens[before].parent() == token.parent() => before,
                     _ => index,
                 };
-                warnings.push(Warning::DecimalPart(code_from(&tokens[first..], 0)));
+                let code = code_from(&tokens[first..], 0);
+                let zero = !fraction
+                    .chars()
+                    .any(|c| c.is_ascii_alphanumeric() && c != '0');
+                warnings.push(if zero {
+                    Warning::ZeroDecimalPart(code)
+                } else {
+                    Warning::DecimalPart(code)
+                });
             }
             continue;
         }

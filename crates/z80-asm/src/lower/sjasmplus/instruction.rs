@@ -51,7 +51,7 @@ pub(crate) fn lower(
     };
     let mut operands = written
         .iter()
-        .map(|operand| lowering.as_read(&mnemonic, &names_apart(operand)))
+        .map(|operand| lowering.as_read(&mnemonic, &names_apart(operand, syntax.any_case)))
         .collect::<Result<Vec<_>, _>>()?;
     bracket_ports(&mnemonic, &mut operands);
     if matches!(mnemonic.as_str(), "in" | "out") && operands.iter().any(|o| o.starts_with('[')) {
@@ -76,6 +76,7 @@ pub(crate) fn lower(
     }
     for (group_mnemonic, mut group) in split {
         lowering.byte_first(&group_mnemonic, &mut group, &mut warned);
+        warned.extend(lowering.low_memory(&group_mnemonic, &group));
         if let Some(built) = lowering.out_zero(&group_mnemonic, &group, &mut warned)? {
             real.push(Step::Built(built));
             continue;
@@ -592,6 +593,30 @@ impl Lowering<'_> {
         *first = (value & 0xFF).to_string();
     }
 
+    /// The warning `checkLowMemory` gives for an `ld` that reads an address
+    /// written in parentheses and below 256: `ld a,(5)`. Square brackets
+    /// give none, and neither does a store.
+    fn low_memory(&self, mnemonic: &str, operands: &[String]) -> Option<Warning> {
+        let ("ld", [to, from]) = (mnemonic, operands) else {
+            return None;
+        };
+        let loads = match kind(to) {
+            Kind::Byte => to.eq_ignore_ascii_case("a"),
+            Kind::Pair(pair) => pair != "af",
+            _ => false,
+        };
+        if !loads || !from.starts_with('(') || kind(from) != Kind::Other {
+            return None;
+        }
+        let address = self
+            .value(enclosed(from)?)
+            .ok()?
+            .eval_with(&|name| self.known.value(name), self.known.pc(), 0)
+            .ok()?;
+        let [low, high, ..] = address.to_le_bytes();
+        (high == 0).then_some(Warning::LowMemory(low))
+    }
+
     /// The value of the expression `text`, with SjASMPlus's meaning.
     fn value(&self, text: &str) -> Result<Ir, Problem> {
         self.read(text, false)
@@ -666,7 +691,9 @@ impl Lowering<'_> {
 /// `operand` with a name that only looks like a register or a condition kept
 /// from being read as one. SjASMPlus takes those all in capitals or all in
 /// small letters, so `Hl` is a label: `ld a,(Hl)` becomes `ld a,(0+Hl)`.
-fn names_apart(operand: &str) -> String {
+/// With `any_case`, which `OPT --syntax=i` sets, `Hl` is the register, but
+/// `Nz` is still no condition.
+fn names_apart(operand: &str, any_case: bool) -> String {
     let start = operand
         .find(|c: char| !matches!(c, '(' | '[') && !c.is_whitespace())
         .unwrap_or(operand.len());
@@ -677,7 +704,10 @@ fn names_apart(operand: &str) -> String {
     let word = &rest[..end];
     let mixed = word.contains(|c: char| c.is_ascii_uppercase())
         && word.contains(|c: char| c.is_ascii_lowercase());
-    if mixed && is_reserved(&word.to_ascii_lowercase()) {
+    let lower = word.to_ascii_lowercase();
+    if mixed && any_case && is_reserved(&lower) && !is_condition(&lower) {
+        format!("{open}{lower}{}", &rest[end..])
+    } else if mixed && is_reserved(&lower) {
         format!("{open}0+{rest}")
     } else {
         operand.to_owned()

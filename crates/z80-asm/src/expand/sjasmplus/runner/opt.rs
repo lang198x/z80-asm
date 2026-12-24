@@ -7,14 +7,16 @@
 //! - Then options, each starting `-`: `--syntax=` letters, `--reversepop`,
 //!   `--nofakes`, `--dirbol`, `--zxnext`, `-W` and `--cleanonerror`. Each
 //!   adds to the options in force. Anything else is refused.
+//! - `-W` turns named warnings on and off for the rest of the program and
+//!   its later passes; only `fake` follows `push`, `pop` and `reset`.
 //! - The lines after the `OPT` read with the options it set, until another
 //!   changes them; each pass starts from the defaults.
 
-use lang198x_syntax::DiagnosticKind;
+use lang198x_syntax::{DiagnosticKind, Span};
 
 use super::super::words::{is_blank, skip_blanks, word_at};
 use super::{Parsed, Runner};
-use crate::warning::Warning;
+use crate::warning::{Warning, WarningSwitches};
 
 /// The listing commands, which change no bytes.
 const LISTING: [&str; 5] = ["listoff", "liston", "listall", "listact", "listmc"];
@@ -22,6 +24,11 @@ const LISTING: [&str; 5] = ["listoff", "liston", "listall", "listact", "listmc"]
 impl<L: FnMut(&str) -> Option<String>> Runner<L> {
     /// Runs an `OPT` line.
     pub(super) fn opt(&mut self, parsed: &Parsed) {
+        self.options(parsed);
+        self.profile.grammar.mixed_statements = self.syntax.any_case;
+    }
+
+    fn options(&mut self, parsed: &Parsed) {
         let bytes = parsed.text.bytes();
         let site = self.whole(parsed);
         let mut at = parsed.keyword_end.unwrap_or(bytes.len());
@@ -77,6 +84,10 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             if option.is_empty() {
                 continue;
             }
+            if let Some(name) = option.strip_prefix("-W") {
+                self.switch_warning(name, site, parsed);
+                continue;
+            }
             if let Err((kind, message)) = self.option(option) {
                 self.report_as(kind, site, message);
                 return;
@@ -84,15 +95,34 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
         }
     }
 
+    /// Applies `-Wname` or `-Wno-name`, as `CliWoption` does. `fake` is one
+    /// of the syntax options, so `push`, `pop` and `reset` cover it alone.
+    fn switch_warning(&mut self, name: &str, site: Span, parsed: &Parsed) {
+        if name.is_empty() {
+            let line = parsed.text.text().trim();
+            self.report(site, format!("no argument after -W: {line}"));
+            return;
+        }
+        let (name, on) = name
+            .strip_prefix("no-")
+            .map_or((name, true), |name| (name, false));
+        match name {
+            "all" => {
+                self.switches = WarningSwitches::every(on);
+                self.syntax.fake_warning = on;
+            }
+            "fake" => self.syntax.fake_warning = on,
+            _ => {
+                if !self.switches.set(name, on) {
+                    self.warn(Some(site), Warning::UnknownSwitch(name.to_owned()));
+                }
+            }
+        }
+    }
+
     /// Applies one option, as `COptionsParser::GetOptions` does with only
     /// the syntax options allowed.
     fn option(&mut self, option: &str) -> Result<(), (DiagnosticKind, String)> {
-        let not_yet = |what: &str| {
-            Err((
-                DiagnosticKind::Unsupported,
-                format!("`OPT {what}` is not supported yet"),
-            ))
-        };
         let failed = || {
             Err((
                 DiagnosticKind::Invalid,
@@ -104,8 +134,6 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
         };
         let (name, value) = match rest.strip_prefix('-') {
             Some(long) => long.split_once('=').unwrap_or((long, "")),
-            // `-Wname`: a single letter, then its value.
-            None if rest.starts_with('W') => return not_yet(option),
             None => return failed(),
         };
         match name {
@@ -153,12 +181,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             'M' => syntax.m_memory = true,
             'w' => syntax.warnings_as_errors = true,
             's' => syntax.whole_names = true,
-            'i' => {
-                return Err((
-                    DiagnosticKind::Unsupported,
-                    format!("`OPT --syntax={letter}` is not supported yet"),
-                ));
-            }
+            'i' => syntax.any_case = true,
             'l' | 'L' => {
                 return Err((
                     DiagnosticKind::Invalid,

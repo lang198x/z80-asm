@@ -456,6 +456,9 @@ pub(crate) struct Grammar {
     /// Which spellings of a keyword count: mnemonics, directives, registers,
     /// conditions and word operators.
     pub(crate) keyword_case: KeywordCase,
+    /// Whether mnemonics and directives count in any case whatever
+    /// `keyword_case` says, as under SjASMPlus's `OPT --syntax=i`.
+    pub(crate) mixed_statements: bool,
     /// Whether every directive may also be written with a leading dot, as
     /// `.db` for `db`.
     pub(crate) dotted_directives: bool,
@@ -866,6 +869,15 @@ impl Grammar {
             }
     }
 
+    /// Whether `word` is `keyword`, a mnemonic or directive, in a mixed case
+    /// that counts. SjASMPlus reads the words after a label, and those that
+    /// end a block it is skipping or keeping, without its `getinstr`, so
+    /// they count in one case or the other only.
+    fn spells_mixed(&self, keyword: &str, word: &str) -> bool {
+        const APART: [&str; 6] = ["EQU", "DEFL", "ELSE", "ELSEIF", "ENDIF", "ENDM"];
+        self.mixed_statements && keyword.eq_ignore_ascii_case(word) && !APART.contains(&keyword)
+    }
+
     /// The directive named `word`, in a spelling that counts. Where the
     /// dialect allows it, a leading dot is not part of the name.
     pub(crate) fn directive(&self, word: &str) -> Option<Directive> {
@@ -875,7 +887,7 @@ impl Grammar {
         };
         self.directives
             .iter()
-            .find(|d| self.spells(d.name, name))
+            .find(|d| self.spells(d.name, name) || self.spells_mixed(d.name, name))
             .copied()
     }
 
@@ -886,7 +898,7 @@ impl Grammar {
         self.mnemonics
             .iter()
             .chain(z80n)
-            .any(|m| self.spells(m, word))
+            .any(|m| self.spells(m, word) || self.spells_mixed(m, word))
     }
 
     /// Whether `word` starts a statement: a mnemonic or a directive.
@@ -1022,6 +1034,7 @@ impl Profile {
             name_ignores: Some('$'),
             names_ignore_case: false,
             keyword_case: KeywordCase::Any,
+            mixed_statements: false,
             dotted_directives: false,
             // PasmoNext reserves the Z80N mnemonics whatever the target.
             z80n_mnemonics: &[],
@@ -1151,6 +1164,7 @@ impl Profile {
             name_ignores: None,
             names_ignore_case: false,
             keyword_case: KeywordCase::LowerOrUpper,
+            mixed_statements: false,
             dotted_directives: true,
             z80n_mnemonics: SJASMPLUS_Z80N_MNEMONICS,
             z80n: false,

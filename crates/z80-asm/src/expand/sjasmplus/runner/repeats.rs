@@ -32,6 +32,7 @@ use std::rc::Rc;
 
 use lang198x_syntax::{DiagnosticKind, Span};
 
+use super::super::Syntax;
 use super::super::args::comma;
 use super::super::words::{identifier, is_label_char, skip_blanks};
 use super::macros::BodyLine;
@@ -124,8 +125,11 @@ enum Word {
 /// for it: after any label at the start of the line, the first word, read
 /// as `getinstr` reads it. With `directives_first`, which `OPT --dirbol`
 /// sets, the word may be in column 0 itself.
-fn repeat_word(bytes: &[u8], directives_first: bool) -> Option<Word> {
-    if directives_first && let Some(word) = repeat_word_at(bytes, 0) {
+fn repeat_word(bytes: &[u8], syntax: Syntax) -> Option<Word> {
+    let any_case = syntax.any_case;
+    if syntax.directives_first
+        && let Some(word) = repeat_word_at(bytes, 0, any_case)
+    {
         return Some(word);
     }
     let mut at = 0;
@@ -137,11 +141,12 @@ fn repeat_word(bytes: &[u8], directives_first: bool) -> Option<Word> {
             at += 1;
         }
     }
-    repeat_word_at(bytes, at)
+    repeat_word_at(bytes, at, any_case)
 }
 
-/// The repeat word after any blanks from `at`.
-fn repeat_word_at(bytes: &[u8], at: usize) -> Option<Word> {
+/// The repeat word after any blanks from `at`, in a mixed case only if
+/// `any_case`.
+fn repeat_word_at(bytes: &[u8], at: usize, any_case: bool) -> Option<Word> {
     let start = skip_blanks(bytes, at);
     let first = *bytes.get(start)?;
     if !first.is_ascii_alphabetic() && first != b'.' {
@@ -159,7 +164,7 @@ fn repeat_word_at(bytes: &[u8], at: usize) -> Option<Word> {
     let word = &bytes[start..end];
     let word = word.strip_prefix(b".").unwrap_or(word);
     let lower = word.to_ascii_lowercase();
-    if word != lower.as_slice() && word != lower.to_ascii_uppercase().as_slice() {
+    if !any_case && word != lower.as_slice() && word != lower.to_ascii_uppercase().as_slice() {
         return None;
     }
     match lower.as_slice() {
@@ -298,7 +303,7 @@ impl<L: FnMut(&str) -> Option<String>> Runner<L> {
             return;
         };
         let mut nested_endm = false;
-        match repeat_word(raw.raw.bytes(), self.syntax.directives_first) {
+        match repeat_word(raw.raw.bytes(), self.syntax) {
             Some(Word::Opens) => collecting.level += 1,
             // SjASMPlus warns of each `ENDM` that closes a repeat as the
             // body is read, nested ones included, and again whenever a
