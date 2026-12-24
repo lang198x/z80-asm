@@ -11,11 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- *(sjasmplus)* lower SAVETAP of the whole machine
+- **SjASMPlus `SAVETAP` of the whole machine.** With no kind of block, `SAVETAP "file"[,start]` lowers to `FileCommand::TapeMachine`. It was refused. ([#229](https://github.com/lang198x/z80-asm/pull/229))
 
 ### Fixed
 
-- *(sjasmplus)* keep local names under the label before a ! one
+- **SjASMPlus labels after `!`.** `!name:` no longer becomes the label that later `.local` names go under, and `!name MACRO` is refused. `ast::Label::is_quiet` says whether the `!` is there. ([#230](https://github.com/lang198x/z80-asm/pull/230))
 
 ## [0.3.65](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.64...lang198x-z80-asm-v0.3.65) - 2026-12-24
 
