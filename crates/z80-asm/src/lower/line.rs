@@ -322,6 +322,41 @@ pub enum FileCommand {
         /// What goes on it.
         tape: CpcTape,
     },
+    /// `BPLIST`: names the file every breakpoint in the program is listed
+    /// in, those above this line too. SjASMPlus opens it on its second pass,
+    /// and refuses a second.
+    Breakpoints {
+        /// The file.
+        name: String,
+        /// Whose breakpoints it holds.
+        format: BreakpointFormat,
+    },
+    /// `SETBREAKPOINT`: lists a breakpoint, on the last pass. With no file
+    /// to list it in it gives [`Warning::NoBreakpointFile`].
+    ///
+    /// [`Warning::NoBreakpointFile`]: super::Warning::NoBreakpointFile
+    Breakpoint {
+        /// Where it is, cut to 16 bits with a warning.
+        address: Ir,
+        /// When it stops, in the emulator's own words, which only MAME's
+        /// and Fuse's files hold.
+        condition: Option<String>,
+    },
+}
+
+/// The emulator a [`FileCommand::Breakpoints`] file is for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[non_exhaustive]
+pub enum BreakpointFormat {
+    /// Unreal Speccy.
+    #[default]
+    Unreal,
+    /// ZEsarUX.
+    Zesarux,
+    /// MAME.
+    Mame,
+    /// Fuse.
+    Fuse,
 }
 
 /// A file's name in a TR-DOS directory.

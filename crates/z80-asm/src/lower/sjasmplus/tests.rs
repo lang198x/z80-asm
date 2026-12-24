@@ -765,6 +765,7 @@ fn org_cuts_an_address_to_16_bits_with_a_warning() {
     assert_eq!(warned(" org $ffff"), Ok(Vec::new()));
 }
 
+mod breakpoints;
 mod cdt;
 mod device;
 mod jumps;

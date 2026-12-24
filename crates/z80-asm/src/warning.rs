@@ -104,6 +104,12 @@ pub enum Warning {
     /// A `SAVETRD` line to start at that is past 9999, or for a file that
     /// isn't BASIC, which is dropped. An assembler gives it.
     TrDosAutostart,
+    /// A `BPLIST` format SjASMPlus doesn't know, read as Unreal's. The text
+    /// is what was written.
+    BreakpointFormat(String),
+    /// A `SETBREAKPOINT` in a program with no `BPLIST`: `[bpfile]`. An
+    /// assembler gives it.
+    NoBreakpointFile,
     /// A `SAVEDEV` of 0 bytes, which writes no file.
     SavesNothing,
     /// A SjASMPlus `ORG address,page` whose page goes in a slot that does
@@ -237,6 +243,7 @@ impl Warning {
             Self::RelocationDiverts => Some("reldiverts"),
             Self::RelocationUnstable => Some("relunstable"),
             Self::RelocatedAlign => Some("relalign"),
+            Self::NoBreakpointFile => Some("bpfile"),
             Self::SnapshotOverwrites => Some("sna48"),
             Self::SnapshotPartial(_) => Some("sna128"),
             Self::TrDosExtension(_) => Some("trdext"),
@@ -333,6 +340,11 @@ impl Warning {
             Self::TrDosAutostart => "zx.trdimage_add_file: autostart value is BASIC program line \
                                      number (0..9999) (in lua use -1 otherwise)."
                 .to_owned(),
+            Self::BreakpointFormat(text) => format!(
+                "[BPLIST] invalid breakpoints file type (valid: \"unreal\", \"zesarux\", \"mame\", \
+                 \"fuse\"): {text}"
+            ),
+            Self::NoBreakpointFile => "breakpoints file was not specified".to_owned(),
             Self::SavesNothing => "[SAVEDEV] zero length requested".to_owned(),
             Self::CpcSnapshotStart => "[SAVECPCSNA] Start address was also defined by END, \
                                        SAVECPCSNA argument used instead"
