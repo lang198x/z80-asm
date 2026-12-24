@@ -159,7 +159,7 @@ pub enum PastSlot {
 /// What a line does with the files SjASMPlus writes bytes to as it
 /// assembles them. Each byte goes to the open output file and the open tape
 /// block, whatever its address; an `ORG` writes nothing.
-#[derive(Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum FileCommand {
     /// `OUTPUT`: closes the open file and opens this one.
@@ -201,6 +201,41 @@ pub enum FileCommand {
         /// `END` gives, which may be on a later line. Its low 16 bits
         /// count, and a negative one is an error.
         start: Option<Ir>,
+    },
+    /// `SAVEDEV`: writes a span of the device's memory as it stands at this
+    /// line, counted through its pages in order, whichever are mapped in.
+    ///
+    /// The page has to exist, and the span to lie inside the device. A
+    /// length of 0 writes no file, with [`Warning::SavesNothing`].
+    ///
+    /// [`Warning::SavesNothing`]: super::Warning::SavesNothing
+    Pages {
+        /// The file.
+        name: String,
+        /// The page `offset` counts from.
+        page: Ir,
+        /// Where the span starts. It may be negative, or past the page.
+        offset: Ir,
+        /// How many bytes to write.
+        length: Ir,
+    },
+    /// `SAVE3DOS`: writes a span of the 64K the CPU sees, as it stands at
+    /// this line, as a +3DOS file.
+    Plus3Dos {
+        /// The file.
+        name: String,
+        /// Where the span starts.
+        start: Ir,
+        /// How many bytes to write: 1 or more, and none past $FFFF.
+        length: Ir,
+        /// What +3 BASIC takes the file to be: 0 for a program, 1 or 2 for
+        /// an array of numbers or characters, and 3, the default, for CODE.
+        file_type: Option<Ir>,
+        /// The header's first parameter. `None` or -1 is $8000 for a
+        /// program, `start` for CODE and $FFFF for an array.
+        param1: Option<Ir>,
+        /// The header's second parameter. `None` or -1 is `length`.
+        param2: Option<Ir>,
     },
 }
 

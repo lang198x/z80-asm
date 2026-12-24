@@ -5,7 +5,7 @@ use super::*;
 use crate::lower::{FileCommand, Lowered, Warning};
 
 /// What the last line of `program` lowers to, or the first refusal.
-fn lowers(program: &str) -> Result<Lowered, String> {
+pub(super) fn lowers(program: &str) -> Result<Lowered, String> {
     let profile = Profile::SJASMPLUS_1_24_0;
     let mut runner = Runner::new(
         "main.asm",
