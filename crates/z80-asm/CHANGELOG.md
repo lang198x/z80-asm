@@ -11,8 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- *(sjasmplus)* read BINARY and INSERT
-- *(sjasmplus)* read SAVEHOB and INCTRD
+- **SjASMPlus `INCTRD`.** It includes a file from a TR-DOS disk. An assembler finds the file through `Known::trdos_file`; without it `INCTRD` is refused. ([#236](https://github.com/lang198x/z80-asm/pull/236))
+- **SjASMPlus `SAVEHOB`.** `FileCommand::Hobeta` tells an assembler to write a TR-DOS file with its header. ([#236](https://github.com/lang198x/z80-asm/pull/236))
+- **SjASMPlus `BINARY` and `INSERT`.** Both are other names for `INCBIN`. ([#236](https://github.com/lang198x/z80-asm/pull/236))
 
 ## [0.3.67](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.66...lang198x-z80-asm-v0.3.67) - 2026-12-24
 

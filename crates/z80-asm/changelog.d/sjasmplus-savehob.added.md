@@ -1,1 +1,0 @@
-- **SjASMPlus `SAVEHOB`.** `FileCommand::Hobeta` tells an assembler to write a TR-DOS file with its header. ([#236](https://github.com/lang198x/z80-asm/pull/236))
