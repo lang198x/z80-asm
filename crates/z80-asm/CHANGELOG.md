@@ -11,8 +11,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- *(sjasmplus)* lower the R800's mulub and muluw
-- *(sjasmplus)* read OPT's warning switches and any-case option
+- **SjASMPlus's `OPT --syntax=i`.** Instructions, directives and registers
+  then count in any mix of capitals and small letters, such as `Ld Hl,5`. As
+  in SjASMPlus, conditions, operators, `EQU` and the words that end an `IF` or
+  a `MACRO` still need one case or the other
+  ([#246](https://github.com/lang198x/z80-asm/pull/246)).
+- **SjASMPlus's warning switches.** `OPT -Wno-out0` turns a named warning
+  off, `-Wout0` turns it back on, and `-Wall` and `-Wno-all` set them all,
+  including the two that start off: `rdlow`, for `ld a,(5)`, and `decimalz`,
+  for `1.0`. SjASMPlus keeps them from pass to pass, so an assembler reads
+  `Runner::warning_switches` after each pass and gives it to the next
+  ([#246](https://github.com/lang198x/z80-asm/pull/246)).
+- **The R800's multiplies in SjASMPlus source.** `mulub a,b` and
+  `muluw hl,bc`, which the MSX turbo R's processor has, are now lowered. They
+  were recognised but always refused
+  ([#246](https://github.com/lang198x/z80-asm/pull/246)).
 
 ## [0.3.72](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.71...lang198x-z80-asm-v0.3.72) - 2026-12-24
 
