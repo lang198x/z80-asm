@@ -11,7 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- *(sjasmplus)* take OPT --dirbol and --syntax=s
+- **SjASMPlus `OPT --dirbol`.** Directives may start in column 0, except `END`, which stays a label there. ([#225](https://github.com/lang198x/z80-asm/pull/225))
+- **SjASMPlus `OPT --syntax=s`.** Defines and macro arguments replace only whole names, not the parts between underscores. ([#225](https://github.com/lang198x/z80-asm/pull/225))
 
 ## [0.3.63](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.62...lang198x-z80-asm-v0.3.63) - 2026-12-24
 
