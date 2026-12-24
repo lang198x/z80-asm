@@ -1,2 +1,0 @@
-- **SjASMPlus `OPT --dirbol`.** Directives may start in column 0, except `END`, which stays a label there. ([#225](https://github.com/lang198x/z80-asm/pull/225))
-- **SjASMPlus `OPT --syntax=s`.** Defines and macro arguments replace only whole names, not the parts between underscores. ([#225](https://github.com/lang198x/z80-asm/pull/225))
