@@ -11,7 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- *(sjasmplus)* read source that is not UTF-8
+- **SjASMPlus source that is not UTF-8.** `expand::sjasmplus::source` reads a
+  file in Latin-1 or a code page as SjASMPlus does: each byte in a string stays
+  the byte that was in the file. A file in UTF-16 or UTF-32 is refused with
+  SjASMPlus's message ([#205](https://github.com/lang198x/z80-asm/pull/205)).
 
 ## [0.3.53](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.52...lang198x-z80-asm-v0.3.53) - 2026-12-23
 
