@@ -76,6 +76,10 @@ pub struct Lowered {
     /// The statements, by number, that hold a structure member's default
     /// and how it moved with the block the structure was defined in.
     pub moving: Vec<(usize, Moved)>,
+    /// The statements, by number, after which the address goes back to 16
+    /// bits, `$10000` to 0: a SjASMPlus block with no bytes left to fill, as
+    /// in `ds 0` or `ds 1,5`.
+    pub wraps: Vec<usize>,
 }
 
 /// What a SjASMPlus relocation directive does.
@@ -742,6 +746,7 @@ impl Lowered {
             fixed: Vec::new(),
             displaces: None,
             moving: Vec::new(),
+            wraps: Vec::new(),
         }
     }
 }
@@ -952,6 +957,7 @@ pub fn line(
         fixed: Vec::new(),
         displaces: None,
         moving: Vec::new(),
+        wraps: Vec::new(),
     };
     // SjASMPlus warns of a label named as an operator word.
     let keyword = |name: Option<&String>| {
