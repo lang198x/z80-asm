@@ -66,6 +66,51 @@ fn a_negative_block_moves_the_address_back() {
     assert!(warnings.contains(&back.to_owned()), "{warnings:?}");
 }
 
+/// The statements `source`, one line, says the address wraps after.
+fn wraps(source: &str) -> Vec<usize> {
+    let profile = Profile::SJASMPLUS_1_24_0;
+    let mut runner = Runner::new(
+        "main.asm",
+        source,
+        Vec::new(),
+        |_: &str| None,
+        profile,
+        Defines::default(),
+    )
+    .expect("source small enough to read");
+    let active = runner.next_line(&mut Plain).expect("a line");
+    line(&active, &profile, Cpu::Z80, &Nothing, &mut |_| None)
+        .expect("it lowers")
+        .wraps
+}
+
+#[test]
+fn a_block_with_nothing_left_to_fill_wraps_the_address() {
+    // Measured from $FFFF: `assert $==0` holds after each of the first, and
+    // `assert $==$10000` after `ds 1`.
+    for source in ["ds 0", "block 0,1", "ds 1,5", "ds 2,1,2", "ds 2,1,2,3"] {
+        assert_eq!(wraps(&format!(" {source}\n")), [0], "{source}");
+    }
+    for source in ["ds 1", "ds 2,5", "ds -1", "db 1", "align 2"] {
+        assert_eq!(wraps(&format!(" {source}\n")), [0; 0], "{source}");
+    }
+}
+
+#[test]
+fn an_at_sign_keeps_equ_and_defl_from_being_read() {
+    for (source, rest) in [
+        ("x @equ 5", "equ 5"),
+        ("x: @EQU  5", "EQU  5"),
+        ("x @defl 5", "defl 5"),
+        ("x @.equ 5", ".equ 5"),
+    ] {
+        refuses(
+            &format!("{source}\n"),
+            &format!("Unrecognized instruction: {rest}"),
+        );
+    }
+}
+
 #[test]
 fn opt_turns_the_next_on_and_off() {
     assert_eq!(hex(" opt --zxnext\n nextreg 7,2\n"), "ed910702");

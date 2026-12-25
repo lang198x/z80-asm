@@ -155,12 +155,16 @@ pub(crate) fn instance(
         return Err(Problem::at(line, message));
     }
     let mut moving = Vec::new();
+    let mut wraps = Vec::new();
     for member in filled.members {
         let op = match member {
             Filled::Block { len, fill } => {
-                let Some(len) = usize::try_from(len).ok().filter(|&len| len > 0) else {
+                let Ok(len) = usize::try_from(len) else {
                     continue;
                 };
+                if len == 0 {
+                    wraps.push(items.len());
+                }
                 match fill {
                     Some(fill) => Operation::Bytes(vec![Ir::Num(i64::from(fill)); len]),
                     // A device's memory keeps what was there.
@@ -192,6 +196,7 @@ pub(crate) fn instance(
     Ok(Lowered {
         warned,
         moving,
+        wraps,
         ..Lowered::of(items)
     })
 }

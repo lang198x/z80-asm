@@ -57,6 +57,7 @@ pub(crate) fn lower(
     };
     let mut warned = Vec::new();
     let mut fixed = Vec::new();
+    let mut wraps = Vec::new();
     let op = match keyword.trim_start_matches('.') {
         // `dirBYTE`, `dirDC` and `dirDZ`, through `getBytesWithCheck`.
         "DB" | "DEFB" | "DM" | "DEFM" | "BYTE" => lowering.bytes(0, Ending::None)?,
@@ -79,7 +80,7 @@ pub(crate) fn lower(
         "DS" | "DEFS" | "BLOCK" => match lowering.block(&mut warned)? {
             // A negative one moves the address back, and its label takes
             // the address before it.
-            back @ Operation::Org(_) => {
+            (back @ Operation::Org(_), _) => {
                 let mut lowered = label_only(label);
                 lowered.items.push(Item {
                     label: None,
@@ -87,7 +88,10 @@ pub(crate) fn lower(
                 });
                 return Ok(Lowered { warned, ..lowered });
             }
-            bytes => bytes,
+            (bytes, unfilled) => {
+                wraps.extend(unfilled.then_some(0));
+                bytes
+            }
         },
         // `dirDH` and `dirDG`.
         "DH" | "DEFH" | "HEX" => lowering.hex()?,
@@ -161,6 +165,20 @@ pub(crate) fn lower(
         }
         // `dirORG`: the line's label takes the address before it.
         "ORG" => return lowering.org(label, device),
+        // `@` before either keeps it from being read as part of the label,
+        // and it is no directive of its own.
+        "EQU" | "DEFL"
+            if directive
+                .keyword()
+                .is_some_and(|w| w.text().starts_with('@')) =>
+        {
+            let word = directive.keyword().map(|w| w.text()[1..].to_owned());
+            return Err(lowering.problem(format!(
+                "Unrecognized instruction: {}{}",
+                word.unwrap_or_default(),
+                lowering.text_after_keyword().trim_end()
+            )));
+        }
         // `EQU` defines a name once; `DEFL` and `=` again and again.
         "EQU" | "DEFL" | "=" => return lowering.assignment(keyword.trim_start_matches('.'), label),
         // `dirALIGN`.
@@ -253,6 +271,7 @@ pub(crate) fn lower(
     Ok(Lowered {
         warned,
         fixed,
+        wraps,
         ..Lowered::of(vec![Item {
             label,
             op: Some(op),
@@ -763,8 +782,9 @@ impl Lowering<'_> {
 
     /// `dirBLOCK`: a count, needed as the line is read, then bytes as
     /// `DB` reads them; the last byte fills the rest. Bytes past the count
-    /// are dropped, with SjASMPlus's warning.
-    fn block(&self, warned: &mut Vec<Warning>) -> Result<Operation, Problem> {
+    /// are dropped, with SjASMPlus's warning. Also gives whether no byte
+    /// was left to fill, for which `EmitBlock` cuts the address to 16 bits.
+    fn block(&self, warned: &mut Vec<Warning>) -> Result<(Operation, bool), Problem> {
         self.every_operand()?;
         let (count, init) = self
             .operands
@@ -779,7 +799,7 @@ impl Lowering<'_> {
                 warned.push(Warning::NegativeBlockFill(count));
             }
             let pc = self.known.pc().unwrap_or(0);
-            return Ok(Operation::Org(Ir::Num((pc + count) & 0xFFFF)));
+            return Ok((Operation::Org(Ir::Num((pc + count) & 0xFFFF)), false));
         }
         let count = usize::try_from(count).unwrap_or(usize::MAX);
         if self.known.most_bytes().is_some_and(|most| count > most) {
@@ -794,9 +814,10 @@ impl Lowering<'_> {
             warned.push(Warning::ShortBlock(count));
             bytes.truncate(count);
         }
+        let unfilled = bytes.len() == count;
         let fill = bytes.last().cloned().map_or(Ir::Num(0), low_byte);
         bytes.resize(count, fill);
-        Ok(Operation::Bytes(bytes))
+        Ok((Operation::Bytes(bytes), unfilled))
     }
 
     /// `GetBytesHexaText`: pairs of hex digits, in quotes or not, with
