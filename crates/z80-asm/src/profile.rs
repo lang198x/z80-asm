@@ -1337,6 +1337,15 @@ impl fmt::Debug for Profile {
     }
 }
 
+/// Whether PasmoNext's `parseADDADCSBCHL` reads `mnemonic` with `dest` first.
+pub(crate) fn adds_to_pair(mnemonic: &str, dest: &str) -> bool {
+    match mnemonic {
+        "ADD" => matches!(dest, "HL" | "IX" | "IY"),
+        "ADC" | "SBC" => dest == "HL",
+        _ => false,
+    }
+}
+
 /// `name` with each `ignored` character stripped as PasmoNext 0.1.3's
 /// `stripdollar` strips it: `str.erase (1, n)` for the one at `n`, which
 /// takes `n` characters from the second on, where the manual means that one
