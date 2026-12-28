@@ -384,6 +384,67 @@ pub(super) const COPIED_BUGS: &[(&str, &str, Quirk)] = &[
 ];
 
 #[test]
+fn pasmonext_ignores_lexed_text_after_the_nexts_accumulator_and_numeric_push() {
+    for (cases, quirk) in [
+        (
+            &[
+                ("add hl,a a", "ed31"),
+                ("add hl,a,", "ed31"),
+                ("add hl,a )", "ed31"),
+                ("add hl,a,1+", "ed31"),
+                ("add hl,a+1", "ed31"),
+                ("add ix,a )", "ed31"),
+                ("sbc hl,a )", "ed31"),
+            ][..],
+            Quirk::AddIgnoresRest,
+        ),
+        (
+            &[
+                ("push 5 6", "ed8a0500"),
+                ("push 5,", "ed8a0500"),
+                ("push 5+1, )", "ed8a0600"),
+            ][..],
+            Quirk::PushIgnoresRest,
+        ),
+    ] {
+        for &(source, bytes) in cases {
+            let result = lowered(source, Cpu::Z80N, &AtZero).expect(source);
+            let encoded = encode(&result.op, &|_| None).expect(source);
+            assert_eq!(hex(&encoded), bytes, "{source}");
+            assert!(result.quirks.contains(&quirk), "{source}");
+            assert!(assemble(source, Cpu::Z80).is_none(), "{source}");
+        }
+    }
+    for source in ["add hl,a )", "push 5,"] {
+        assert!(
+            lowered_in(
+                source,
+                Cpu::Z80N,
+                &AtZero,
+                Profile::SJASMPLUS_1_24_0.with_zxnext()
+            )
+            .is_none()
+        );
+    }
+}
+
+#[test]
+fn rejects_errors_in_the_tokens_or_in_the_operands_pasmonext_reads() {
+    for source in [
+        "add hl,a,^",
+        "add hl,a,\"abc",
+        "add bc,a extra",
+        "push 5+ )",
+        "push hl, )",
+        "push label )",
+        "push (5) )",
+        "push 5 ^",
+    ] {
+        assert_eq!(assemble(source, Cpu::Z80N), None, "{source}");
+    }
+}
+
+#[test]
 fn pasmonexts_bugs_are_copied_with_a_warning_saying_so() {
     let measured: HashMap<&str, &str> = MEASURED
         .lines()

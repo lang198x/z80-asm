@@ -45,7 +45,7 @@ use lang198x_syntax::{
     TextRange, TextSize, TreeBuilder,
 };
 
-use crate::profile::{Directive, LabelRule, Level, Operands, Operator};
+use crate::profile::{Directive, LabelRule, Level, Operands, Operator, adds_to_pair};
 use crate::{Profile, kinds, lex};
 
 /// How deeply expressions may nest before the rest of the line is skipped.
@@ -580,7 +580,9 @@ impl Parser<'_> {
                 .any(|jump| self.profile.grammar.spells(jump, word));
             self.builder.start_node(kinds::INSTRUCTION);
             self.bump();
-            self.operands(true);
+            if !self.pasmonext_add_accumulator() {
+                self.operands(true);
+            }
             self.jump = false;
         } else if let Some(directive) = self.directive(word) {
             if self
@@ -640,6 +642,37 @@ impl Parser<'_> {
         self.builder.finish_node();
     }
 
+    /// PasmoNext's `parseADDADCSBCHL` returns as soon as it sees `A` here.
+    fn pasmonext_add_accumulator(&mut self) -> bool {
+        let Some(mnemonic @ ("ADD" | "ADC" | "SBC")) = self.keyword.as_deref() else {
+            return false;
+        };
+        if self.profile.is_sjasmplus()
+            || !self
+                .next_ident()
+                .is_some_and(|dest| adds_to_pair(mnemonic, &dest.to_ascii_uppercase()))
+            || self.peek_nth(1) != Some(kinds::COMMA)
+            || !self.nth_index(2).is_some_and(|index| {
+                self.kinds[index] == kinds::IDENT && self.text_at(index).eq_ignore_ascii_case("A")
+            })
+        {
+            return false;
+        }
+        for operand in 0..2 {
+            if operand != 0 {
+                self.bump_next();
+            }
+            self.trivia();
+            self.builder.start_node(kinds::OPERAND);
+            self.primary();
+            self.builder.finish_node();
+        }
+        if !self.at_line_end() {
+            self.ignored_to_line_end();
+        }
+        true
+    }
+
     /// Operands separated by commas. An instruction operand that starts with
     /// `(` or `[`, each if the profile allows it, is an indirection, unless more of
     /// the operand follows the closing `)`: then the parentheses group an
@@ -650,6 +683,12 @@ impl Parser<'_> {
         if self.at_line_end() {
             return;
         }
+        // The numeric PUSH form reads one expression and leaves the rest of
+        // the line alone. Register pairs still require the line to end.
+        let numeric_push = instruction
+            && !self.profile.is_sjasmplus()
+            && self.keyword.as_deref() == Some("PUSH")
+            && self.next_kind() == Some(kinds::NUMBER);
         loop {
             self.trivia();
             self.builder.start_node(kinds::OPERAND);
@@ -681,6 +720,12 @@ impl Parser<'_> {
                 self.expression();
             }
             self.builder.finish_node();
+            if numeric_push {
+                if !self.at_line_end() {
+                    self.ignored_to_line_end();
+                }
+                break;
+            }
             if self.next_kind() != Some(kinds::COMMA) {
                 break;
             }

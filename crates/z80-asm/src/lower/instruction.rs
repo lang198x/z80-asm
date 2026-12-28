@@ -19,7 +19,7 @@ use super::Cpu;
 use super::expr::{self, Known, Problem};
 use crate::ast::{self, View};
 use crate::kinds;
-use crate::profile::Profile;
+use crate::profile::{Profile, adds_to_pair};
 
 /// A lowered instruction, and what PasmoNext did with it that another
 /// assembler might not.
@@ -197,6 +197,10 @@ pub(crate) fn lower(
         })
         .ok_or_else(|| Problem::at(instruction, "expected a mnemonic"))?;
     let operands: Vec<ast::Operand> = instruction.operands().collect();
+    let ignored_tail = instruction
+        .syntax()
+        .children()
+        .any(|child| child.kind() == kinds::IGNORED);
     let lowering = Lowering {
         instruction,
         profile,
@@ -211,7 +215,7 @@ pub(crate) fn lower(
         && let Some(Ok(Arg::Value { value, first, .. })) = args.next()
         && (first == Some(kinds::NUMBER) || profile.is_sjasmplus())
     {
-        return lowering.push_value(&value, operands.len() > 1);
+        return lowering.push_value(&value, ignored_tail || operands.len() > 1);
     }
     let mut args = operands
         .iter()
@@ -220,7 +224,12 @@ pub(crate) fn lower(
     if profile.is_sjasmplus() {
         lowering.jump_target(&mnemonic, &operands, &mut args)?;
     }
-    lowering.instruction(&mnemonic, &operands, &args)
+    let lowered = lowering.instruction(&mnemonic, &operands, &args)?;
+    if ignored_tail {
+        lowering.copied(&Bug::AddIgnoresRest, Quirk::AddIgnoresRest, lowered)
+    } else {
+        Ok(lowered)
+    }
 }
 
 /// An operand, sorted the way PasmoNext's routines sort them.
@@ -1308,17 +1317,6 @@ fn index_half(reg: &str) -> Option<(u8, u8)> {
         "IYL" => (0xFD, 5),
         _ => return None,
     })
-}
-
-/// Whether PasmoNext's `parseADDADCSBCHL` reads `mnemonic` with `dest` first:
-/// `parseADD` reaches it with `hl`, `ix` or `iy`, `parseADC` and `parseSBC`
-/// only with `hl`.
-fn adds_to_pair(mnemonic: &str, dest: &str) -> bool {
-    match mnemonic {
-        "ADD" => matches!(dest, "HL" | "IX" | "IY"),
-        "ADC" | "SBC" => dest == "HL",
-        _ => false,
-    }
 }
 
 fn is_pair(reg: &str) -> bool {

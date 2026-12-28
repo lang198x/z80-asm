@@ -184,7 +184,7 @@ kinds! {
     /// structure's name, then values for its members, which braces may group
     /// and spread over several lines.
     STRUCT_INSTANCE,
-    /// Text after a directive that the profile's tool never reads, such as
+    /// Text after a statement that the profile's tool never reads, such as
     /// `junk` in PasmoNext 0.1.3's `org 5 junk`. It holds no error: the tool
     /// drops it, and so does lowering, with a warning.
     IGNORED,
