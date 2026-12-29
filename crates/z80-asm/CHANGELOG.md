@@ -11,7 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Performance
 
-- reserve space without an expression tree for every byte
+- **Large blocks of space, such as `ds 32768,$FF`,** no longer build an expression for every
+  byte when the fill is a number
+  ([#255](https://github.com/lang198x/z80-asm/pull/255)).
 
 ## [0.3.75](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.74...lang198x-z80-asm-v0.3.75) - 2026-12-29
 
