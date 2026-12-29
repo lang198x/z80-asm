@@ -1,1 +1,0 @@
-- **PasmoNext 0.1.3 operand tails.** `add hl,a` and the Next's numeric `push` now keep and warn about unused text after their operands, including an extra comma or an incomplete expression. The lexer still reports invalid tokens. See [#180](https://github.com/lang198x/z80-asm/issues/180).
