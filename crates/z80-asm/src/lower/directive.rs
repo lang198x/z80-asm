@@ -728,7 +728,11 @@ impl Lowering<'_> {
         let fill = if self.operands.len() < 2 {
             Ir::Num(0)
         } else {
-            low_byte(self.value(1)?)
+            // Each byte is a copy of the fill, so a number is made as small as it can be.
+            match self.value(1)? {
+                Ir::Num(fill) => Ir::Num(fill & 0xFF),
+                fill => low_byte(fill),
+            }
         };
         Ok(Operation::Bytes(vec![fill; count as usize]))
     }

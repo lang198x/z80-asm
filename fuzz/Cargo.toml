@@ -12,6 +12,8 @@ cargo-fuzz = true
 [dependencies]
 libfuzzer-sys = "0.4.13"
 lang198x-syntax = "0.1.2"
+# `ds` lowers to one of its operations. The library already uses this version.
+asm198x-ir = "0.1"
 lang198x-z80-asm = { path = "../crates/z80-asm", features = ["ir"] }
 
 [[bin]]
