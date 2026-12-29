@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.75](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.74...lang198x-z80-asm-v0.3.75) - 2026-12-29
+
+### Fixed
+
+- *(pasmonext)* accept the operand tails PasmoNext ignores
+
 ## [0.3.74](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.73...lang198x-z80-asm-v0.3.74) - 2026-12-25
 
 ### Fixed
