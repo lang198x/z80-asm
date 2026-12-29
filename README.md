@@ -28,8 +28,9 @@ The first profile, **PasmoNext 0.1.3**, is complete. It is the assembler the
 this crate. The **SjASMPlus 1.24.0** profile has a
 runner of its own, for SjASMPlus's way of preprocessing as it reads, and
 Asm198x reads its SjASMPlus source through it. It matches every recorded
-verdict. Some forms, such as `RELOCATE_START` and `SAVETRD`, are still
-refused, with a message that says so. Further
+verdict. A few forms, such as Lua written on the `LUA` line itself, are still
+refused, with a message that says so. The formatter does not read SjASMPlus
+source yet. Further
 dialects, such as sjasm, RASM, z88dk's z80asm
 and MACRO-80, follow once each has recorded verdicts. The plans are in
 [`docs/plans/`](docs/plans/).
