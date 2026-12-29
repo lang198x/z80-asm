@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- *(pasmonext)* accept the operand tails PasmoNext ignores
+- **PasmoNext 0.1.3 operand tails.** `add hl,a` and the Next's numeric `push` now keep and warn about unused text after their operands, including an extra comma or an incomplete expression. The lexer still reports invalid tokens. See [#180](https://github.com/lang198x/z80-asm/issues/180).
 
 ## [0.3.74](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.73...lang198x-z80-asm-v0.3.74) - 2026-12-25
 
