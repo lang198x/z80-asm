@@ -185,6 +185,11 @@ fn data_is_written_as_pasmonext_writes_it() {
     }
     // ds_negative: a count of -1 is 65535 bytes.
     assert!(matches!(op("ds -1"), Operation::Bytes(bytes) if bytes.len() == 65535));
+    // Every byte holds its own copy of the fill, so it should be a plain number.
+    let Operation::Bytes(bytes) = op("ds 2, 300") else {
+        panic!("bytes")
+    };
+    assert!(bytes.iter().all(|byte| matches!(byte, Ir::Num(0x2C))));
 }
 
 #[test]

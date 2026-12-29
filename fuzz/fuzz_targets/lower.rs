@@ -2,12 +2,19 @@
 //! hands over is lowered for both CPUs, located and given its calls. The
 //! names it knows are a few small ones, so both folded and symbolic paths
 //! run. Lowering is PasmoNext's; SjASMPlus's walk is Asm198x's step 5.
+//!
+//! One `ds` can make 65,535 bytes, so a run stops once it has made more
+//! than a Z80 can hold.
 #![no_main]
 
+use asm198x_ir::Operation;
 use lang198x_z80_asm::Profile;
 use lang198x_z80_asm::ast::{Expr, View};
 use lang198x_z80_asm::expand::{Expander, Host, Limits, Program};
 use lang198x_z80_asm::lower::{self, Cpu, Known};
+
+/// How many bytes `db` and `ds` may make in one run.
+const MOST_BYTES: usize = 128 * 1024;
 
 struct Small;
 
@@ -55,15 +62,24 @@ libfuzzer_sys::fuzz_target!(|text: &str| {
         return;
     };
     let mut binaries = |name: &str| (name == "data.bin").then(|| vec![1, 2, 3]);
+    let mut made = 0;
     while let Some(line) = expander.next_line(&mut Small) {
         for cpu in [Cpu::Z80, Cpu::Z80N] {
             if let Ok(lowered) =
                 lower::line(&line, &Profile::PASMONEXT_0_1_3, cpu, &Few, &mut binaries)
             {
                 let _ = lowered.warnings().count();
+                for item in &lowered.items {
+                    if let Some(Operation::Bytes(bytes)) = &item.op {
+                        made += bytes.len();
+                    }
+                }
             }
         }
         let _ = expander.locate(line.span());
         let _ = expander.calls(&line);
+        if made > MOST_BYTES {
+            return;
+        }
     }
 });
