@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.77](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.76...lang198x-z80-asm-v0.3.77) - 2026-12-31
+
+### Added
+
+- list the instructions, directives and registers of a dialect
+
 ## [0.3.76](https://github.com/lang198x/z80-asm/compare/lang198x-z80-asm-v0.3.75...lang198x-z80-asm-v0.3.76) - 2026-12-29
 
 ### Performance
