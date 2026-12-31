@@ -1236,6 +1236,66 @@ impl Profile {
         self.version
     }
 
+    /// Returns every instruction the profile's target has, in lower case, for
+    /// a tool that suggests them, such as an editor. The Z80N's are among
+    /// SjASMPlus's only with [`Profile::with_zxnext`]. PasmoNext reserves them
+    /// whatever the target, so its profile always lists them.
+    ///
+    /// ```
+    /// use lang198x_z80_asm::Profile;
+    ///
+    /// let profile = Profile::SJASMPLUS_1_24_0;
+    /// assert!(profile.mnemonics().any(|word| word == "ldir"));
+    /// assert!(!profile.mnemonics().any(|word| word == "swapnib"));
+    /// assert!(profile.with_zxnext().mnemonics().any(|word| word == "swapnib"));
+    /// ```
+    pub fn mnemonics(self) -> impl Iterator<Item = &'static str> {
+        let z80n: &[&str] = if self.grammar.z80n {
+            self.grammar.z80n_mnemonics
+        } else {
+            &[]
+        };
+        self.grammar.mnemonics.iter().chain(z80n).copied()
+    }
+
+    /// Returns the name of every directive, in upper case.
+    ///
+    /// ```
+    /// use lang198x_z80_asm::Profile;
+    ///
+    /// assert!(Profile::PASMONEXT_0_1_3.directives().any(|word| word == "INCBIN"));
+    /// assert!(!Profile::PASMONEXT_0_1_3.directives().any(|word| word == "SAVETAP"));
+    /// assert!(Profile::SJASMPLUS_1_24_0.directives().any(|word| word == "SAVETAP"));
+    /// ```
+    pub fn directives(self) -> impl Iterator<Item = &'static str> {
+        self.grammar.directives.iter().map(|found| found.name)
+    }
+
+    /// Returns the name of every register, in lower case.
+    ///
+    /// ```
+    /// use lang198x_z80_asm::Profile;
+    ///
+    /// assert!(Profile::PASMONEXT_0_1_3.registers().contains(&"ixl"));
+    /// ```
+    #[must_use]
+    pub const fn registers(self) -> &'static [&'static str] {
+        self.grammar.registers
+    }
+
+    /// Returns the name of every condition, such as `nz`, in lower case. `c`
+    /// is a register too.
+    ///
+    /// ```
+    /// use lang198x_z80_asm::Profile;
+    ///
+    /// assert!(Profile::PASMONEXT_0_1_3.conditions().contains(&"nz"));
+    /// ```
+    #[must_use]
+    pub const fn conditions(self) -> &'static [&'static str] {
+        self.grammar.conditions
+    }
+
     /// The same profile, with names that match whatever their case, as
     /// PasmoNext's `--nocase` option makes them. A name then means its
     /// upper-case spelling: `Start` and `START` are one label, and a symbol
