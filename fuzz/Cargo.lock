@@ -55,9 +55,9 @@ dependencies = [
 
 [[package]]
 name = "isa198x"
-version = "0.1.24"
+version = "0.1.25"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "414f7249cc70f2dcf6bdc2d8758bf81646d2bc4700f009df70631898c9812d82"
+checksum = "7d1d3e2faac83a0716c827f4aa8795cf55df1ec98d14d3ead13d9fd2ad8a87ed"
 
 [[package]]
 name = "jobserver"
@@ -77,7 +77,7 @@ checksum = "f6dfc509f8f68d839e7bd6f095b2d02751926b922c409729033d0c7f4820af33"
 
 [[package]]
 name = "lang198x-z80-asm"
-version = "0.3.74"
+version = "0.3.77"
 dependencies = [
  "asm198x-ir",
  "isa198x",
